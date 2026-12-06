@@ -1,0 +1,255 @@
+"""「今はない場所」の確認用ページ（map/lost-places-test.html）の E2E チェック。
+
+テスト設計は docs/test_design/lost_places.md。
+国土地理院の検索・タイルに実際につなぐので、ネットにつながっている必要がある。
+
+    .venv/bin/python tests/e2e/lost_places_check.py
+    .venv/bin/python tests/e2e/lost_places_check.py https://immersamap.github.io/   # 公開サイト
+    .venv/bin/python tests/e2e/lost_places_check.py --shots docs/test_results/xxx   # 画面写真も保存
+"""
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+argv = sys.argv[1:]
+SHOTS = None
+if "--shots" in argv:
+    i = argv.index("--shots")
+    SHOTS = argv[i + 1]
+    del argv[i:i + 2]
+BASE = argv[0].rstrip("/") + "/" if argv else ROOT.as_uri() + "/"
+URL = BASE + "map/lost-places-test.html"
+MAIN_URL = BASE + "map/index.html"
+
+results = []
+
+
+def check(name, ok, detail=""):
+    results.append((name, bool(ok), detail))
+    print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""))
+
+
+def shot(page, name):
+    if SHOTS:
+        page.screenshot(path=f"{SHOTS}_{name}.jpg", quality=80)
+
+
+def st(page):
+    return page.evaluate("window.__lost()")
+
+
+def open_page(page, query=""):
+    page.goto(URL + query)
+    page.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+
+
+def search(page, text):
+    page.fill("#search-input", "")
+    page.type("#search-input", text, delay=20)
+    page.wait_for_selector("#search-results.show .search-result", timeout=15000)
+
+
+def popup_buttons(page, name="後楽園球場"):
+    # 選んだ場所の説明が開き、「探しています…」が消えてボタンか説明が出るまで待つ
+    # （前の場所の説明を読まないよう、名前で確かめる）
+    page.wait_for_function(
+        "(name) => { const n = document.querySelector('.lost-popup-name');"
+        " const b = document.querySelector('.lost-popup-layers');"
+        " return n && n.textContent === name && b && !/探しています/.test(b.textContent); }",
+        arg=name, timeout=20000)
+    return page.eval_on_selector_all(".lost-popup-layers button", "els => els.map(e => e.dataset.layer)")
+
+
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        ctx = browser.new_context(viewport={"width": 1280, "height": 800}, locale="ja-JP", service_workers="block")
+        page = ctx.new_page()
+        errors = []
+        page.on("pageerror", lambda e: errors.append(str(e)))
+
+        # N1 読み込み：データがあり、建物・施設は最初から出て、駅は隠れている
+        open_page(page, "?lat=35.70444&lng=139.75333&z=14")
+        s = st(page)
+        check("N1 データを読める（1000件以上）", s["total"] >= 1000, f"{s['total']}件")
+        check("N1 建物・施設は最初から表示", s["facilityOn"])
+        check("N1 駅は最初は隠れている", not s["stationOn"])
+        check("N1 noindex が付いている",
+              page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
+        shot(page, "01_open")
+
+        # N2 検索：施設名で、今はない場所が先頭に「今はない」の印付きで出る
+        search(page, "後楽園球場")
+        first = page.locator("#search-results .search-result").first
+        check("N2 先頭が今はない場所", first.locator(".search-result-source.lost").count() == 1)
+        check("N2 あった年が出る", "1937年〜1987年" in first.inner_text(), first.inner_text().replace("\n", " "))
+        shot(page, "02_search")
+
+        # N3 選ぶ：その場所へ移り、説明が開き、あった期間の写真だけボタンになる
+        first.click()
+        layers = popup_buttons(page)
+        check("N3 説明が開く", "後楽園球場" in page.inner_text(".lost-popup"))
+        check("N3 その頃の写真のボタンが出る", len(layers) >= 2, ",".join(layers))
+        check("N3 なくなった後の写真（1987〜の gazo4）は出ない", "gazo4" not in layers)
+        check("N3 できる前の写真（1928年の大阪）は出ない", "ort_1928" not in layers)
+        shot(page, "03_popup")
+
+        # N4 ボタンを押す：空中写真がその年代に切り替わり、濃さが上がり、寄る
+        target = "ort_old10" if "ort_old10" in layers else layers[0]
+        page.click(f'.lost-popup-layers button[data-layer="{target}"]')
+        page.wait_for_timeout(1500)
+        s = st(page)
+        check("N4 写真がその年代になる", s["category"] == "aerial" and s["activeId"] == target, s["activeId"])
+        check("N4 濃さが 90% 以上", s["opacity"] >= 90, str(s["opacity"]))
+        check("N4 ズーム17以上", s["zoom"] >= 17, str(s["zoom"]))
+        check("N4 押したボタンが選択中の見た目",
+              page.locator(f'.lost-popup-layers button.on[data-layer="{target}"]').count() == 1)
+        shot(page, "04_layer")
+
+        # N5 古地図を見ていても、ボタンで空中写真に切り替わる
+        page.click('.tab[data-cat="historical"]')
+        page.wait_for_timeout(500)
+        search(page, "後楽園球場")
+        page.locator("#search-results .search-result").first.click()
+        layers = popup_buttons(page)
+        page.click(f'.lost-popup-layers button[data-layer="{layers[0]}"]')
+        page.wait_for_timeout(800)
+        s = st(page)
+        check("N5 古地図から空中写真へ切り替わる", s["category"] == "aerial" and s["activeId"] == layers[0])
+
+        # N6 駅：検索で選ぶと、隠していた駅の表示が入る
+        search(page, "汐留駅")
+        row = page.locator("#search-results .search-result", has=page.locator(".search-result-source.lost")).first
+        row.click()
+        popup_buttons(page, "汐留駅")
+        check("N6 駅を選ぶと駅の表示が入る", st(page)["stationOn"])
+        check("N6 駅の印", "今はない駅" in page.inner_text(".lost-popup"))
+
+        # N7 表示の切り替え：パネルの開閉とチェック
+        page.click("#lost-toggle")
+        check("N7 パネルが開く", page.locator("#lost-panel").is_visible())
+        shot(page, "07_panel")
+        page.uncheck("#lost-show-facility")
+        check("N7 建物・施設を消せる", not st(page)["facilityOn"])
+        page.check("#lost-show-facility")
+        page.mouse.click(600, 400)  # 外を押すと閉じる
+        check("N7 外を押すと閉じる", not page.locator("#lost-panel").is_visible())
+
+        # N8 今までの検索も使える（今はない場所に無い言葉）
+        search(page, "大阪城")
+        srcs = page.eval_on_selector_all("#search-results .search-result-source", "els => els.map(e => e.textContent)")
+        check("N8 国土地理院・OSM の結果が出る", any(x in ("国土地理院", "OSM") for x in srcs), ",".join(srcs))
+
+        # N9 スマホの幅でもボタンとパネルが画面に収まる
+        page.set_viewport_size({"width": 375, "height": 740})
+        open_page(page, "?lat=35.70444&lng=139.75333&z=15")
+        page.click("#lost-toggle")
+        box = page.locator("#lost-panel").bounding_box()
+        check("N9 スマホでパネルが画面内", box and box["x"] >= 0 and box["x"] + box["width"] <= 375, str(box))
+        shot(page, "09_sp_panel")
+        page.mouse.click(150, 300)
+        search(page, "後楽園球場")
+        page.locator("#search-results .search-result").first.click()
+        popup_buttons(page)
+        page.wait_for_timeout(800)  # 地図のずれと説明の表示が落ち着くまで
+        pb = page.locator(".leaflet-popup").bounding_box()
+        card = page.locator("#now-card").bounding_box()
+        check("N9 スマホで説明が画面内", pb and pb["x"] >= 0 and pb["x"] + pb["width"] <= 375, str(pb))
+        check("N9 スマホで説明が上のカードに隠れない", pb and card and pb["y"] >= card["y"] + card["height"],
+              f"説明の上端 {pb and round(pb['y'])} / カードの下端 {card and round(card['y'] + card['height'])}")
+        shot(page, "09_sp_popup")
+        page.set_viewport_size({"width": 1280, "height": 800})
+
+        check("N 画面のエラーなし", not errors, "; ".join(errors[:3]))
+
+        # ---- 異常系 ----
+        # A1 データが読めない：ボタンを押せなくし、普通の検索はそのまま使える
+        ctx2 = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block")
+        pg = ctx2.new_page()
+        pg.add_init_script("Object.defineProperty(window, 'LOST_PLACES', { get(){ return undefined; }, set(){} });")
+        pg.goto(URL)
+        pg.wait_for_selector("#search-input")
+        pg.wait_for_timeout(1500)
+        check("A1 注入が効いている（データ無し）", pg.evaluate("window.LOST_PLACES === undefined"))
+        check("A1 ボタンが押せない", pg.locator("#lost-toggle").is_disabled())
+        search(pg, "大阪城")
+        check("A1 普通の検索は使える", pg.locator("#search-results .search-result").count() > 0)
+        ctx2.close()
+
+        # A2 写真の配信元につながらない：「範囲外」ではなく「返事がない」と出す
+        ctx3 = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block")
+        pg = ctx3.new_page()
+        hits = []
+        def abort_gsi(route):
+            hits.append(route.request.url)
+            route.abort()
+        pg.route("https://cyberjapandata.gsi.go.jp/**", abort_gsi)
+        pg.goto(URL + "?lat=35.70444&lng=139.75333&z=15")
+        pg.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+        search(pg, "後楽園球場")
+        pg.locator("#search-results .search-result").first.click()
+        popup_buttons(pg)
+        msg = pg.inner_text(".lost-popup-layers")
+        check("A2 注入が効いている（タイルを止めた）", len(hits) > 0, f"{len(hits)}件")
+        check("A2 つながらないと伝える", "返事がありません" in msg, msg)
+        # 戻ったら、もう一度押すと出る（失敗は覚えない）
+        pg.unroute("https://cyberjapandata.gsi.go.jp/**")
+        pg.keyboard.press("Escape")
+        pg.evaluate("document.querySelector('.leaflet-popup-close-button') && document.querySelector('.leaflet-popup-close-button').click()")
+        search(pg, "後楽園球場")
+        pg.locator("#search-results .search-result").first.click()
+        layers = popup_buttons(pg)
+        check("A2 つながったら写真のボタンが出る", len(layers) >= 2, ",".join(layers))
+        ctx3.close()
+
+        # A3 外の検索がつながらない：手元の結果は出て、エラーで隠さない
+        ctx4 = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block")
+        pg = ctx4.new_page()
+        blocked = []
+        def abort_search(route):
+            blocked.append(route.request.url)
+            route.abort()
+        pg.route("https://msearch.gsi.go.jp/**", abort_search)
+        pg.route("https://nominatim.openstreetmap.org/**", abort_search)
+        pg.goto(URL)
+        pg.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+        search(pg, "後楽園球場")
+        pg.wait_for_timeout(1500)
+        check("A3 注入が効いている（検索を止めた）", len(blocked) > 0, f"{len(blocked)}件")
+        check("A3 今はない場所は出る", pg.locator("#search-results .search-result-source.lost").count() >= 1)
+        check("A3 エラー表示で隠れない", pg.locator("#search-results .search-error").count() == 0)
+        # 手元にも無い言葉なら、今までどおりエラーを出す
+        search_err = "存在しない地名ほげほげ"
+        pg.fill("#search-input", "")
+        pg.type("#search-input", search_err, delay=10)
+        pg.wait_for_selector("#search-results .search-error, #search-results .search-empty", timeout=15000)
+        check("A3 手元に無ければエラーを出す", pg.locator("#search-results .search-error").count() == 1)
+        ctx4.close()
+
+        # A4 変な入力（記号・HTML）で壊れない
+        pg = ctx.new_page()
+        perr = []
+        pg.on("pageerror", lambda e: perr.append(str(e)))
+        pg.goto(URL)
+        pg.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+        pg.type("#search-input", "<img src=x onerror=alert(1)>", delay=5)
+        pg.wait_for_timeout(1500)
+        check("A4 HTML を入れても画像が差し込まれない", pg.locator("#search-results img").count() == 0)
+        check("A4 画面のエラーなし", not perr, "; ".join(perr[:3]))
+
+        # R1 本番の /map/ は変わっていない（今はない場所のボタンが無い）
+        pg.goto(MAIN_URL)
+        pg.wait_for_selector("#search-input")
+        check("R1 /map/ には入っていない", pg.locator("#lost-toggle").count() == 0)
+
+        browser.close()
+
+    n_fail = sum(1 for _, ok, _ in results if not ok)
+    print(f"\n{len(results) - n_fail}/{len(results)} PASS")
+    sys.exit(1 if n_fail else 0)
+
+
+if __name__ == "__main__":
+    main()
