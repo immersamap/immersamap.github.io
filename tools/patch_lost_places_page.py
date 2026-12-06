@@ -23,20 +23,39 @@ CSS = r'''
     [hidden] { display: none !important; }
     .lost-wrap { position: relative; }
     .lost-panel {
-      position: absolute; right: 48px; bottom: 0; width: 220px;
+      position: absolute; right: 48px; bottom: 0; width: 260px;
+      max-height: calc(100vh - 140px); overflow-y: auto;
       background: #fff; border-radius: 10px; box-shadow: var(--shadow);
       padding: 12px 14px; font-size: 13px; line-height: 1.5;
     }
-    .lost-panel-title { font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
-    .lost-panel label { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
-    .lost-panel input { width: 16px; height: 16px; margin: 0; }
-    .lost-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex-shrink: 0; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
-    .lost-dot.facility { background: #c2410c; }
-    .lost-dot.station { background: #475569; }
-    .lost-count { color: var(--text-faint); font-size: 11px; margin-left: auto; }
-    .lost-note { font-size: 11px; color: var(--text-faint); margin-top: 6px; }
+    .lost-panel-title { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+    .lost-panel-bulk { display: flex; gap: 6px; margin: 6px 0 4px; }
+    .lost-panel-bulk button {
+      flex: 1; border: 1px solid var(--border-strong); background: #fff; border-radius: 6px;
+      padding: 3px 0; font-size: 12px; cursor: pointer; color: var(--text);
+    }
+    .lost-panel-bulk button:hover { background: #f5f5f5; }
+    .lost-panel label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+    .lost-panel input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+    .lost-panel-sep { border-top: 1px solid var(--border); margin: 8px 0 6px; }
+    .lost-ico {
+      width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0; background: var(--c);
+      color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
+    }
+    .lost-count { color: var(--text-faint); font-size: 11px; margin-left: auto; white-space: nowrap; }
+    .lost-era-note { font-size: 11px; color: var(--text-faint); margin: 0 0 0 24px; }
+    .lost-note { font-size: 11px; color: var(--text-faint); margin-top: 8px; }
+    /* 地図のアイコン（寄ったとき） */
+    .lost-pin {
+      width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #fff;
+      border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.45);
+      display: flex; align-items: center; justify-content: center; font-size: 15px; box-sizing: border-box;
+    }
     .lost-popup { font-size: 13px; line-height: 1.55; min-width: 200px; max-width: 260px; }
-    .lost-popup-badge { display: inline-block; font-size: 10px; background: #fde8dc; color: #9a3412; padding: 1px 6px; border-radius: 4px; margin-bottom: 4px; }
+    .lost-popup-badge {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #fff; background: var(--c);
+      padding: 1px 7px; border-radius: 4px; margin-bottom: 4px;
+    }
     .lost-popup-name { font-weight: 700; font-size: 15px; }
     .lost-popup-years { color: var(--text); margin-top: 2px; }
     .lost-popup-type { color: var(--text-faint); font-size: 12px; }
@@ -52,9 +71,11 @@ CSS = r'''
     .lost-popup-foot { margin-top: 8px; font-size: 11px; color: var(--text-faint); }
     .lost-popup-foot a { color: inherit; }
     .search-result-source.lost { background: #fde8dc; color: #9a3412; }
-    .search-result i.lost { color: #c2410c; }
+    .search-result i.lost { color: var(--c, #c2410c); }
     @media (max-width: 768px) {
-      .lost-panel { right: 46px; width: 200px; }
+      .lost-panel { right: 46px; width: 276px; max-height: calc(100vh - 230px); padding: 10px 12px; font-size: 12px; }
+      .lost-panel label { padding: 2px 0; }
+      .lost-panel .lost-note { display: none; } /* 狭い画面では説明文を省く（説明はアイコンを押すと出る） */
     }
   </style>'''
 
@@ -63,22 +84,46 @@ BUTTON_HTML = '''        <button class="map-action-btn" id="locate" aria-label="
           <button class="map-action-btn" id="lost-toggle" aria-label="今はない場所" title="今はない場所" aria-expanded="false" aria-controls="lost-panel"><i class="ti ti-history"></i></button>
           <div class="lost-panel" id="lost-panel" hidden>
             <div class="lost-panel-title"><i class="ti ti-history"></i>今はない場所</div>
-            <label><input type="checkbox" id="lost-show-facility" checked><span class="lost-dot facility"></span>建物・施設<span class="lost-count" id="lost-count-facility"></span></label>
-            <label><input type="checkbox" id="lost-show-station"><span class="lost-dot station"></span>廃止された駅<span class="lost-count" id="lost-count-station"></span></label>
-            <div class="lost-note">点を押すと、あった年と、その頃の空中写真に切り替えるボタンが出ます。出典：Wikidata（位置は目安）</div>
+            <div class="lost-panel-bulk">
+              <button type="button" id="lost-all">すべて表示</button>
+              <button type="button" id="lost-none">すべて隠す</button>
+            </div>
+            <div id="lost-groups"></div>
+            <div class="lost-panel-sep"></div>
+            <label><input type="checkbox" id="lost-era-filter" checked>見ている写真の年代にあったものだけ</label>
+            <div class="lost-era-note" id="lost-era-note"></div>
+            <div class="lost-note">アイコンを押すと、あった年と、その頃の空中写真に切り替えるボタンが出ます。出典：Wikidata（位置は目安）</div>
           </div>
         </div>'''
 
 JS = r'''
     // ============ 今はない場所（取り壊し・廃止された建物や施設） ============
     // データ: map/lost_places.js（tools/build_lost_places.py が Wikidata から作る）
+    // 引いているとき（ズーム13未満）は種類の色の点（canvas）、寄ったら種類のアイコン（画面内のものだけ作る）
     // 点を押す → あった期間と重なる空中写真の年代を探し、その場所のタイルが本当にあるかを1枚読んで確かめてからボタンを出す
-    const lost = {
-      items: [], byQid: new Map(), layer: { facility: null, station: null },
-      markers: new Map(), probeCache: new Map(), activeQid: null,
-    };
+    const LOST_GROUPS = [
+      { key: 'stadium',   label: '球場・競技場',         icon: 'ti-building-stadium',  color: '#dc2626', on: true },
+      { key: 'amusement', label: '遊園地・動物園・公園', icon: 'ti-building-carousel', color: '#db2777', on: true },
+      { key: 'theater',   label: '劇場・映画館・ホール', icon: 'ti-masks-theater',     color: '#9333ea', on: true },
+      { key: 'museum',    label: '博物館・美術館',       icon: 'ti-building-bank',     color: '#4f46e5', on: true },
+      { key: 'shop',      label: '百貨店・お店',         icon: 'ti-building-store',    color: '#ea580c', on: true },
+      { key: 'hotel',     label: 'ホテル・旅館・温泉',   icon: 'ti-bed',               color: '#0891b2', on: true },
+      { key: 'hospital',  label: '病院',                 icon: 'ti-building-hospital', color: '#16a34a', on: true },
+      { key: 'industry',  label: '工場・発電所・鉱山',   icon: 'ti-building-factory-2',color: '#a16207', on: true },
+      { key: 'transport', label: '空港・橋・灯台など',   icon: 'ti-plane',             color: '#0369a1', on: true },
+      { key: 'other',     label: '役所・ビル・その他',   icon: 'ti-building',          color: '#525252', on: true },
+      { key: 'station',   label: '廃止された駅',         icon: 'ti-train',             color: '#334155', on: false },
+    ];
+    const LOST_GROUP = Object.fromEntries(LOST_GROUPS.map(g => [g.key, g]));
+    const LOST_ICON_ZOOM = 13;      // これ以上寄ったらアイコン
     const LOST_PROBE_TIMEOUT_MS = 8000;
-    const LOST_FIELDS = ['qid', 'name', 'lat', 'lng', 'start', 'end', 'cat', 'type', 'jawiki'];
+    const LOST_FIELDS = ['qid', 'name', 'lat', 'lng', 'start', 'end', 'cat', 'type', 'jawiki', 'grp'];
+    const lost = {
+      ready: false, items: [], byQid: new Map(), on: {}, eraFilter: true,
+      dots: new Map(), pins: new Map(), layer: null, renderer: null,
+      shown: new Map(),     // qid → いま地図に載っているマーカー
+      probeCache: new Map(), openQid: null, forcedQid: null,
+    };
 
     function normalizeForSearch(s) {
       return String(s || '').normalize('NFKC').toLowerCase().replace(/[\s・･\-‐ー－]/g, '');
@@ -90,16 +135,30 @@ JS = r'''
       return [parseInt(ys[0], 10), parseInt(ys[ys.length - 1], 10)];
     }
 
+    function isPastAerial(it) {
+      return it && it.id !== 'esri_world' && it.id !== 'seamless' && !!eraRange(it);
+    }
+
+    // いま見ている写真の撮影期間（昔の空中写真のときだけ。それ以外は null）
+    function activeEra() {
+      if (state.category !== 'aerial') return null;
+      const it = LAYERS.aerial.items.find(i => i.id === state.activeId);
+      return isPastAerial(it) ? eraRange(it) : null;
+    }
+
+    // その期間に建っていたか（できた年が分からないものは、なくなる前ならあったとみなす）
+    function existedDuring(p, r) {
+      return p.end > r[0] && (p.start == null || p.start <= r[1]);
+    }
+
     // あった期間と撮影期間が重なる空中写真（最新のものは除く）
     function candidateLayers(p) {
-      return LAYERS.aerial.items.filter(it => {
-        if (it.id === 'esri_world' || it.id === 'seamless') return false;
+      return LAYERS.aerial.items.filter(it => isPastAerial(it) && (() => {
         const r = eraRange(it);
-        if (!r) return false;
         if (r[0] >= p.end) return false;                     // なくなった年以降の撮影は写らない
         if (p.start != null && r[1] < p.start) return false; // できる前の撮影
         return true;
-      });
+      })());
     }
 
     function tileUrlAt(item, lat, lng, z) {
@@ -130,11 +189,12 @@ JS = r'''
       return (p.start != null ? p.start + '年' : '') + '〜' + p.end + '年';
     }
 
-    function buildLostPopup(p) {
+    function buildLostPopup(p, mk) {
+      const g = LOST_GROUP[p.grp] || LOST_GROUP.other;
       const root = document.createElement('div');
       root.className = 'lost-popup';
       root.innerHTML = `
-        <div class="lost-popup-badge">今はない${p.cat === 'station' ? '駅' : '場所'}</div>
+        <div class="lost-popup-badge" style="--c:${g.color}"><i class="ti ${g.icon}"></i>今はない${p.cat === 'station' ? '駅' : '場所'}・${escapeHtml(g.label)}</div>
         <div class="lost-popup-name">${escapeHtml(p.name)}</div>
         <div class="lost-popup-years">${escapeHtml(yearsText(p))}${p.start == null ? '（できた年は不明）' : ''}</div>
         ${p.type ? `<div class="lost-popup-type">${escapeHtml(p.type)}</div>` : ''}
@@ -144,7 +204,7 @@ JS = r'''
           ${p.jawiki ? `<a href="https://ja.wikipedia.org/wiki/${encodeURIComponent(p.jawiki)}" target="_blank" rel="noopener">Wikipedia</a>・` : ''}<a href="https://www.wikidata.org/wiki/${encodeURIComponent(p.qid)}" target="_blank" rel="noopener">Wikidata</a></div>`;
       fillLostLayers(p, root.querySelector('.lost-popup-layers')).then(() => {
         // ボタンが入って説明の背が伸びたので、位置と地図のずらしを合わせ直す
-        const mk = lost.markers.get(p.qid), pop = mk && mk.getPopup();
+        const pop = mk.getPopup();
         if (pop && pop.isOpen() && pop.getElement() && pop.getElement().contains(root)) { setLostPopupPad(mk); pop.update(); }
       });
       return root;
@@ -158,10 +218,10 @@ JS = r'''
       }
       const results = await Promise.all(cands.map(it => probeLayer(it, p.lat, p.lng)));
       const ok = cands.filter((_, i) => results[i] === 'ok');
-      const timedOut = results.includes('error');
+      const failed = results.includes('error');
       if (ok.length === 0) {
-        box.innerHTML = timedOut
-          ? '<span class="lost-popup-msg">写真の配信元から返事がありません。少しして、もう一度点を押してください</span>'
+        box.innerHTML = failed
+          ? '<span class="lost-popup-msg">写真の配信元から返事がありません。少しして、もう一度アイコンを押してください</span>'
           : '<span class="lost-popup-msg">この場所は、あった期間の空中写真の撮影範囲から外れています</span>';
         return;
       }
@@ -177,7 +237,7 @@ JS = r'''
         b.addEventListener('click', () => showLostOnLayer(p, it.id, box));
         box.appendChild(b);
       });
-      if (timedOut) {
+      if (failed) {
         const m = document.createElement('div');
         m.className = 'lost-popup-msg';
         m.textContent = '一部の年代は確認できませんでした';
@@ -186,6 +246,7 @@ JS = r'''
     }
 
     function showLostOnLayer(p, layerId, box) {
+      lost.forcedQid = p.qid; // 年代の絞り込みで消えないように（その年代にあったので本来は消えない）
       if (state.category !== 'aerial') selectCategory('aerial');
       selectItem(layerId);
       if (state.opacity < 90) setOpacity(100);
@@ -213,14 +274,108 @@ JS = r'''
       pop.options.autoPanPaddingTopLeft = [20, top];
     }
 
-    function openLostPlace(p) {
-      const mk = lost.markers.get(p.qid);
-      // 駅を隠していても、検索で選んだものは見せる
-      const grp = lost.layer[p.cat];
-      if (grp && !map.hasLayer(grp)) {
-        const cb = $('lost-show-' + p.cat);
-        if (cb) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
+    // マーカーに説明を付ける（点とアイコンで共通）
+    function bindLostPopup(mk, p, tipOffset) {
+      mk.bindTooltip(p.name, { direction: 'top', offset: [0, tipOffset] });
+      // 開く直前に余白を決める（クリックの処理は登録順に動くので、bindPopup より先に付ける）
+      mk.on('click', () => setLostPopupPad(mk));
+      // 中身は開いたときに1回だけ作る（関数で渡すと pop.update() のたびに作り直されて終わらない）
+      mk.bindPopup('', { maxWidth: 280, autoPanPaddingBottomRight: [60, 40] });
+      mk.on('popupopen', (e) => { lost.openQid = p.qid; e.popup.setContent(buildLostPopup(p, mk)); });
+      mk.on('popupclose', () => {
+        if (lost.openQid === p.qid) lost.openQid = null;
+        if (lost.forcedQid === p.qid) { lost.forcedQid = null; setTimeout(renderLost, 0); }
+      });
+      return mk;
+    }
+
+    function dotOf(p) {
+      let mk = lost.dots.get(p.qid);
+      if (!mk) {
+        const g = LOST_GROUP[p.grp] || LOST_GROUP.other;
+        mk = bindLostPopup(L.circleMarker([p.lat, p.lng], {
+          renderer: lost.renderer, radius: p.grp === 'station' ? 4.5 : 6,
+          color: '#fff', weight: 1.5, fillColor: g.color, fillOpacity: 0.95,
+        }), p, -6);
+        lost.dots.set(p.qid, mk);
       }
+      return mk;
+    }
+
+    function pinOf(p) {
+      let mk = lost.pins.get(p.qid);
+      if (!mk) {
+        const g = LOST_GROUP[p.grp] || LOST_GROUP.other;
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="lost-pin" style="--c:${g.color}"><i class="ti ${g.icon}"></i></div>`,
+          iconSize: [26, 26], iconAnchor: [13, 13], popupAnchor: [0, -12],
+        });
+        mk = bindLostPopup(L.marker([p.lat, p.lng], { icon, title: p.name, riseOnHover: true }), p, -14);
+        lost.pins.set(p.qid, mk);
+      }
+      return mk;
+    }
+
+    function passesFilters(p, era) {
+      if (!lost.on[p.grp]) return false;
+      if (era && lost.eraFilter && !existedDuring(p, era)) return false;
+      return true;
+    }
+
+    // 地図に載せるものを決めて、差分だけ付け外しする（説明を開いているマーカーは外さない）
+    function renderLost() {
+      if (!lost.ready || !map) return;
+      const useIcon = map.getZoom() >= LOST_ICON_ZOOM;
+      const era = activeEra();
+      const bounds = useIcon ? map.getBounds().pad(0.3) : null;
+      const want = new Map();
+      for (const p of lost.items) {
+        const keep = p.qid === lost.forcedQid || p.qid === lost.openQid;
+        if (!keep && !passesFilters(p, era)) continue;
+        if (bounds && !keep && !bounds.contains([p.lat, p.lng])) continue;
+        want.set(p.qid, useIcon ? pinOf(p) : dotOf(p));
+      }
+      for (const [qid, mk] of lost.shown) {
+        if (want.get(qid) !== mk) { lost.layer.removeLayer(mk); lost.shown.delete(qid); }
+      }
+      for (const [qid, mk] of want) {
+        if (!lost.shown.has(qid)) { lost.layer.addLayer(mk); lost.shown.set(qid, mk); }
+      }
+      updateLostPanel(era);
+    }
+
+    function updateLostPanel(era) {
+      const note = $('lost-era-note');
+      if (note) {
+        const it = LAYERS.aerial.items.find(i => i.id === state.activeId);
+        note.textContent = era
+          ? `いま：${it ? it.name : ''}（${era[0]}〜${era[1]}年）に建っていたもの`
+          : '昔の空中写真を選んでいるときに効きます';
+      }
+      const counts = {};
+      for (const p of lost.items) {
+        if (era && lost.eraFilter && !existedDuring(p, era)) continue;
+        counts[p.grp] = (counts[p.grp] || 0) + 1;
+      }
+      LOST_GROUPS.forEach(g => {
+        const c = $('lost-count-' + g.key);
+        if (c) c.textContent = (counts[g.key] || 0).toLocaleString() + '件';
+      });
+    }
+
+    function setLostGroup(key, on) {
+      lost.on[key] = on;
+      const cb = $('lost-show-' + key);
+      if (cb) cb.checked = on;
+    }
+
+    function openLostPlace(p) {
+      // 種類を隠していても、年代で外れていても、検索で選んだものは見せる
+      lost.forcedQid = p.qid;
+      if (!lost.on[p.grp]) setLostGroup(p.grp, true);
+      renderLost();
+      const mk = lost.shown.get(p.qid);
       if (mk) { setLostPopupPad(mk); mk.openPopup(); }
     }
 
@@ -236,42 +391,36 @@ JS = r'''
       lost.items = data.items.map(r => ({
         qid: r[idx.qid], name: r[idx.name], lat: r[idx.lat], lng: r[idx.lng],
         start: r[idx.start], end: r[idx.end], cat: r[idx.cat], type: r[idx.type], jawiki: r[idx.jawiki],
+        grp: LOST_GROUP[r[idx.grp]] ? r[idx.grp] : (r[idx.cat] === 'station' ? 'station' : 'other'),
       })).filter(p => p.name && typeof p.lat === 'number' && typeof p.lng === 'number' && p.end != null);
       lost.items.forEach(p => { p.key = normalizeForSearch(p.name); lost.byQid.set(p.qid, p); });
 
-      const renderer = L.canvas({ padding: 0.3 });
-      const style = {
-        facility: { radius: 6, color: '#fff', weight: 2, fillColor: '#c2410c', fillOpacity: 0.95 },
-        station:  { radius: 5, color: '#fff', weight: 1.5, fillColor: '#475569', fillOpacity: 0.9 },
-      };
-      ['facility', 'station'].forEach(cat => {
-        const grp = L.layerGroup();
-        const list = lost.items.filter(p => p.cat === cat);
-        list.forEach(p => {
-          const mk = L.circleMarker([p.lat, p.lng], Object.assign({ renderer }, style[cat]));
-          mk.bindTooltip(p.name, { direction: 'top', offset: [0, -6] });
-          // 開く直前に余白を決める（クリックの処理は登録順に動くので、bindPopup より先に付ける）
-          mk.on('click', () => setLostPopupPad(mk));
-          // 中身は開いたときに1回だけ作る（関数で渡すと pop.update() のたびに作り直されて終わらない）
-          mk.bindPopup('', { maxWidth: 280, autoPanPaddingBottomRight: [60, 40] });
-          mk.on('popupopen', (e) => { lost.activeQid = p.qid; e.popup.setContent(buildLostPopup(p)); });
-          grp.addLayer(mk);
-          lost.markers.set(p.qid, mk);
-        });
-        lost.layer[cat] = grp;
-        const cnt = $('lost-count-' + cat);
-        if (cnt) cnt.textContent = list.length.toLocaleString() + '件';
-        const cb = $('lost-show-' + cat);
-        if (cb) {
-          cb.addEventListener('change', () => { cb.checked ? grp.addTo(map) : map.removeLayer(grp); });
-          if (cb.checked) grp.addTo(map);
-        }
+      // 種類の一覧（パネル）
+      const box = $('lost-groups');
+      LOST_GROUPS.forEach(g => {
+        lost.on[g.key] = g.on;
+        const lab = document.createElement('label');
+        lab.innerHTML = `<input type="checkbox" id="lost-show-${g.key}"${g.on ? ' checked' : ''}>`
+          + `<span class="lost-ico" style="--c:${g.color}"><i class="ti ${g.icon}"></i></span>`
+          + `${escapeHtml(g.label)}<span class="lost-count" id="lost-count-${g.key}"></span>`;
+        lab.querySelector('input').addEventListener('change', (e) => { lost.on[g.key] = e.target.checked; renderLost(); });
+        box.appendChild(lab);
       });
+      $('lost-all').addEventListener('click', () => { LOST_GROUPS.forEach(g => setLostGroup(g.key, true)); renderLost(); });
+      $('lost-none').addEventListener('click', () => { LOST_GROUPS.forEach(g => setLostGroup(g.key, false)); renderLost(); });
+      $('lost-era-filter').addEventListener('change', (e) => { lost.eraFilter = e.target.checked; renderLost(); });
+
+      lost.renderer = L.canvas({ padding: 0.3 });
+      lost.layer = L.layerGroup().addTo(map);
+      lost.ready = true;
+      map.on('moveend', renderLost);
+      renderLost();
 
       // 自動テスト用に状態を読めるようにする（変更はできない）
       window.__lost = () => ({
-        total: lost.items.length,
-        facilityOn: map.hasLayer(lost.layer.facility), stationOn: map.hasLayer(lost.layer.station),
+        total: lost.items.length, on: Object.assign({}, lost.on), eraFilter: lost.eraFilter,
+        shown: lost.shown.size, shownQids: Array.from(lost.shown.keys()),
+        pins: document.querySelectorAll('.lost-pin').length,
         category: state.category, activeId: state.activeId, opacity: state.opacity, zoom: map.getZoom(),
       });
 
@@ -340,7 +489,7 @@ SEARCH_JS = [
     ('''        <div class="search-result" role="option">
           <i class="ti ti-map-pin"></i>''',
      '''        <div class="search-result" role="option">
-          <i class="ti ${r.lost ? 'ti-history lost' : 'ti-map-pin'}"></i>'''),
+          <i class="ti ${r.lost ? (LOST_GROUP[r.lost.grp] || LOST_GROUP.other).icon + ' lost' : 'ti-map-pin'}"${r.lost ? ` style="--c:${(LOST_GROUP[r.lost.grp] || LOST_GROUP.other).color}"` : ''}></i>'''),
     ('''<span class="search-result-source">${escapeHtml(r.source)}</span>''',
      '''<span class="search-result-source${r.lost ? ' lost' : ''}">${escapeHtml(r.source)}</span>'''),
     ('''      const targetZoom = Math.max(map.getZoom(), 14);
@@ -404,6 +553,11 @@ def main():
                      "      initLostPlaces();\n      initSearch();\n\n"
                      "      // 古地図は非同期取得後に復元\n      await loadHistoricalMaps();", "init early")
     t = replace_once(t, "      initSearch();\n      initInfoModal();", "      initInfoModal();", "init late")
+    # 写真（年代）を切り替えたら、年代の絞り込みをやり直す
+    t = replace_once(t, "      updateUpscaleNotice();\n\n      // 古地図で中心座標",
+                     "      updateUpscaleNotice();\n      renderLost();\n\n      // 古地図で中心座標", "selectItem hook")
+    t = replace_once(t, "    function clearOverlay() {\n",
+                     "    function clearOverlay() {\n      setTimeout(renderLost, 0); // 古地図・地形へ切り替えたとき（年代の絞り込みが外れる）\n", "clearOverlay hook")
     for old, new in SEARCH_PLACEHOLDER + SEARCH_JS:
         t = replace_once(t, old, new, old.strip()[:40])
     if args.target == "test":
