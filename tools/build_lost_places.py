@@ -46,9 +46,43 @@ SELECT ?item ?label ?coord ?end ?start ?typeLabel ?article WHERE {
 EXCLUDE_TYPE_WORDS = [
     "市区町村", "郡", "行政区画", "集落", "企業", "会社", "団体",
     "学校", "校", "スクール", "大学", "カレッジ", "専修", "幼稚園", "保育",
-    "船舶", "車両",  # 動かせる物は「その場所にあった」と言えない
+    "船舶", "車両", "機関車",  # 動かせる物は「その場所にあった」と言えない
+    # 地域・線・団体など、点で示せないもの
+    "字", "町丁", "村", "国家", "政党", "選挙区", "組織", "公団", "財団", "協同組合", "外局", "事業団",
+    "ショー", "私鉄", "廃線", "河川", "湖", "用水路", "道路",
 ]
 STATION_WORDS = ["駅", "停留場", "信号場", "乗降場"]
+# 種類（画面のアイコン・絞り込みの単位）。上から順に見て、最初に当たったもの。
+# 当たらなければ other。駅は STATION_WORDS で先に分ける。
+# 例：「スーパー銭湯」を店にしないよう hotel を shop より先に置く
+GROUP_RULES = [
+    ("hospital", ["病院", "診療所"]),
+    ("stadium", ["スタジアム", "野球", "競技", "競馬", "競輪", "競艇", "アリーナ", "体育館", "サーキット",
+                 "スキー場", "アイス", "球技", "レース"]),
+    ("amusement", ["遊園地", "テーマ・パーク", "観覧車", "動物園", "水族館", "植物園", "サファリ", "レジャー",
+                   "ゲームセンター", "ライド", "ディスコ", "ナイトクラブ", "パチンコ", "展望", "公園", "庭園",
+                   "ガーデン", "グリーンピア", "牧場", "キャンプ"]),
+    ("theater", ["劇場", "映画館", "ホール", "コンサート", "ライブハウス", "公会堂", "スタジオ"]),
+    ("museum", ["博物館", "美術館", "記念館", "ギャラリー", "プラネタリウム", "天文台", "図書館", "ミュージアム",
+                "公文書館", "蝋人形", "科学館"]),
+    ("hotel", ["ホテル", "旅館", "温泉", "浴場", "銭湯", "入浴", "ユースホステル", "宿坊", "健康ランド"]),
+    ("shop", ["百貨店", "ショッピング", "商業", "スーパー", "店", "モール", "レストラン", "飲食", "喫茶",
+              "ショールーム", "ショップ", "本屋"]),
+    ("industry", ["発電所", "鉱山", "炭", "採石", "工場", "研究所", "試験場", "炉", "送信所", "給水塔", "浄水"]),
+    ("transport", ["飛行場", "空港", "ヘリポート", "滑空場", "橋", "トンネル", "バス", "インターチェンジ",
+                   "パーキング", "トールゲート", "エリアル", "ヤード", "灯台", "踏切", "休憩所", "操車"]),
+]
+
+
+def group_of(types):
+    if any(w in t for t in types for w in STATION_WORDS):
+        return "station"
+    for key, words in GROUP_RULES:
+        if any(w in t for t in types for w in words):
+            return key
+    return "other"
+
+
 GENERIC_TYPES = {"建築物", "構造物", "施設", "破壊・解体された建築物または構造物"}
 
 JP_BOUNDS = (20.0, 46.0, 122.0, 154.0)  # 南・北・西・東
@@ -134,10 +168,11 @@ def build(rows):
         if end is None or (start is not None and start > end):
             dropped["year"] += 1
             continue
-        cat = "station" if any(w in t for t in types for w in STATION_WORDS) else "facility"
+        grp = group_of(types)
+        cat = "station" if grp == "station" else "facility"
         specific = sorted(t for t in types if t not in GENERIC_TYPES)
         type_label = (specific or sorted(types) or [""])[0]
-        items.append([qid, p["name"], round(lat, 5), round(lng, 5), start, end, cat, type_label, p["article"]])
+        items.append([qid, p["name"], round(lat, 5), round(lng, 5), start, end, cat, type_label, p["article"], grp])
     items.sort(key=lambda x: x[0])
     return items, dropped
 
@@ -153,6 +188,8 @@ def main():
     items, dropped = build(rows)
     n_station = sum(1 for x in items if x[6] == "station")
     print(f"行 {len(rows)} → 場所 {len(items)}（施設 {len(items) - n_station}・駅 {n_station}）除外 {dropped}")
+    from collections import Counter
+    print("種類:", dict(Counter(x[9] for x in items).most_common()))
     if len(items) < MIN_EXPECTED:
         sys.exit(f"件数が少なすぎる（{len(items)} < {MIN_EXPECTED}）。取得に失敗した可能性があるので書き出さない")
     if args.dry_run:
@@ -161,7 +198,7 @@ def main():
     payload = {
         "source": "Wikidata (CC0)",
         "generated": date.today().isoformat(),
-        "fields": ["qid", "name", "lat", "lng", "start", "end", "cat", "type", "jawiki"],
+        "fields": ["qid", "name", "lat", "lng", "start", "end", "cat", "type", "jawiki", "grp"],
         "items": items,
     }
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))

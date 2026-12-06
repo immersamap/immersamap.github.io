@@ -74,8 +74,11 @@ def main():
         open_page(page, "?lat=35.70444&lng=139.75333&z=14")
         s = st(page)
         check("N1 データを読める（1000件以上）", s["total"] >= 1000, f"{s['total']}件")
-        check("N1 建物・施設は最初から表示", s["facilityOn"])
-        check("N1 駅は最初は隠れている", not s["stationOn"])
+        check("N1 駅以外の10種類は最初から表示", all(v for k, v in s["on"].items() if k != "station") and len(s["on"]) == 11,
+              str(s["on"]))
+        check("N1 駅は最初は隠れている", not s["on"]["station"])
+        check("N1 寄っているときは種類のアイコン", s["pins"] > 0 and s["pins"] == s["shown"], f"アイコン {s['pins']}・載っている {s['shown']}")
+        check("N1 後楽園球場のアイコンが球場", page.locator(".lost-pin .ti-building-stadium").count() >= 1)
         check("N1 noindex が付いている",
               page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
         shot(page, "01_open")
@@ -124,18 +127,89 @@ def main():
         row = page.locator("#search-results .search-result", has=page.locator(".search-result-source.lost")).first
         row.click()
         popup_buttons(page, "汐留駅")
-        check("N6 駅を選ぶと駅の表示が入る", st(page)["stationOn"])
+        check("N6 駅を選ぶと駅の表示が入る", st(page)["on"]["station"])
         check("N6 駅の印", "今はない駅" in page.inner_text(".lost-popup"))
 
         # N7 表示の切り替え：パネルの開閉とチェック
         page.click("#lost-toggle")
         check("N7 パネルが開く", page.locator("#lost-panel").is_visible())
         shot(page, "07_panel")
-        page.uncheck("#lost-show-facility")
-        check("N7 建物・施設を消せる", not st(page)["facilityOn"])
-        page.check("#lost-show-facility")
-        page.mouse.click(600, 400)  # 外を押すと閉じる
+        check("N7 種類が11個並ぶ", page.locator("#lost-groups input[type=checkbox]").count() == 11)
+        page.keyboard.press("Escape")
+        page.click("#lost-none")
+        s = st(page)
+        check("N7 すべて隠す", not any(s["on"].values()) and s["shown"] <= 1, f"載っている {s['shown']}（開いている説明の分は残る）")
+        page.click("#lost-all")
+        s = st(page)
+        check("N7 すべて表示", all(s["on"].values()) and s["shown"] > 1, f"載っている {s['shown']}")
+        page.click("#lost-none")
+        page.check("#lost-show-stadium")
+        page.mouse.click(600, 400)  # 外を押すと閉じる（開いている説明も閉じる）
+        page.wait_for_timeout(300)
+        page.evaluate("() => document.querySelector('.leaflet-popup-close-button') && document.querySelector('.leaflet-popup-close-button').click()")
+        page.wait_for_timeout(300)
+        s = st(page)
         check("N7 外を押すと閉じる", not page.locator("#lost-panel").is_visible())
+        page.goto(URL + "?lat=35.70444&lng=139.75333&z=16")
+        page.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+        page.click("#lost-toggle")
+        page.click("#lost-none")
+        page.check("#lost-show-stadium")
+        s = st(page)
+        classes = page.eval_on_selector_all(".lost-pin i", "els => [...new Set(els.map(e => e.className))]")
+        check("N7 球場だけにすると球場のアイコンだけ", s["shown"] >= 1 and classes == ["ti ti-building-stadium"], ",".join(classes))
+        page.uncheck("#lost-show-stadium")
+        check("N7 球場も外すと何も出ない", st(page)["shown"] == 0)
+        page.click("#lost-all")
+        page.uncheck("#lost-show-station")
+        page.mouse.click(600, 400)
+
+        # N10 見ている写真の年代にあったものだけ
+        KORAKUEN = "Q473519"
+        page.locator(f'.layer-item[data-id="gazo4"]').click()  # 1987〜1990年：後楽園球場（〜1987年）はもう無い
+        page.wait_for_timeout(500)
+        s = st(page)
+        check("N10 1980年代後半では後楽園球場が出ない", KORAKUEN not in s["shownQids"], f"載っている {s['shown']}")
+        n_late = s["shown"]
+        page.locator(f'.layer-item[data-id="ort_old10"]').click()  # 1961〜1969年
+        page.wait_for_timeout(500)
+        s = st(page)
+        check("N10 1960年代では後楽園球場が出る", KORAKUEN in s["shownQids"])
+        page.click("#lost-toggle")
+        note = page.inner_text("#lost-era-note")
+        check("N10 パネルにいまの年代が出る", "1961〜1969年" in note, note)
+        shot(page, "10_era_1960s")
+        page.locator(f'.layer-item[data-id="gazo4"]').click()  # 外を押したのでパネルは閉じる
+        page.click("#lost-toggle")
+        page.uncheck("#lost-era-filter")
+        s = st(page)
+        check("N10 絞り込みを外すと1980年代後半でも出る", KORAKUEN in s["shownQids"] and s["shown"] > n_late,
+              f"{n_late} → {s['shown']}")
+        page.check("#lost-era-filter")
+        page.locator(f'.layer-item[data-id="esri_world"]').click()
+        page.click("#lost-toggle")
+        s = st(page)
+        check("N10 最新の写真では年代で絞らない", KORAKUEN in s["shownQids"])
+        check("N10 最新の写真ではそう書く", "昔の空中写真を選んでいるときに効きます" in page.inner_text("#lost-era-note"))
+        page.mouse.click(600, 400)
+
+        # N11 引いているときは色の点（アイコンを作らない）、寄るとアイコン
+        open_page(page, "?lat=35.70444&lng=139.75333&z=10")
+        s = st(page)
+        check("N11 引いているときはアイコンを作らない", s["pins"] == 0 and s["shown"] > 100, f"アイコン {s['pins']}・点 {s['shown']}")
+        shot(page, "11_zoom10")
+        open_page(page, "?lat=35.70444&lng=139.75333&z=13")
+        s = st(page)
+        check("N11 寄ると画面のあたりだけアイコン", 0 < s["pins"] < 400, f"アイコン {s['pins']}")
+
+        # N12 説明を開いたまま地図を動かしても閉じない
+        search(page, "後楽園球場")
+        page.locator("#search-results .search-result").first.click()
+        popup_buttons(page)
+        page.mouse.move(700, 600)
+        page.mouse.down(); page.mouse.move(600, 600, steps=5); page.mouse.up()
+        page.wait_for_timeout(500)
+        check("N12 動かしても説明が開いたまま", page.locator(".lost-popup-name", has_text="後楽園球場").count() == 1)
 
         # N8 今までの検索も使える（今はない場所に無い言葉）
         search(page, "大阪城")
