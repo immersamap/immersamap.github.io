@@ -211,6 +211,30 @@ def main():
         page.wait_for_timeout(500)
         check("N12 動かしても説明が開いたまま", page.locator(".lost-popup-name", has_text="後楽園球場").count() == 1)
 
+        # N13 できた年：Wikipedia で補った年・手で足した場所・年が分からない場所
+        items = page.evaluate("window.LOST_PLACES.items")
+        by_name = {x[1]: x for x in items}
+        bad = [x[1] for x in items if x[4] is not None and x[4] > x[5]]
+        check("N13 できた年がなくなった年より後のものが無い", not bad, ",".join(bad[:5]))
+        check("N13 大江戸温泉物語のできた年が 2003（Wikipedia で補った）",
+              by_name.get("東京お台場 大江戸温泉物語", [None] * 6)[4] == 2003)
+        check("N13 としまえんは 1926（Wikidata の会社の設立年 1984 ではない）", by_name.get("としまえん", [None] * 6)[4] == 1926)
+        search(page, "大江戸温泉物語")
+        page.locator("#search-results .search-result").first.click()
+        layers = popup_buttons(page, "東京お台場 大江戸温泉物語")
+        check("N13 大江戸温泉物語に、できる前（1930年代〜1980年代）の写真が出ない", not layers, ",".join(layers))
+        search(page, "ユネスコ村")
+        first = page.locator("#search-results .search-result").first
+        check("N13 手で足したユネスコ村が検索の先頭（駅でなく遊園地）",
+              "ユネスコ村" in first.inner_text() and "駅" not in first.locator(".search-result-name").inner_text()
+              and "1951年〜1990年" in first.inner_text(), first.inner_text().replace("\n", " "))
+        search(page, "浅草火力発電所")
+        page.locator("#search-results .search-result").first.click()
+        popup_buttons(page, "浅草火力発電所")
+        check("N13 できた年が分からない場所は、そう断り書きが出る",
+              "まだ建っていない頃の写真も出ます" in page.inner_text(".lost-popup")
+              and "？〜1923年" in page.inner_text(".lost-popup"))
+
         # N8 今までの検索も使える（今はない場所に無い言葉）
         search(page, "大阪城")
         srcs = page.eval_on_selector_all("#search-results .search-result-source", "els => els.map(e => e.textContent)")

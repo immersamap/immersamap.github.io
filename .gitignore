@@ -20,3 +20,6 @@ playwright-report/
 
 # Python 仮想環境（E2E 用）
 .venv/
+
+# 今はない場所の作成で取った Wikipedia の年（作り直しのたびに取り直さないため）
+tools/.cache/

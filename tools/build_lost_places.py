@@ -10,8 +10,18 @@
 
 データ: Wikidata（CC0）。日本(P17=Q17)にあり、位置(P625)があり、
   廃止・解体日(P576)／閉鎖日(P3999)／運用終了日(P730) が 1900〜2025 年のもの。
+
+できた年（start）の決め方（写真の年代の候補を決めるので大事。2026-12-07）:
+  1) 日本語版 Wikipedia の概要欄・書き出しの年（tools/jawiki_years.py）
+  2) 1 が無ければ Wikidata の創設(P571)・開業(P1619)・開始(P580)・使用開始(P729) のいちばん早い年
+  3) どちらも無ければ null（画面で「できた年は分かりません」と出す）
+  Wikidata は会社の設立年が入っていることがある（としまえん 1984、本当は 1926）ので Wikipedia を先に見る。
+  食い違いは tools/.cache/start_diff.tsv に書き出す。
+
+手で足す・直す: tools/lost_places_extra.tsv（Wikidata に無い・位置や年が無い場所。確かめた出典も書く）
 """
 import argparse
+import jawiki_years
 import csv
 import io
 import json
@@ -29,13 +39,17 @@ TIMEOUT_SEC = 120
 RETRIES = 3            # 回数
 BACKOFF_SEC = [10, 30, 60]  # 間隔（指数的に延ばす）
 MIN_EXPECTED = 1000    # これより少なければ取得失敗とみなして書き出さない
+EXTRA = Path(__file__).resolve().parent / "lost_places_extra.tsv"
+DIFF_REPORT = Path(__file__).resolve().parent / ".cache" / "start_diff.tsv"
+GROUPS = {"stadium", "amusement", "theater", "museum", "shop", "hotel", "hospital", "industry", "transport",
+          "other", "station"}
 
 QUERY = """
 SELECT ?item ?label ?coord ?end ?start ?typeLabel ?article WHERE {
   ?item wdt:P17 wd:Q17; wdt:P625 ?coord .
   { ?item wdt:P576 ?end } UNION { ?item wdt:P3999 ?end } UNION { ?item wdt:P730 ?end }
   ?item rdfs:label ?label FILTER(lang(?label)="ja")
-  OPTIONAL { ?item wdt:P571 ?start }
+  OPTIONAL { ?item wdt:P571|wdt:P1619|wdt:P580|wdt:P729 ?start }
   OPTIONAL { ?item wdt:P31 ?type . ?type rdfs:label ?typeLabel FILTER(lang(?typeLabel)="ja") }
   OPTIONAL { ?article schema:about ?item; schema:isPartOf <https://ja.wikipedia.org/> }
   FILTER(YEAR(?end) >= 1900 && YEAR(?end) <= 2025)
@@ -164,8 +178,9 @@ def build(rows):
             dropped["coord"] += 1
             continue
         end = min(p["ends"]) if p["ends"] else None  # 閉鎖→解体と2つあるときは早い方（なくなり始めた年）
-        start = min(p["starts"]) if p["starts"] else None
-        if end is None or (start is not None and start > end):
+        starts = [y for y in p["starts"] if end is None or y <= end]
+        start = min(starts) if starts else None  # Wikidata の年。Wikipedia の年で後から置き換える
+        if end is None:
             dropped["year"] += 1
             continue
         grp = group_of(types)
@@ -177,15 +192,89 @@ def build(rows):
     return items, dropped
 
 
+def apply_jawiki_starts(items, refresh=False):
+    """できた年を Wikipedia の年で置き換える（無ければ Wikidata の年のまま）。食い違いを返す"""
+    years = jawiki_years.open_years([x[8] for x in items if x[8]], refresh=refresh)
+    diffs, n_wp = [], 0
+    for x in items:
+        wp, where = years.get(x[8], [None, None]) if x[8] else (None, None)
+        if wp is None or wp > x[5]:
+            continue
+        if x[4] is not None and x[4] != wp:
+            diffs.append([x[0], x[1], x[9], str(x[4]), str(wp), where, str(x[5])])
+        x[4] = wp
+        n_wp += 1
+    return n_wp, diffs
+
+
+def read_extra(path=EXTRA):
+    """手で足す・直す一覧（TSV）。qid が既にあれば空でない欄だけ上書き、無ければ足す"""
+    if not path.exists():
+        return []
+    rows = []
+    with path.open(encoding="utf-8") as f:
+        for n, r in enumerate(csv.DictReader((l for l in f if not l.startswith("#")), delimiter="\t"), 2):
+            def num(k, cast):
+                v = (r.get(k) or "").strip()
+                return cast(v) if v else None
+            row = {"qid": r["qid"].strip(), "name": r["name"].strip(), "lat": num("lat", float),
+                   "lng": num("lng", float), "start": num("start", int), "end": num("end", int),
+                   "grp": (r.get("grp") or "").strip(), "type": (r.get("type") or "").strip(),
+                   "jawiki": (r.get("jawiki") or "").strip(), "source": (r.get("source") or "").strip()}
+            if row["grp"] and row["grp"] not in GROUPS:
+                sys.exit(f"{path.name} {n}行目: 種類 {row['grp']} が無い")
+            if row["start"] and row["end"] and row["start"] > row["end"]:
+                sys.exit(f"{path.name} {n}行目: できた年がなくなった年より後")
+            if not row["source"]:
+                sys.exit(f"{path.name} {n}行目: 出典（source）が空")
+            rows.append(row)
+    return rows
+
+
+def apply_extra(items, extra):
+    by_qid = {x[0]: x for x in items}
+    added = changed = 0
+    for e in extra:
+        x = by_qid.get(e["qid"])
+        if x is None:
+            need = ["name", "lat", "lng", "end", "grp"]
+            if any(e[k] in (None, "") for k in need):
+                sys.exit(f"手で足す {e['qid']} {e['name']}: 新しく足すには {need} が要る")
+            x = [e["qid"], e["name"], e["lat"], e["lng"], e["start"], e["end"],
+                 "station" if e["grp"] == "station" else "facility", e["type"], e["jawiki"], e["grp"]]
+            items.append(x)
+            by_qid[x[0]] = x
+            added += 1
+            continue
+        for i, k in [(1, "name"), (2, "lat"), (3, "lng"), (4, "start"), (5, "end"), (7, "type"), (8, "jawiki"),
+                     (9, "grp")]:
+            if e[k] not in (None, ""):
+                x[i] = e[k]
+        x[6] = "station" if x[9] == "station" else "facility"
+        changed += 1
+    items.sort(key=lambda x: x[0])
+    return added, changed
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--refresh", action="store_true", help="Wikipedia の年を取り直す（キャッシュを使わない）")
     ap.add_argument("--out", default=str(Path(__file__).resolve().parent.parent / "map" / "lost_places.js"))
     args = ap.parse_args()
 
     text = fetch_csv(QUERY)
     rows = list(csv.DictReader(io.StringIO(text)))
     items, dropped = build(rows)
+    n_wp, diffs = apply_jawiki_starts(items, refresh=args.refresh)
+    print(f"できた年を Wikipedia から {n_wp} 件。Wikidata と食い違い {len(diffs)} 件 → {DIFF_REPORT}")
+    DIFF_REPORT.parent.mkdir(parents=True, exist_ok=True)
+    with DIFF_REPORT.open("w", encoding="utf-8") as f:
+        f.write("qid\tname\tgrp\twikidata\twikipedia\twhere\tend\n")
+        f.writelines("\t".join(d) + "\n" for d in diffs)
+    added, changed = apply_extra(items, read_extra())
+    print(f"手で足した {added} 件・直した {changed} 件（{EXTRA.name}）")
+    print(f"できた年が分からない {sum(1 for x in items if x[4] is None)} 件")
     n_station = sum(1 for x in items if x[6] == "station")
     print(f"行 {len(rows)} → 場所 {len(items)}（施設 {len(items) - n_station}・駅 {n_station}）除外 {dropped}")
     from collections import Counter
@@ -196,7 +285,7 @@ def main():
         return
 
     payload = {
-        "source": "Wikidata (CC0)",
+        "source": "Wikidata (CC0)・できた年は日本語版 Wikipedia も参照・一部は手で追加",
         "generated": date.today().isoformat(),
         "fields": ["qid", "name", "lat", "lng", "start", "end", "cat", "type", "jawiki", "grp"],
         "items": items,
