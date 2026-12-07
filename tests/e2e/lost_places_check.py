@@ -1,4 +1,4 @@
-"""「今はない場所」の確認用ページ（map/lost-places-test.html）の E2E チェック。
+"""「今はない場所」の E2E チェック（本番 map/index.html。2026-12-07 までは確認用ページ map/lost-places-test.html で流していた）。
 
 テスト設計は docs/test_design/lost_places.md。
 国土地理院の検索・タイルに実際につなぐので、ネットにつながっている必要がある。
@@ -21,7 +21,7 @@ if "--shots" in argv:
     SHOTS = argv[i + 1]
     del argv[i:i + 2]
 BASE = argv[0].rstrip("/") + "/" if argv else ROOT.as_uri() + "/"
-URL = BASE + "map/lost-places-test.html"
+URL = BASE + "map/index.html"
 MAIN_URL = BASE + "map/index.html"
 
 results = []
@@ -89,8 +89,7 @@ def main():
         check("N1 駅は最初は隠れている", not s["on"]["station"])
         check("N1 寄っているときは種類のアイコン", s["pins"] > 0 and s["pins"] == s["shown"], f"アイコン {s['pins']}・載っている {s['shown']}")
         check("N1 後楽園球場のアイコンが球場", page.locator(".lost-pin .ti-building-stadium").count() >= 1)
-        check("N1 noindex が付いている",
-              page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
+        # 確認用ページのときは「noindex がある」を見ていた。本番に入れたので R1 で「noindex が無い」を見る（2026-12-07）
         shot(page, "01_open")
 
         # N2 検索：施設名で、今はない場所が先頭に「今はない」の印付きで出る
@@ -424,10 +423,14 @@ def main():
         check("A4 HTML を入れても画像が差し込まれない", pg.locator("#search-results img").count() == 0)
         check("A4 画面のエラーなし", not perr, "; ".join(perr[:3]))
 
-        # R1 本番の /map/ は変わっていない（今はない場所のボタンが無い）
+        # R1 本番の /map/ は検索に出る設定のまま（確認用の noindex が混ざっていない）・説明に出典がある
         pg.goto(MAIN_URL)
         pg.wait_for_selector("#search-input")
-        check("R1 /map/ には入っていない", pg.locator("#lost-toggle").count() == 0)
+        check("R1 /map/ に noindex が無い", pg.locator('meta[name="robots"]').count() == 0)
+        check("R1 /map/ に canonical がある",
+              pg.locator('link[rel="canonical"][href="https://immersamap.github.io/map/"]').count() == 1)
+        check("R1 説明の出典に Wikidata・Photon がある",
+              all(w in (pg.text_content("#info-sources") or "") for w in ("Wikidata", "Wikipedia", "Photon")))
 
         browser.close()
 
