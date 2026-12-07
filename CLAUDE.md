@@ -46,5 +46,6 @@
 - **起動時に外のサービス（Supabase 等）の返事を待ってから画面の操作を動かさない。** Supabase が名前解決できず、/map/ の検索が約7.6秒効かなかった（2026-12-06）
 - Leaflet の説明は `bindPopup(関数)` にしない。中身が後から変わるなら `popupopen` で1回 `setContent`（関数だと `update()` のたびに作り直して止まらない。2026-12-06）
 - 今はない場所のデータ `map/lost_places.js` は手で直さない。`tools/build_lost_places.py` で作り直す（仕様 `docs/spec/lost_places.md`）
+  - Wikidata のできた年（P571）は空や会社の設立年が多い。Wikipedia の年を先に使い、抜けは `tools/lost_places_extra.tsv` に出典つきで足す（大江戸温泉物語に1930年代の写真が出た。2026-12-07）
 
 詳しい経緯・バグの記録は `docs/claude_notes/bugs.md`

@@ -58,6 +58,7 @@ CSS = r'''
     }
     .lost-popup-name { font-weight: 700; font-size: 15px; }
     .lost-popup-years { color: var(--text); margin-top: 2px; }
+    .lost-popup-warn { font-size: 11px; color: #b45309; margin-top: 2px; }
     .lost-popup-type { color: var(--text-faint); font-size: 12px; }
     .lost-popup-h { font-weight: 600; margin-top: 10px; margin-bottom: 4px; font-size: 12px; }
     .lost-popup-layers { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -92,7 +93,7 @@ BUTTON_HTML = '''        <button class="map-action-btn" id="locate" aria-label="
             <div class="lost-panel-sep"></div>
             <label><input type="checkbox" id="lost-era-filter" checked>見ている写真の年代にあったものだけ</label>
             <div class="lost-era-note" id="lost-era-note"></div>
-            <div class="lost-note">アイコンを押すと、あった年と、その頃の空中写真に切り替えるボタンが出ます。出典：Wikidata（位置は目安）</div>
+            <div class="lost-note">アイコンを押すと、あった年と、その頃の空中写真に切り替えるボタンが出ます。出典：Wikidata・Wikipedia（位置と年は目安）</div>
           </div>
         </div>'''
 
@@ -186,7 +187,7 @@ JS = r'''
     }
 
     function yearsText(p) {
-      return (p.start != null ? p.start + '年' : '') + '〜' + p.end + '年';
+      return (p.start != null ? p.start + '年' : '？') + '〜' + p.end + '年';
     }
 
     function buildLostPopup(p, mk) {
@@ -196,7 +197,8 @@ JS = r'''
       root.innerHTML = `
         <div class="lost-popup-badge" style="--c:${g.color}"><i class="ti ${g.icon}"></i>今はない${p.cat === 'station' ? '駅' : '場所'}・${escapeHtml(g.label)}</div>
         <div class="lost-popup-name">${escapeHtml(p.name)}</div>
-        <div class="lost-popup-years">${escapeHtml(yearsText(p))}${p.start == null ? '（できた年は不明）' : ''}</div>
+        <div class="lost-popup-years">${escapeHtml(yearsText(p))}</div>
+        ${p.start == null ? '<div class="lost-popup-warn">できた年が分からないため、まだ建っていない頃の写真も出ます</div>' : ''}
         ${p.type ? `<div class="lost-popup-type">${escapeHtml(p.type)}</div>` : ''}
         <div class="lost-popup-h">その頃の空中写真で見る</div>
         <div class="lost-popup-layers"><span class="lost-popup-msg">写っている写真を探しています…</span></div>
