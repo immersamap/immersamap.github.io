@@ -20,7 +20,8 @@
   const SINICA = (svc, layer) => `https://gis.sinica.edu.tw/${svc}/file-exists.php?img=${layer}-png-{z}-{x}-{y}`;
   const NLSC_PHOTO = 'https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}';
 
-  // 確かめてもらう途中のもの（台湾など）は、確認用ページ（overseas/test.html）だけで出す
+  // 確かめてもらう途中のもの（今は海外の「今はない場所」）は、確認用ページ（overseas/test.html）だけで出す。
+  // 台湾は 2026-12-07 にオーナーが確かめて本番へ入れた
   const TEST = window.IMMERSA_TEST === true;
 
   // 言葉で変わるものは [日本語, 英語] の組で持つ。tr() で今の言葉のほうを取り出す
@@ -171,7 +172,7 @@
   // 国（地域）の判定は上から順に見る。範囲が重なるもの（小さい地域）を、大きい国より先に置く
   // photos: 空中写真、maps: 古地図（無い地域は持たない）
   const COUNTRIES = [
-    ...(TEST ? TAIWAN : []),
+    ...TAIWAN,
     {
       id:'ch', name:['スイス', 'Switzerland'], flag:'ch', area:CH_AREA,
       photos:[
@@ -330,13 +331,13 @@
   const TEXT = {
     ja:{
       title:'ImmersaMap ｜ 海外の空中写真・古地図（試作）', h1:'海外の空中写真・古地図', badge:'試作',
-      lead:'日本とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
+      lead:'日本・台湾とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
       place:'場所', change:'場所を変える', outside:'対象外の場所', photosOf:(n) => `${n} の写真`, mapsOf:(n) => `${n} の古地図`, photos:'写真',
       kindPhoto:'空中写真', kindMap:'古地図', kindAria:'空中写真と古地図を切り替える',
       opacity:'濃さ', opacityAria:'写真の濃さ', prev:'ひとつ前の年', next:'ひとつ後の年', era:'年',
       chips:'年を選ぶ', src:'出典', base:'背景地図', sheetOpen:'詳しい操作を開く', sheetClose:'詳しい操作を閉じる',
       lang:'English', langAria:'Switch to English', langCode:'en',
-      areas:(TEST ? '台湾・' : '') + '日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
+      areas:'台湾・日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
       msg:{
         outside:(a) => `この試作の対象は${a}だけです。「場所を変える」から移動してください。`,
         failed:'読み込めませんでした。配信元が混んでいるか、止まっている可能性があります。',
@@ -347,13 +348,13 @@
     },
     en:{
       title:'ImmersaMap | Historical aerial photos and old maps of Europe and Japan (prototype)', h1:'Historical aerial photos & maps', badge:'Prototype',
-      lead:'A prototype for comparing old aerial photos and maps of Japan and Europe on one map.',
+      lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan and Europe on one map.',
       place:'Place', change:'Change place', outside:'Outside coverage', photosOf:(n) => `Photos of ${n}`, mapsOf:(n) => `Old maps of ${n}`, photos:'Photos',
       kindPhoto:'Photos', kindMap:'Old maps', kindAria:'Switch between aerial photos and old maps',
       opacity:'Opacity', opacityAria:'Photo opacity', prev:'Previous year', next:'Next year', era:'Year',
       chips:'Choose a year', src:'Source', base:'Base map', sheetOpen:'Show more', sheetClose:'Show less',
       lang:'日本語', langAria:'日本語に切り替える', langCode:'ja',
-      areas:(TEST ? 'Taiwan, ' : '') + 'Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
+      areas:'Taiwan, Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
       msg:{
         outside:(a) => `This prototype covers only ${a}. Use "Change place" to move.`,
         failed:'Could not load the images. The provider may be busy or down.',
@@ -401,7 +402,7 @@
     { flag:'es', name:['スペイン', 'Spain'],         places:[{ name:['マドリード', 'Madrid'],   center:[40.4169,-3.7035] }, { name:['バルセロナ', 'Barcelona'], center:[41.3870,2.1700] },
                                                                { name:['ビルバオ', 'Bilbao'],     center:[43.2630,-2.9350] }] },
   ];
-  if (TEST) PLACE_GROUPS.splice(1, 0,
+  PLACE_GROUPS.splice(1, 0,  // 台湾（2026-12-07 オーナー確認で本番へ）
     { flag:'tw', name:['台湾', 'Taiwan'], places:[{ name:['台北', 'Taipei'], center:[25.0478,121.5170] }, { name:['台中', 'Taichung'], center:[24.1369,120.6850] }] });
   const PLACES = PLACE_GROUPS.flatMap(g => g.places.map(p => ({ ...p, zoom:15 })));
 
