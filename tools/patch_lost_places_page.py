@@ -681,6 +681,12 @@ RUN_SEARCH = r"""    // ============ 検索の候補 ============
       }).filter(r => !isNaN(r.lat) && !isNaN(r.lng));
     }
 
+    // 住所の数字（1-9-1・1丁目・２番）より前の部分。2文字に満たなければそのまま返す
+    function addressHead(k) {
+      const head = k.replace(/(\d|[一二三四五六七八九十]+丁目).*$/, '');
+      return head.length >= 2 ? head : k;
+    }
+
     // 並べ替え：名前の合い方（同じ → 前から → 途中）→ 種類 → 出どころの順
     //   種類：今はない施設・遊園地や名所（1）→ 駅・地名・住所・大きな施設（2）→ 店・銀行など（3）→ 今はない駅（4）
     function rankSuggestions(q, lists) {
@@ -688,7 +694,8 @@ RUN_SEARCH = r"""    // ============ 検索の候補 ============
       const kind = r => r.lost ? (r.lost.cat === 'station' ? 4 : 1) : r.photon ? r.tier : 2;
       const all = [];
       lists.forEach((list, li) => list.forEach((r, i) => {
-        const m = matchRank(r.name, k);
+        // 国土地理院の住所は番地を「一丁目９番」に書き換えて返すので、数字より前（「千代田区丸の内」）で合わせる
+        const m = r.source === '国土地理院' ? matchRank(r.name, addressHead(k)) : matchRank(r.name, k);
         if (r.source === '国土地理院' && m === 3) return; // 「西武」で「〜市西」が出るのを防ぐ
         all.push({ r, key: m * 10 + kind(r), li, i });
       }));
