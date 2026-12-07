@@ -24,6 +24,7 @@ if "--shots" in argv:
 BASE = argv[0].rstrip("/") + "/" if argv else ROOT.as_uri() + "/"
 URL_JA = BASE + "overseas/index.html"
 URL_EN = BASE + "en/overseas/index.html"
+URL_TEST = BASE + "overseas/test.html"
 
 results = []
 
@@ -631,6 +632,45 @@ with sync_playwright() as p:
         if loc == "en-US" and w == 390:
             shot(page, "sp_en_vienna")
         page.close()
+
+    # ---- T 台湾（確認用ページ overseas/test.html だけ。2026-12-07）----
+    page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.goto(URL_TEST)
+    page.wait_for_function("typeof window.__overseas === 'function'")
+    page.wait_for_timeout(500)
+    check("T1 確認用ページは noindex", page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
+    for name, lat, lon, want in [("台北駅", 25.0478, 121.5170, "tpe"), ("台中", 24.137, 120.685, "tw"),
+                                 ("高雄", 22.627, 120.301, "tw"), ("澎湖", 23.57, 119.58, "tw"),
+                                 ("与那国島", 24.46, 122.99, "jp"), ("厦門（中国）", 24.48, 118.09, None)]:
+        page.evaluate(f"window.__overseasMap.setView([{lat}, {lon}], 13)")
+        got = st(page)["country"]
+        check(f"T2 {name} は {want or '対象外'}", got == want, str(got))
+    go(page, "台北")
+    s = st(page)
+    check("T3 台北は台北の写真と全土の写真が年の順に並ぶ（14）",
+          len(s["stops"]) == 14 and s["stops"][0] == "tw_1944" and s["stops"][-1] == "tw_current", ",".join(s["stops"]))
+    for lid in ["tw_1944", "tpe_1945", "tpe_1956", "tw_1966", "tpe_1968", "tpe_1980", "tpe_2003", "tw_current"]:
+        pick(page, lid)
+        t = wait_tiles(page, 30000)
+        check(f"T3 台北の {lid} が読める", t["ok"] > 0 and t["err"] == 0 and t["blank"] < t["ok"], str(t))
+        if lid in ("tpe_1956", "tw_1944"):
+            shot(page, "taipei_" + lid)
+    check("T3 出典に中央研究院と CC BY-NC が出る",
+          "中央研究院" in page.inner_text("#src-layer") and "CC BY-NC" in page.inner_text("#src-layer"))
+    go(page, "台中")
+    pick(page, "tw_1969")
+    t = wait_tiles(page, 30000)
+    check("T4 台中の 1969年（コロナ）が読める", t["ok"] > 0 and t["err"] == 0 and t["blank"] < t["ok"], str(t))
+    check("T5 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
+    page.close()
+
+    # 本番ページには台湾が出ない（確かめてもらう前に公開しない）
+    page = new_page(browser)
+    page.evaluate("window.__overseasMap.setView([25.0478, 121.5170], 13)")
+    check("T6 本番の海外ページでは台湾は対象外のまま", st(page)["country"] is None, str(st(page)["country"]))
+    page.close()
 
     browser.close()
 
