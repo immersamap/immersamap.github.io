@@ -300,6 +300,20 @@ def main():
                                timeout=15000)
         names = page.eval_on_selector_all("#search-results .search-result-name", "els => els.map(e => e.textContent)")
         check("S1 「西武」で〜市西 のような住所が出ない", not any(n.endswith("西") for n in names), ",".join(names))
+        # S2 住所も打つたびに候補が出る（国土地理院は「1-9-1」を「一丁目９番」に直して返す。2026-12-07 出なくなった）
+        for q, want in [("東京都千代田区丸の内1-9-1", "東京都千代田区丸の内一丁目"),
+                        ("渋谷区道玄坂2", "東京都渋谷区道玄坂二丁目"), ("所沢市上山", "埼玉県所沢市上山口")]:
+            page.fill("#search-input", "")
+            page.type("#search-input", q, delay=30)
+            try:
+                page.wait_for_function(
+                    "w => [...document.querySelectorAll('#search-results .search-result-name')].some(e => e.textContent.startsWith(w))",
+                    arg=want, timeout=15000)
+                ok = True
+            except Exception:
+                ok = False
+            names = page.eval_on_selector_all("#search-results .search-result-name", "els => els.map(e => e.textContent)")
+            check(f"S2 「{q}」で住所の候補が出る", ok, ",".join(names))
         # 候補が無い言葉で Enter を押したときだけ Nominatim を使う
         page.fill("#search-input", "")
         page.type("#search-input", "ほげほげふがふが", delay=20)
