@@ -1,0 +1,4 @@
+# 海外の今はない場所を手で足す・直す一覧（tools/build_lost_places_overseas.py が読む）。
+# region（tw ch wien berlin nrw vl fr es）と qid で当て、空でない欄だけ上書きする。qid が無ければ新しく足す（名前・lat・lng・end・grp が要る）。
+# source（確かめた出典）は必ず書く。空なら作成が止まる。
+region	qid	name_ja	name_en	name_local	lat	lng	start	end	grp	type_ja	type_en	source

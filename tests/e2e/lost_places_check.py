@@ -423,6 +423,26 @@ def main():
         check("A4 HTML を入れても画像が差し込まれない", pg.locator("#search-results img").count() == 0)
         check("A4 画面のエラーなし", not perr, "; ".join(perr[:3]))
 
+        # A5 データの名前に HTML が入っていても、説明札（ツールチップ）・説明で実行されない
+        #    （Leaflet の bindTooltip は文字を HTML として入れる。海外版のテストで見つけた。2026-12-07）
+        ctx5 = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block")
+        pg5 = ctx5.new_page()
+        pg5.add_init_script("""(() => { const data = { fields:['qid','name','lat','lng','start','end','cat','type','jawiki','grp'],
+          items:[['Q999999001','<img src=x onerror="window.__xss=1">',35.70444,139.75333,1937,1987,'facility','<i>t</i>','','stadium']] };
+          Object.defineProperty(window, 'LOST_PLACES', { get(){ return data; }, set(){} }); })();""")
+        pg5.goto(URL + "?lat=35.70444&lng=139.75333&z=15")
+        pg5.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+        pg5.wait_for_selector(".lost-pin", timeout=10000)
+        pg5.locator(".lost-pin").first.hover()
+        pg5.wait_for_timeout(300)
+        tip = pg5.inner_text(".leaflet-tooltip") if pg5.locator(".leaflet-tooltip").count() else ""
+        pg5.locator(".lost-pin").first.click()
+        pg5.wait_for_selector(".lost-popup", timeout=10000)
+        check("A5 注入が効いている（説明札に名前が出た）", "<img" in tip, tip)
+        check("A5 名前の HTML は実行されない（説明札・説明）", pg5.evaluate("window.__xss === undefined")
+              and pg5.locator(".leaflet-tooltip img, .lost-popup img, .lost-popup i:not(.ti)").count() == 0)
+        ctx5.close()
+
         # R1 本番の /map/ は検索に出る設定のまま（確認用の noindex が混ざっていない）・説明に出典がある
         pg.goto(MAIN_URL)
         pg.wait_for_selector("#search-input")
