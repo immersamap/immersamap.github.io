@@ -432,7 +432,7 @@ with sync_playwright() as p:
     page.click("[data-kind=photo]")
     go(page, "東京")
     page.click("#where")
-    check("M3 一覧は国ごと（国旗付きで7か国）", page.locator("#place-list .pl-country svg.flag").count() == 7)
+    check("M3 一覧は国ごと（国旗付きで8か国。台湾を 2026-12-07 に足した）", page.locator("#place-list .pl-country svg.flag").count() == 8)
     check("M3 一覧で今いる国（日本）に印が付く",
           page.locator("#place-list .pl-group.here").count() == 1 and "日本" in page.inner_text("#place-list .pl-group.here"))
     lb = page.locator("#place-list").bounding_box()
@@ -633,14 +633,17 @@ with sync_playwright() as p:
             shot(page, "sp_en_vienna")
         page.close()
 
-    # ---- T 台湾（確認用ページ overseas/test.html だけ。2026-12-07）----
+    # ---- T 台湾（2026-12-07 確認用ページで試し、同日オーナー確認で本番へ）----
+    page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
+    page.goto(URL_TEST)
+    check("T1 確認用ページは noindex", page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
+    page.close()
     page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
-    page.goto(URL_TEST)
+    page.goto(URL_JA)
     page.wait_for_function("typeof window.__overseas === 'function'")
     page.wait_for_timeout(500)
-    check("T1 確認用ページは noindex", page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
     for name, lat, lon, want in [("台北駅", 25.0478, 121.5170, "tpe"), ("台中", 24.137, 120.685, "tw"),
                                  ("高雄", 22.627, 120.301, "tw"), ("澎湖", 23.57, 119.58, "tw"),
                                  ("与那国島", 24.46, 122.99, "jp"), ("厦門（中国）", 24.48, 118.09, None)]:
@@ -666,10 +669,14 @@ with sync_playwright() as p:
     check("T5 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
     page.close()
 
-    # 本番ページには台湾が出ない（確かめてもらう前に公開しない）
-    page = new_page(browser)
+    # 英語のページでも台湾が出る
+    page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="en-US")
+    page.goto(URL_EN)
+    page.wait_for_function("typeof window.__overseas === 'function'")
     page.evaluate("window.__overseasMap.setView([25.0478, 121.5170], 13)")
-    check("T6 本番の海外ページでは台湾は対象外のまま", st(page)["country"] is None, str(st(page)["country"]))
+    page.wait_for_timeout(300)
+    check("T6 英語のページでも台北は tpe・名前は英語", st(page)["country"] == "tpe" and "Taipei" in page.inner_text("#where-name"),
+          f'{st(page)["country"]} {page.inner_text("#where-name")}')
     page.close()
 
     browser.close()
