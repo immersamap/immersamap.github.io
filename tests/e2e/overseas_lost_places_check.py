@@ -53,7 +53,7 @@ def lo(page):
     return page.evaluate("(() => { const s = window.__lostOv(); delete s.candidates; delete s.probe; delete s.items; delete s.probeUrl; return s; })()")
 
 
-def open_page(browser, url=URL_TEST, w=1366, h=800, init=None, hash_=""):
+def open_page(browser, url=URL_TEST, w=1366, h=800, init=None, hash_="", on=True):
     page = browser.new_page(viewport={"width": w, "height": h}, locale="ja-JP")
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -61,6 +61,9 @@ def open_page(browser, url=URL_TEST, w=1366, h=800, init=None, hash_=""):
         page.add_init_script(init)
     page.goto(url + hash_)
     page.wait_for_function("typeof window.__overseas === 'function'")
+    # 今はない場所のスイッチは最初は切れている（2026-12-07 オーナー要望）。地図に出すテストでは入れる
+    if on and page.locator("#lost-master").count() and page.get_attribute("#lost-master", "aria-checked") != "true":
+        page.click("#lost-master")
     return page
 
 
@@ -98,6 +101,21 @@ with sync_playwright() as p:
     page = open_page(browser, URL_JA)
     check("O1 本番の海外ページには今はない場所が出ない", page.locator("#lost-wrap").count() == 0
           and page.evaluate("typeof window.__lostOv === 'undefined' && typeof window.__overseasApi === 'undefined'"))
+    page.close()
+    page = open_page(browser, on=False)
+    check("O1 スイッチは最初は切れている（2026-12-07 オーナー要望）", page.get_attribute("#lost-master", "aria-checked") == "false"
+          and lo(page)["master"] is False)
+    goto_view(page, *CITIES["berlin"][1:], 13)
+    page.wait_for_timeout(500)
+    check("O1 切れているあいだは、地域に入ってもデータを読まない", lo(page)["files"] == {}, str(lo(page)["files"]))
+    page.click("#lost-master")
+    check("O1 入れるとその地域のデータを読んで出す", wait_file(page, "berlin") == "ok" and lo(page)["shown"] > 0, str(lo(page)["shown"]))
+    page.close()
+    page = open_page(browser, on=False)
+    page.click("#lost-toggle")
+    goto_view(page, *CITIES["wien"][1:], 13)
+    check("O1 切れていても、種類のパネルを開いていれば読む（件数を出すため）", wait_file(page, "wien") == "ok"
+          and lo(page)["shown"] == 0, str(lo(page)))
     page.close()
     page = open_page(browser)
     check("O1 確認用ページは noindex", page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
@@ -229,7 +247,11 @@ with sync_playwright() as p:
     page = open_page(browser, init=BREAK)
     goto_view(page, *CITIES["berlin"][1:], 13)
     check("O8 データが読めないと failed になる", wait_file(page, "berlin") == "failed")
-    page.click("#lost-toggle")
+    page.click("#lost-toggle")   # パネルを開くと読み直す（まだ壊したまま）ので、もう一度失敗するのを待つ
+    try:
+        page.wait_for_function("/読み込めませんでした/.test(document.getElementById('lost-status').textContent)", timeout=15000)
+    except Exception:
+        pass
     check("O8 パネルに「読み込めませんでした」", "読み込めませんでした" in page.inner_text("#lost-status"))
     check("O8 写真の切り替えは動く（年を変えられる）", page.evaluate("window.__overseas().country") == "berlin")
     page.keyboard.press("Escape")

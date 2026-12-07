@@ -41,9 +41,17 @@ def st(page):
     return page.evaluate("window.__lost()")
 
 
-def open_page(page, query=""):
+def switch_on(page):
+    """今はない場所のスイッチは最初は切れている（2026-12-07 オーナー要望）ので、地図に出すテストでは入れる"""
+    if page.get_attribute("#lost-master", "aria-checked") != "true":
+        page.click("#lost-master")
+
+
+def open_page(page, query="", on=True):
     page.goto(URL + query)
     page.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+    if on:
+        switch_on(page)
 
 
 def search(page, text):
@@ -161,6 +169,7 @@ def main():
         check("N7 外を押すと閉じる", not page.locator("#lost-panel").is_visible())
         page.goto(URL + "?lat=35.70444&lng=139.75333&z=16")
         page.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+        switch_on(page)
         page.click("#lost-toggle")
         page.click("#lost-none")
         page.check("#lost-show-stadium")
@@ -250,9 +259,14 @@ def main():
         check("N8 国土地理院・OSM の結果が出る", any(x in ("国土地理院", "OSM") for x in srcs), ",".join(srcs))
 
         # M1 右上のスイッチで、今はない場所をまとめて出す・隠す
-        open_page(page, "?lat=35.70444&lng=139.75333&z=14")
-        check("M1 スイッチが見えていて、最初は入っている",
-              page.locator("#lost-master").is_visible() and page.get_attribute("#lost-master", "aria-checked") == "true")
+        open_page(page, "?lat=35.70444&lng=139.75333&z=14", on=False)
+        s = st(page)
+        check("M1 スイッチが見えていて、最初は切れている（2026-12-07 オーナー要望）",
+              page.locator("#lost-master").is_visible() and page.get_attribute("#lost-master", "aria-checked") == "false"
+              and not s["master"] and s["shown"] == 0, f"載っている {s['shown']}")
+        page.click("#lost-master")
+        s = st(page)
+        check("M1 入れるとアイコンが出る", s["master"] and s["shown"] > 1, f"載っている {s['shown']}")
         page.click("#lost-master")
         s = st(page)
         check("M1 切るとアイコンが消える", not s["master"] and s["shown"] == 0
@@ -432,6 +446,7 @@ def main():
           Object.defineProperty(window, 'LOST_PLACES', { get(){ return data; }, set(){} }); })();""")
         pg5.goto(URL + "?lat=35.70444&lng=139.75333&z=15")
         pg5.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+        switch_on(pg5)
         pg5.wait_for_selector(".lost-pin", timeout=10000)
         pg5.locator(".lost-pin").first.hover()
         pg5.wait_for_timeout(300)
@@ -449,6 +464,9 @@ def main():
         check("R1 /map/ に noindex が無い", pg.locator('meta[name="robots"]').count() == 0)
         check("R1 /map/ に canonical がある",
               pg.locator('link[rel="canonical"][href="https://immersamap.github.io/map/"]').count() == 1)
+        check("R1 左上の ImmersaMap を押すとトップページへ（2026-12-07 オーナー要望）",
+              pg.evaluate("document.querySelector('a.header-title').href") == BASE
+              and pg.locator("a.header-title").is_visible(), pg.evaluate("document.querySelector('a.header-title') && document.querySelector('a.header-title').href"))
         check("R1 説明の出典に Wikidata・Photon がある",
               all(w in (pg.text_content("#info-sources") or "") for w in ("Wikidata", "Wikipedia", "Photon")))
 

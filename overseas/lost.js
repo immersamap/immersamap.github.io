@@ -36,7 +36,7 @@
 
   const lost = {
     files:{},            // ファイル名 → 'loading' | 'ok' | 'failed'
-    items:[], on:{}, eraFilter:true, master:true,
+    items:[], on:{}, eraFilter:true, master:false,   // 最初は切っておく（2026-12-07 オーナー要望）
     dots:new Map(), pins:new Map(), shown:new Map(), layer:null, renderer:null,
     probeCache:new Map(), openQid:null, forcedQid:null, region:null,
   };
@@ -332,11 +332,14 @@
     }
   }
 
-  function onRegion() {
+  // 地域が変わったら、その地域のファイルを読む。スイッチが切れていてパネルも閉じているあいだは読まない（使わない人に通信させない）
+  function onRegion(force) {
     const c = api.current().country;
     const id = c ? c.id : null;
-    if (id === lost.region) return;
+    const changed = id !== lost.region;
     lost.region = id;
+    if (!lost.master && $('lost-panel').hidden) return;
+    if (!changed && !force) return;
     const file = id && FILE_OF[id];
     if (file && lost.files[file] === 'failed') delete lost.files[file];
     ensureFile(file);
@@ -349,7 +352,7 @@
     wrap.id = 'lost-wrap';
     wrap.innerHTML = `
       <div class="lost-chip">
-        <button type="button" class="lost-switch" id="lost-master" role="switch" aria-checked="true"
+        <button type="button" class="lost-switch" id="lost-master" role="switch" aria-checked="false"
           aria-label="${T('今はない場所を地図に出す', 'Show lost places on the map')}" title="${T('今はない場所を地図に出す／隠す', 'Show / hide lost places')}"><span class="lost-switch-track"></span></button>
         <button type="button" id="lost-toggle" aria-expanded="false" aria-controls="lost-panel"
           title="${T('今はない場所：出す種類を選ぶ', 'Lost places: choose what to show')}" aria-label="${T('今はない場所：出す種類を選ぶ', 'Lost places: choose what to show')}"><i class="ti ti-history"></i><span class="lost-chip-label">${T('今はない場所', 'Lost places')}</span><i class="ti ti-chevron-down"></i></button>
@@ -389,7 +392,7 @@
     $('lost-era-filter').addEventListener('change', (ev) => { lost.eraFilter = ev.target.checked; render(); });
     const panel = $('lost-panel'), btn = $('lost-toggle');
     const setOpen = (open) => { panel.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
-    btn.addEventListener('click', () => setOpen(panel.hidden));
+    btn.addEventListener('click', () => { setOpen(panel.hidden); if (!panel.hidden) onRegion(true); });
     document.addEventListener('pointerdown', (ev) => { if (!wrap.contains(ev.target)) setOpen(false); }, true);
     document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') setOpen(false); });
     // 置き場所：言葉のボタン（右上）のすぐ左。地図の操作に重ならないよう、言葉のボタンの幅に合わせる
@@ -413,6 +416,7 @@
   function setMaster(on) {
     lost.master = on;
     $('lost-master').setAttribute('aria-checked', String(on));
+    if (on) onRegion(true);
   }
 
   buildUi();
