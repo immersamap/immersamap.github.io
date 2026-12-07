@@ -78,6 +78,16 @@ def wait_tiles(page, timeout=15000):
     return st(page)["tiles"]
 
 
+def brand_ok(page, want_href):
+    """左上の ImmersaMap：見えていて、押すとトップページへ。スマホではシートのつまみより上に重なる（押すとシートが開かない）。"""
+    b = page.locator("#brand")
+    bb = b.bounding_box()
+    href = page.eval_on_selector("#brand", "el => el.href")
+    top = page.evaluate("([x, y]) => { const e = document.elementFromPoint(x, y); return !!(e && e.closest('#brand')); }",
+                        [bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2])
+    return b.is_visible() and href == want_href and top, f"{href} {bb} top={top}"
+
+
 def go_to(page, lat, lon, zoom=15):
     page.evaluate(f"window.__overseasMap.setView([{lat}, {lon}], {zoom})")
     page.wait_for_timeout(500)
@@ -103,6 +113,8 @@ with sync_playwright() as p:
     s = st(page)
     check("N1 起動時は日本・日本語・最新", s["country"] == "jp" and s["lang"] == "ja" and s["layer"] == "seamless", str(s))
     check("N1 日本の年代は9つ", len(s["stops"]) == 9, str(len(s["stops"])))
+    ok, d = brand_ok(page, BASE)
+    check("N13 ImmersaMap のロゴを押すとトップページへ", ok, d)
 
     # ---- N2 日本の写真が読める ----
     for lid in ["ort_USA10", "gazo1"]:
@@ -408,6 +420,10 @@ with sync_playwright() as p:
     check("M3 場所のボタンは左上で、国旗と国名を出す",
           wb["y"] < 60 and wb["height"] >= 40 and page.locator("#where svg.flag").count() == 1 and "日本" in page.inner_text("#where"),
           f"{wb} {page.inner_text('#where')}")
+    ok, d = brand_ok(page, BASE)
+    check("N13 スマホでもロゴ（絵だけ）でトップページへ。つまみに隠れない", ok and page.is_hidden("#brand span"), d)
+    bb = page.locator("#brand").bounding_box()
+    check("N13 スマホのロゴは画面内で、押せる大きさ（40×28px 以上）", bb["x"] >= 0 and bb["width"] >= 40 and bb["height"] >= 28, str(bb))
     lg = page.locator("#lang").bounding_box()
     check("M3 場所のボタンと言葉のボタンが重ならない", lg["x"] >= wb["x"] + wb["width"], f"{lg} {wb}")
     check("M7 言葉のボタンは右上で、ズームの上にある", lg["y"] < 60 and lg["height"] >= 40 and lg["y"] + lg["height"] <= zoom["y"], f"{lg} {zoom}")
@@ -483,6 +499,8 @@ with sync_playwright() as p:
     era = page.locator("#era").bounding_box()
     check("E6 横画面でも年のスライダーが画面内", era["y"] + era["height"] <= 390, str(era))
     check("E6 横にはみ出さない", page.evaluate("document.documentElement.scrollWidth") <= 844)
+    ok, d = brand_ok(page, BASE)
+    check("N13 横画面でもロゴでトップページへ", ok, d)
     shot(page, "sp_landscape")
     page.close()
 
@@ -637,6 +655,8 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
     page.goto(URL_TEST)
     check("T1 確認用ページは noindex", page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
+    ok, d = brand_ok(page, BASE)
+    check("N13 確認用ページにもロゴがあり、トップページへ", ok, d)
     page.close()
     page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
     page.errors = []
@@ -677,6 +697,8 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     check("T6 英語のページでも台北は tpe・名前は英語", st(page)["country"] == "tpe" and "Taipei" in page.inner_text("#where-name"),
           f'{st(page)["country"]} {page.inner_text("#where-name")}')
+    ok, d = brand_ok(page, BASE + "en/")
+    check("N13 英語のページのロゴは英語のトップ（/en/）へ", ok, d)
     page.close()
 
     browser.close()
