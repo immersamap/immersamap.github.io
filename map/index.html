@@ -64,7 +64,7 @@
       color: var(--text); font-size: 20px;
     }
     .header-toggle:hover { background: #f0f0f0; }
-    .header-title { font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+    .header-title { font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; } /* 押すとトップページへ（2026-12-07 オーナー要望） */
     .header-title i { font-size: 20px; }
     .header-right { display: flex; align-items: center; gap: 12px; }
     .header-link { color: var(--text-muted); text-decoration: none; font-size: 13px; padding: 6px 8px; border-radius: 6px; }
@@ -645,7 +645,7 @@
   <header class="header">
     <div class="header-left">
       <button class="header-toggle" id="sidebar-toggle" aria-label="サイドバー切替"><i class="ti ti-menu-2"></i></button>
-      <div class="header-title"><i class="ti ti-map-2"></i><span>ImmersaMap</span></div>
+      <a class="header-title" href="../" title="トップページへ" aria-label="ImmersaMap トップページへ"><i class="ti ti-map-2"></i><span>ImmersaMap</span></a>
     </div>
     <div class="search-wrap" id="search-wrap">
       <div class="search-box">
@@ -692,7 +692,7 @@
 
     <div class="lost-wrap">
           <div class="lost-chip">
-            <button type="button" class="lost-switch" id="lost-master" role="switch" aria-checked="true" aria-label="今はない場所を地図に出す" title="今はない場所を地図に出す／隠す"><span class="lost-switch-track"></span></button>
+            <button type="button" class="lost-switch" id="lost-master" role="switch" aria-checked="false" aria-label="今はない場所を地図に出す" title="今はない場所を地図に出す／隠す"><span class="lost-switch-track"></span></button>
             <button type="button" id="lost-toggle" aria-expanded="false" aria-controls="lost-panel" title="今はない場所：出す種類を選ぶ" aria-label="今はない場所：出す種類を選ぶ"><i class="ti ti-history"></i><span class="lost-chip-label">今はない場所</span><i class="ti ti-chevron-down"></i></button>
           </div>
           <div class="lost-panel" id="lost-panel" hidden>
@@ -1793,7 +1793,7 @@
     const LOST_PROBE_TIMEOUT_MS = 8000;
     const LOST_FIELDS = ['qid', 'name', 'lat', 'lng', 'start', 'end', 'cat', 'type', 'jawiki', 'grp'];
     const lost = {
-      ready: false, items: [], byQid: new Map(), on: {}, eraFilter: true, master: true,
+      ready: false, items: [], byQid: new Map(), on: {}, eraFilter: true, master: false, // 最初は切っておく（2026-12-07 オーナー要望）
       dots: new Map(), pins: new Map(), layer: null, renderer: null,
       shown: new Map(),     // qid → いま地図に載っているマーカー
       probeCache: new Map(), openQid: null, forcedQid: null,
