@@ -21,10 +21,33 @@ HEAD_TEST = [
 CSS = r'''
     /* ============ 今はない場所 ============ */
     [hidden] { display: none !important; }
-    .lost-wrap { position: relative; }
+    /* 地図の右上：今はない場所のスイッチ（ひと押しで全部を出す・隠す）と、種類を選ぶパネル */
+    .lost-wrap { position: absolute; top: 16px; right: 16px; z-index: 450; }
+    .lost-chip {
+      display: flex; align-items: stretch; background: #fff; border-radius: 20px; box-shadow: var(--shadow);
+      font-size: 13px; overflow: hidden;
+    }
+    .lost-chip button {
+      border: none; background: none; cursor: pointer; color: var(--text); font: inherit;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .lost-switch { padding: 0 6px 0 10px; }
+    .lost-switch-track {
+      width: 30px; height: 18px; border-radius: 9px; background: #cbd5e1; position: relative; transition: background .15s;
+    }
+    .lost-switch-track::after {
+      content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+      background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s;
+    }
+    .lost-switch[aria-checked="true"] .lost-switch-track { background: #c2410c; }
+    .lost-switch[aria-checked="true"] .lost-switch-track::after { left: 14px; }
+    #lost-toggle { padding: 8px 12px 8px 4px; font-weight: 500; }
+    #lost-toggle .ti-chevron-down { font-size: 14px; color: var(--text-faint); transition: transform .15s; }
+    #lost-toggle[aria-expanded="true"] .ti-chevron-down { transform: rotate(180deg); }
+    #lost-toggle:disabled { color: var(--text-faint); cursor: default; }
     .lost-panel {
-      position: absolute; right: 48px; bottom: 0; width: 260px;
-      max-height: calc(100vh - 140px); overflow-y: auto;
+      position: absolute; right: 0; top: 44px; width: 260px;
+      max-height: calc(100vh - 200px); overflow-y: auto;
       background: #fff; border-radius: 10px; box-shadow: var(--shadow);
       padding: 12px 14px; font-size: 13px; line-height: 1.5;
     }
@@ -72,19 +95,27 @@ CSS = r'''
     .lost-popup-foot { margin-top: 8px; font-size: 11px; color: var(--text-faint); }
     .lost-popup-foot a { color: inherit; }
     .search-result-source.lost { background: #fde8dc; color: #9a3412; }
+    .search-result-name b { font-weight: 700; color: #c2410c; }
+    .search-credit { font-size: 10px; color: var(--text-faint); padding: 4px 12px 6px; text-align: right; }
     .search-result i.lost { color: var(--c, #c2410c); }
     @media (max-width: 768px) {
-      .lost-panel { right: 46px; width: 276px; max-height: calc(100vh - 230px); padding: 10px 12px; font-size: 12px; }
+      .lost-wrap { top: 12px; right: 8px; }
+      .lost-chip { font-size: 12px; }
+      .lost-chip-label { display: none; } /* 「いま見ているもの」のカードに重ならないよう、スイッチとアイコンだけにする */
+      #lost-toggle { padding: 7px 10px 7px 2px; }
+      .lost-panel { right: 0; width: 276px; max-height: calc(100vh - 260px); padding: 10px 12px; font-size: 12px; }
       .lost-panel label { padding: 2px 0; }
       .lost-panel .lost-note { display: none; } /* 狭い画面では説明文を省く（説明はアイコンを押すと出る） */
     }
   </style>'''
 
-BUTTON_HTML = '''        <button class="map-action-btn" id="locate" aria-label="現在地" aria-pressed="false"><i class="ti ti-current-location"></i></button>
-        <div class="lost-wrap">
-          <button class="map-action-btn" id="lost-toggle" aria-label="今はない場所" title="今はない場所" aria-expanded="false" aria-controls="lost-panel"><i class="ti ti-history"></i></button>
+BUTTON_HTML = '''    <div class="lost-wrap">
+          <div class="lost-chip">
+            <button type="button" class="lost-switch" id="lost-master" role="switch" aria-checked="true" aria-label="今はない場所を地図に出す" title="今はない場所を地図に出す／隠す"><span class="lost-switch-track"></span></button>
+            <button type="button" id="lost-toggle" aria-expanded="false" aria-controls="lost-panel" title="今はない場所：出す種類を選ぶ" aria-label="今はない場所：出す種類を選ぶ"><i class="ti ti-history"></i><span class="lost-chip-label">今はない場所</span><i class="ti ti-chevron-down"></i></button>
+          </div>
           <div class="lost-panel" id="lost-panel" hidden>
-            <div class="lost-panel-title"><i class="ti ti-history"></i>今はない場所</div>
+            <div class="lost-panel-title"><i class="ti ti-history"></i>出す種類を選ぶ</div>
             <div class="lost-panel-bulk">
               <button type="button" id="lost-all">すべて表示</button>
               <button type="button" id="lost-none">すべて隠す</button>
@@ -93,9 +124,11 @@ BUTTON_HTML = '''        <button class="map-action-btn" id="locate" aria-label="
             <div class="lost-panel-sep"></div>
             <label><input type="checkbox" id="lost-era-filter" checked>見ている写真の年代にあったものだけ</label>
             <div class="lost-era-note" id="lost-era-note"></div>
-            <div class="lost-note">アイコンを押すと、あった年と、その頃の空中写真に切り替えるボタンが出ます。出典：Wikidata・Wikipedia（位置と年は目安）</div>
+            <div class="lost-note">左のスイッチで、ぜんぶ出す・隠すを切り替えられます。アイコンを押すと、あった年と、その頃の空中写真に切り替えるボタンが出ます。出典：Wikidata・Wikipedia（位置と年は目安）</div>
           </div>
-        </div>'''
+        </div>
+
+    <div class="right-stack">'''
 
 JS = r'''
     // ============ 今はない場所（取り壊し・廃止された建物や施設） ============
@@ -120,7 +153,7 @@ JS = r'''
     const LOST_PROBE_TIMEOUT_MS = 8000;
     const LOST_FIELDS = ['qid', 'name', 'lat', 'lng', 'start', 'end', 'cat', 'type', 'jawiki', 'grp'];
     const lost = {
-      ready: false, items: [], byQid: new Map(), on: {}, eraFilter: true,
+      ready: false, items: [], byQid: new Map(), on: {}, eraFilter: true, master: true,
       dots: new Map(), pins: new Map(), layer: null, renderer: null,
       shown: new Map(),     // qid → いま地図に載っているマーカー
       probeCache: new Map(), openQid: null, forcedQid: null,
@@ -320,6 +353,7 @@ JS = r'''
     }
 
     function passesFilters(p, era) {
+      if (!lost.master) return false;
       if (!lost.on[p.grp]) return false;
       if (era && lost.eraFilter && !existedDuring(p, era)) return false;
       return true;
@@ -372,8 +406,14 @@ JS = r'''
       if (cb) cb.checked = on;
     }
 
+    function setLostMaster(on) {
+      lost.master = on;
+      const sw = $('lost-master');
+      if (sw) sw.setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+
     function openLostPlace(p) {
-      // 種類を隠していても、年代で外れていても、検索で選んだものは見せる
+      // スイッチを切っていても、種類を隠していても、年代で外れていても、検索で選んだものは見せる
       lost.forcedQid = p.qid;
       if (!lost.on[p.grp]) setLostGroup(p.grp, true);
       renderLost();
@@ -387,6 +427,8 @@ JS = r'''
       if (!data || !Array.isArray(data.items)) {
         console.error('lost_places.js が読めませんでした');
         if (btn) { btn.disabled = true; btn.title = '今はない場所のデータを読み込めませんでした'; }
+        const sw = $('lost-master');
+        if (sw) { sw.disabled = true; sw.setAttribute('aria-checked', 'false'); }
         return;
       }
       const idx = Object.fromEntries((data.fields || LOST_FIELDS).map((f, i) => [f, i]));
@@ -405,10 +447,15 @@ JS = r'''
         lab.innerHTML = `<input type="checkbox" id="lost-show-${g.key}"${g.on ? ' checked' : ''}>`
           + `<span class="lost-ico" style="--c:${g.color}"><i class="ti ${g.icon}"></i></span>`
           + `${escapeHtml(g.label)}<span class="lost-count" id="lost-count-${g.key}"></span>`;
-        lab.querySelector('input').addEventListener('change', (e) => { lost.on[g.key] = e.target.checked; renderLost(); });
+        lab.querySelector('input').addEventListener('change', (e) => {
+          lost.on[g.key] = e.target.checked;
+          if (e.target.checked) setLostMaster(true); // 種類を選んだら、スイッチが切れていても出す
+          renderLost();
+        });
         box.appendChild(lab);
       });
-      $('lost-all').addEventListener('click', () => { LOST_GROUPS.forEach(g => setLostGroup(g.key, true)); renderLost(); });
+      $('lost-master').addEventListener('click', () => { setLostMaster(!lost.master); renderLost(); });
+      $('lost-all').addEventListener('click', () => { LOST_GROUPS.forEach(g => setLostGroup(g.key, true)); setLostMaster(true); renderLost(); });
       $('lost-none').addEventListener('click', () => { LOST_GROUPS.forEach(g => setLostGroup(g.key, false)); renderLost(); });
       $('lost-era-filter').addEventListener('change', (e) => { lost.eraFilter = e.target.checked; renderLost(); });
 
@@ -420,7 +467,7 @@ JS = r'''
 
       // 自動テスト用に状態を読めるようにする（変更はできない）
       window.__lost = () => ({
-        total: lost.items.length, on: Object.assign({}, lost.on), eraFilter: lost.eraFilter,
+        total: lost.items.length, on: Object.assign({}, lost.on), eraFilter: lost.eraFilter, master: lost.master,
         shown: lost.shown.size, shownQids: Array.from(lost.shown.keys()),
         pins: document.querySelectorAll('.lost-pin').length,
         category: state.category, activeId: state.activeId, opacity: state.opacity, zoom: map.getZoom(),
@@ -466,32 +513,40 @@ SEARCH_PLACEHOLDER = [
 ]
 
 SEARCH_JS = [
-    # 結果を「今はない場所」→ 国土地理院 → OSM の順に並べる
-    ('''      showLoading();
-
-      let results = [];
-      let errorMsg = null;
-''',
-     '''      // 今はない場所は手元のデータなので、すぐ出す
-      const lostHits = searchLostPlaces(q, 5);
-      if (lostHits.length > 0) renderSearchResults(lostHits, null);
-      else showLoading();
-
-      let results = [];
-      let errorMsg = null;
-'''),
-    ('''      renderSearchResults(results, errorMsg);
-    }
-''',
-     '''      // 手元で見つかっていれば、外の検索の失敗は出さない
-      if (lostHits.length > 0) errorMsg = null;
-      renderSearchResults(lostHits.concat(results), errorMsg);
-    }
-'''),
     ('''        <div class="search-result" role="option">
           <i class="ti ti-map-pin"></i>''',
      '''        <div class="search-result" role="option">
           <i class="ti ${r.lost ? (LOST_GROUP[r.lost.grp] || LOST_GROUP.other).icon + ' lost' : 'ti-map-pin'}"${r.lost ? ` style="--c:${(LOST_GROUP[r.lost.grp] || LOST_GROUP.other).color}"` : ''}></i>'''),
+    ('''<div class="search-result-name">${escapeHtml(r.name)}</div>''',
+     '''<div class="search-result-name">${highlightMatch(r.name, search.q)}</div>'''),
+    ('''        el.innerHTML = '<div class="search-empty">該当する場所が見つかりませんでした</div>';''',
+     '''        el.innerHTML = search.explicit
+          ? '<div class="search-empty">該当する場所が見つかりませんでした</div>'
+          : '<div class="search-empty">候補がありません。Enter で詳しく探します</div>';'''),
+    ('''      `).join('');
+
+      // 行ごとにイベントを付与''',
+     '''      `).join('') + (items.some(r => r.photon)
+        ? '<div class="search-credit">候補の一部：Photon（© OpenStreetMap）</div>' : '');
+
+      // 行ごとにイベントを付与'''),
+    ('''      if (e.key === 'Escape') { hideResults(); search.input.blur(); return; }''',
+     '''      if (e.isComposing || e.keyCode === 229) return; // 日本語の変換中の Enter・矢印は変換のためのもの
+      if (e.key === 'Escape') { hideResults(); search.input.blur(); return; }'''),
+    ('''          // まだ未検索ならすぐ検索
+          clearTimeout(search.timer);
+          runSearch(search.input.value.trim());''',
+     '''          // 候補が無ければ、OSM（Nominatim）まで使って詳しく探す
+          clearTimeout(search.timer);
+          runSearch(search.input.value.trim(), true);'''),
+    # 打ち直したら前の問い合わせをすぐ取り消す（遅れて届いた前の言葉の候補が出ないように。2026-12-07）
+    ('''      clearTimeout(search.timer);
+      if (q.length === 0) { hideResults(); removeSearchMarker(); return; }''',
+     '''      clearTimeout(search.timer);
+      if (search.ctrl) { search.ctrl.abort(); search.ctrl = null; }
+      if (q.length === 0) { hideResults(); removeSearchMarker(); return; }'''),
+    ('''      search.timer = setTimeout(() => runSearch(q), 300);''',
+     '''      search.timer = setTimeout(() => runSearch(q), SUGGEST_DELAY_MS);'''),
     ('''<span class="search-result-source">${escapeHtml(r.source)}</span>''',
      '''<span class="search-result-source${r.lost ? ' lost' : ''}">${escapeHtml(r.source)}</span>'''),
     ('''      const targetZoom = Math.max(map.getZoom(), 14);
@@ -517,6 +572,199 @@ SEARCH_JS = [
       setSearchMarker(r.lat, r.lng, r.name);
       toast(r.name + ' に移動');'''),
 ]
+
+# 検索：打つたびに候補を出す（2026-12-07 オーナー要望「西武 → 西武園ゆうえんち・西武園ゴルフ場」）
+RUN_SEARCH = r"""    // ============ 検索の候補 ============
+    // 打つたびに（250ms 止まったら）候補を出す。出どころと順番：
+    //   今はない場所（手元）＋ Photon（OSM の施設名。前方一致に強く、候補を出す用途で使ってよい）＋ 国土地理院（住所）
+    //   → 名前の合い方（同じ・前から・途中）と種類で並べ替える
+    // Nominatim は利用規約で「打つたびの候補」が禁止なので、Enter を押しても候補が無いときだけ使う
+    const SUGGEST_DELAY_MS = 250;
+    const SUGGEST_TIMEOUT_MS = 5000;
+    const SUGGEST_LIMIT = 10;
+    const JP_BBOX = '122,20,154,46';
+    const PHOTON_SKIP = new Set(['bus_stop', 'stop', 'platform', 'stop_position', 'construction', 'tram_stop',
+      'halt', 'subway_entrance', 'entrance', 'yes', 'parking', 'parking_entrance', 'atm', 'vending_machine']);
+    const PHOTON_LABEL = {
+      theme_park: '遊園地', golf_course: 'ゴルフ場', stadium: '競技場', station: '駅', zoo: '動物園', aquarium: '水族館',
+      museum: '博物館', gallery: '美術館', park: '公園', garden: '庭園', attraction: '名所', viewpoint: '展望地',
+      castle: '城', ruins: '史跡', memorial: '記念碑', monument: '記念碑', place_of_worship: '寺社', shrine: '神社',
+      temple: '寺', hotel: 'ホテル', university: '大学', college: '学校', school: '学校', hospital: '病院',
+      department_store: '百貨店', mall: '商業施設', aerodrome: '空港', airport: '空港', peak: '山', volcano: '山',
+      city: '市', town: '町', village: '村', suburb: '地区', quarter: '地区', neighbourhood: '地区', island: '島',
+      river: '川', lake: '湖', bay: '湾', beach: '浜', bridge: '橋', tower: 'タワー', sports_centre: 'スポーツ施設',
+      racetrack: 'サーキット', track: '競技場', water_park: 'プール', marina: 'マリーナ', library: '図書館',
+      theatre: '劇場', cinema: '映画館', townhall: '役所', ferry_terminal: '港',
+    };
+    // 種類の順：遊園地・名所・公園など（1）→ 駅・地名・大きな施設（2）→ 店・銀行など（3）
+    const PHOTON_LEISURE = new Set(['tourism', 'historic', 'leisure', 'aeroway']);
+    const PHOTON_MAJOR = new Set(['place', 'natural', 'boundary']);
+    const PHOTON_MAJOR_VALUE = new Set(['station', 'university', 'hospital', 'place_of_worship', 'department_store',
+      'mall', 'theatre', 'cinema', 'townhall', 'bridge', 'tower', 'library', 'ferry_terminal']);
+
+    function matchRank(name, k) {
+      const n = normalizeForSearch(name);
+      if (!k) return 3;
+      if (n === k) return 0;
+      if (n.startsWith(k)) return 1;
+      if (n.includes(k)) return 2;
+      return 3;
+    }
+
+    function highlightMatch(name, q) {
+      const k = normalizeForSearch(q || '');
+      const s = String(name || '');
+      if (!k) return escapeHtml(s);
+      // 正規化で文字数が変わらない範囲で、元の文字列のどこが合ったかを探す
+      for (let i = 0; i < s.length; i++) {
+        for (let j = i + 1; j <= s.length; j++) {
+          const nk = normalizeForSearch(s.slice(i, j));
+          if (nk === k) return escapeHtml(s.slice(0, i)) + '<b>' + escapeHtml(s.slice(i, j)) + '</b>' + escapeHtml(s.slice(j));
+          if (nk.length > k.length || !k.startsWith(nk)) break;
+        }
+      }
+      return escapeHtml(s);
+    }
+
+    async function fetchJson(url, signal) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), SUGGEST_TIMEOUT_MS);
+      const stop = () => ctrl.abort();
+      signal.addEventListener('abort', stop);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', stop);
+      }
+    }
+
+    async function photonSuggest(q, signal) {
+      const c = map.getCenter();
+      const url = 'https://photon.komoot.io/api/?limit=25&bbox=' + JP_BBOX
+        + '&lat=' + c.lat.toFixed(4) + '&lon=' + c.lng.toFixed(4) + '&q=' + encodeURIComponent(q);
+      const data = await fetchJson(url, signal);
+      const out = [];
+      for (const f of (data && Array.isArray(data.features) ? data.features : [])) {
+        const pr = f.properties || {};
+        const co = f.geometry && f.geometry.coordinates;
+        if (!pr.name || !Array.isArray(co) || PHOTON_SKIP.has(pr.osm_value)) continue;
+        const where = pr.city || pr.county || pr.state || '';
+        out.push({
+          name: pr.name,
+          meta: [PHOTON_LABEL[pr.osm_value] || '', where].filter(Boolean).join('・'),
+          lat: co[1], lng: co[0], source: 'OSM', photon: true, kindLabel: PHOTON_LABEL[pr.osm_value] || '',
+          tier: PHOTON_LEISURE.has(pr.osm_key) ? 1
+            : (PHOTON_MAJOR.has(pr.osm_key) || PHOTON_MAJOR_VALUE.has(pr.osm_value)) ? 2 : 3,
+        });
+      }
+      return out;
+    }
+
+    async function gsiSearch(q, signal) {
+      const data = await fetchJson('https://msearch.gsi.go.jp/address-search/AddressSearch?q=' + encodeURIComponent(q), signal);
+      return (Array.isArray(data) ? data : []).slice(0, 30).map(d => ({
+        name: d.properties?.title || q, meta: '地名・住所',
+        lat: d.geometry?.coordinates?.[1], lng: d.geometry?.coordinates?.[0], source: '国土地理院',
+      })).filter(r => r.lat != null && r.lng != null);
+    }
+
+    async function nominatimSearch(q, signal) {
+      const data = await fetchJson('https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=ja&q='
+        + encodeURIComponent(q), signal);
+      return (Array.isArray(data) ? data : []).map(d => {
+        const parts = (d.display_name || '').split(',').map(s => s.trim());
+        return { name: parts[0] || d.display_name || q, meta: parts.slice(1, 3).join(', '),
+          lat: parseFloat(d.lat), lng: parseFloat(d.lon), source: 'OSM' };
+      }).filter(r => !isNaN(r.lat) && !isNaN(r.lng));
+    }
+
+    // 並べ替え：名前の合い方（同じ → 前から → 途中）→ 種類 → 出どころの順
+    //   種類：今はない施設・遊園地や名所（1）→ 駅・地名・住所・大きな施設（2）→ 店・銀行など（3）→ 今はない駅（4）
+    function rankSuggestions(q, lists) {
+      const k = normalizeForSearch(q);
+      const kind = r => r.lost ? (r.lost.cat === 'station' ? 4 : 1) : r.photon ? r.tier : 2;
+      const all = [];
+      lists.forEach((list, li) => list.forEach((r, i) => {
+        const m = matchRank(r.name, k);
+        if (r.source === '国土地理院' && m === 3) return; // 「西武」で「〜市西」が出るのを防ぐ
+        all.push({ r, key: m * 10 + kind(r), li, i });
+      }));
+      all.sort((a, b) => a.key - b.key || a.li - b.li || a.i - b.i);
+      // 同じ名前・同じ種類は1つにまとめる（支店・駅の出入口などが並ぶのを防ぐ）。
+      // 名前が同じでも種類が違えば残す（岡山の「後楽園」（公園）と東京の「後楽園」（駅））
+      const sameKind = (a, b) => !!a.lost === !!b.lost && a.source === b.source && (a.kindLabel || '') === (b.kindLabel || '');
+      const out = [];
+      for (const { r } of all) {
+        if (out.some(o => o.name === r.name && sameKind(o, r))) continue;
+        out.push(r);
+        if (out.length >= SUGGEST_LIMIT) break;
+      }
+      return out;
+    }
+
+    // explicit：Enter で探したとき（候補が無ければ Nominatim まで使い、つながらなければエラーを出す）
+    async function runSearch(q, explicit = false) {
+      if (search.ctrl) search.ctrl.abort();
+      search.ctrl = new AbortController();
+      const signal = search.ctrl.signal;
+      search.q = q;
+      search.explicit = explicit;
+      search.cache = search.cache || new Map();
+
+      // 今はない場所は手元のデータなので、すぐ出す
+      const lostHits = searchLostPlaces(q, 6);
+      const cached = search.cache.get(q);
+      if (cached) renderSearchResults(rankSuggestions(q, [lostHits, cached.photon, cached.gsi]), null);
+      else if (lostHits.length > 0) renderSearchResults(rankSuggestions(q, [lostHits]), null);
+      else showLoading();
+
+      let photon = [], gsi = [], failed = 0;
+      if (cached) {
+        ({ photon, gsi } = cached);
+      } else {
+        const [a, b] = await Promise.allSettled([photonSuggest(q, signal), gsiSearch(q, signal)]);
+        if (signal.aborted) return;
+        if (a.status === 'fulfilled') photon = a.value; else { failed++; console.warn('Photon:', a.reason); }
+        if (b.status === 'fulfilled') gsi = b.value; else { failed++; console.warn('国土地理院:', b.reason); }
+        if (failed === 0) {
+          search.cache.set(q, { photon, gsi });
+          if (search.cache.size > 100) search.cache.delete(search.cache.keys().next().value);
+        }
+      }
+      let items = rankSuggestions(q, [lostHits, photon, gsi]);
+
+      let errorMsg = null;
+      if (items.length === 0 && explicit) {
+        try {
+          items = await nominatimSearch(q, signal);
+        } catch (e) {
+          if (signal.aborted) return;
+          console.warn('Nominatim:', e);
+          errorMsg = '検索サーバーに接続できませんでした';
+        }
+      } else if (items.length === 0 && failed === 2) {
+        errorMsg = '検索サーバーに接続できませんでした';
+      }
+      if (signal.aborted) return;
+      renderSearchResults(items, items.length > 0 ? null : errorMsg);
+    }
+
+"""
+
+
+def replace_function(text, start, end_marker, new, label):
+    """start から end_marker の直前までを new に置き換える（どちらも1回だけあること）"""
+    if text.count(start) != 1 or text.count(end_marker) != 1:
+        sys.exit(f"置き換え先が1つでない: {label}")
+    a = text.index(start)
+    b = text.index(end_marker)
+    if b < a:
+        sys.exit(f"置き換え先の順番がおかしい: {label}")
+    return text[:a] + new + text[b:]
+
 
 def replace_once(text, old, new, label):
     n = text.count(old)
@@ -544,8 +792,7 @@ def main():
                      '  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>\n'
                      '  <script src="lost_places.js"></script>\n', "data script")
     # ボタン
-    t = replace_once(t, '        <button class="map-action-btn" id="locate" aria-label="現在地" aria-pressed="false"><i class="ti ti-current-location"></i></button>',
-                     BUTTON_HTML, "button")
+    t = replace_once(t, '    <div class="right-stack">', BUTTON_HTML, "button")
     # 本体の JS（URL 状態共有の前）
     t = replace_once(t, "    // ============ URL 状態共有 ============", JS.lstrip("\n") + "\n    // ============ URL 状態共有 ============", "js")
     # 起動
@@ -560,6 +807,8 @@ def main():
                      "      updateUpscaleNotice();\n      renderLost();\n\n      // 古地図で中心座標", "selectItem hook")
     t = replace_once(t, "    function clearOverlay() {\n",
                      "    function clearOverlay() {\n      setTimeout(renderLost, 0); // 古地図・地形へ切り替えたとき（年代の絞り込みが外れる）\n", "clearOverlay hook")
+    t = replace_function(t, "    async function runSearch(q) {", "    function renderSearchResults(items, errorMsg) {",
+                         RUN_SEARCH, "runSearch")
     for old, new in SEARCH_PLACEHOLDER + SEARCH_JS:
         t = replace_once(t, old, new, old.strip()[:40])
     if args.target == "test":

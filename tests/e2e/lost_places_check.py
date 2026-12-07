@@ -7,6 +7,7 @@
     .venv/bin/python tests/e2e/lost_places_check.py https://immersamap.github.io/   # 公開サイト
     .venv/bin/python tests/e2e/lost_places_check.py --shots docs/test_results/xxx   # 画面写真も保存
 """
+import re
 import sys
 from pathlib import Path
 
@@ -51,6 +52,15 @@ def search(page, text):
     page.wait_for_selector("#search-results.show .search-result", timeout=15000)
 
 
+def pick(page, name):
+    """検索結果から、名前がちょうど name の行を押す（外からの候補が後から届いて並びが変わるので、先頭を押さない）"""
+    # 名前の合った所は <b> で囲むので、:text-is ではなく文字列全体を正規表現で比べる
+    exact = page.locator(".search-result-name", has_text=re.compile("^" + re.escape(name) + "$"))
+    row = page.locator("#search-results .search-result").filter(has=exact).first
+    row.wait_for(timeout=15000)
+    row.click()
+
+
 def popup_buttons(page, name="後楽園球場"):
     # 選んだ場所の説明が開き、「探しています…」が消えてボタンか説明が出るまで待つ
     # （前の場所の説明を読まないよう、名前で確かめる）
@@ -91,7 +101,7 @@ def main():
         shot(page, "02_search")
 
         # N3 選ぶ：その場所へ移り、説明が開き、あった期間の写真だけボタンになる
-        first.click()
+        pick(page, "後楽園球場")
         layers = popup_buttons(page)
         check("N3 説明が開く", "後楽園球場" in page.inner_text(".lost-popup"))
         check("N3 その頃の写真のボタンが出る", len(layers) >= 2, ",".join(layers))
@@ -115,7 +125,7 @@ def main():
         page.click('.tab[data-cat="historical"]')
         page.wait_for_timeout(500)
         search(page, "後楽園球場")
-        page.locator("#search-results .search-result").first.click()
+        pick(page, "後楽園球場")
         layers = popup_buttons(page)
         page.click(f'.lost-popup-layers button[data-layer="{layers[0]}"]')
         page.wait_for_timeout(800)
@@ -204,7 +214,7 @@ def main():
 
         # N12 説明を開いたまま地図を動かしても閉じない
         search(page, "後楽園球場")
-        page.locator("#search-results .search-result").first.click()
+        pick(page, "後楽園球場")
         popup_buttons(page)
         page.mouse.move(700, 600)
         page.mouse.down(); page.mouse.move(600, 600, steps=5); page.mouse.up()
@@ -220,7 +230,7 @@ def main():
               by_name.get("東京お台場 大江戸温泉物語", [None] * 6)[4] == 2003)
         check("N13 としまえんは 1926（Wikidata の会社の設立年 1984 ではない）", by_name.get("としまえん", [None] * 6)[4] == 1926)
         search(page, "大江戸温泉物語")
-        page.locator("#search-results .search-result").first.click()
+        pick(page, "東京お台場 大江戸温泉物語")
         layers = popup_buttons(page, "東京お台場 大江戸温泉物語")
         check("N13 大江戸温泉物語に、できる前（1930年代〜1980年代）の写真が出ない", not layers, ",".join(layers))
         search(page, "ユネスコ村")
@@ -229,7 +239,7 @@ def main():
               "ユネスコ村" in first.inner_text() and "駅" not in first.locator(".search-result-name").inner_text()
               and "1951年〜1990年" in first.inner_text(), first.inner_text().replace("\n", " "))
         search(page, "浅草火力発電所")
-        page.locator("#search-results .search-result").first.click()
+        pick(page, "浅草火力発電所")
         popup_buttons(page, "浅草火力発電所")
         check("N13 できた年が分からない場所は、そう断り書きが出る",
               "まだ建っていない頃の写真も出ます" in page.inner_text(".lost-popup")
@@ -240,16 +250,78 @@ def main():
         srcs = page.eval_on_selector_all("#search-results .search-result-source", "els => els.map(e => e.textContent)")
         check("N8 国土地理院・OSM の結果が出る", any(x in ("国土地理院", "OSM") for x in srcs), ",".join(srcs))
 
+        # M1 右上のスイッチで、今はない場所をまとめて出す・隠す
+        open_page(page, "?lat=35.70444&lng=139.75333&z=14")
+        check("M1 スイッチが見えていて、最初は入っている",
+              page.locator("#lost-master").is_visible() and page.get_attribute("#lost-master", "aria-checked") == "true")
+        page.click("#lost-master")
+        s = st(page)
+        check("M1 切るとアイコンが消える", not s["master"] and s["shown"] == 0
+              and page.get_attribute("#lost-master", "aria-checked") == "false", f"載っている {s['shown']}")
+        check("M1 種類の選び方は覚えている", all(v for k, v in s["on"].items() if k != "station"))
+        search(page, "後楽園球場")
+        pick(page, "後楽園球場")
+        popup_buttons(page)
+        check("M1 切っていても、検索で選んだ場所は出る", KORAKUEN in st(page)["shownQids"])
+        page.click("#lost-master")
+        s = st(page)
+        check("M1 入れると元どおり出る", s["master"] and s["shown"] > 1, f"載っている {s['shown']}")
+        page.click("#lost-master")
+        page.click("#lost-toggle")
+        page.uncheck("#lost-show-stadium")  # 一度外して選び直す（選んだときにスイッチが入るか）
+        page.check("#lost-show-stadium")
+        check("M1 切った状態で種類を選ぶと、スイッチが入る", st(page)["master"])
+        page.mouse.click(700, 500)
+
+        # S1 打つたびに候補が出る（Enter を押さない）
+        nomi = []
+        page.on("request", lambda r: nomi.append(r.url) if "nominatim.openstreetmap.org" in r.url else None)
+        page.fill("#search-input", "")
+        page.type("#search-input", "西武園", delay=60)
+        page.wait_for_function(
+            "() => [...document.querySelectorAll('#search-results .search-result-name')].some(e => e.textContent === '西武園ゆうえんち')",
+            timeout=15000)
+        names = page.eval_on_selector_all("#search-results .search-result-name", "els => els.map(e => e.textContent)")
+        check("S1 「西武園」で西武園ゆうえんちが上位5件に出る", "西武園ゆうえんち" in names[:5], ",".join(names))
+        check("S1 「西武園」で西武園ゴルフ場も出る", "西武園ゴルフ場" in names, ",".join(names))
+        check("S1 合った所が太字", page.locator("#search-results .search-result-name b", has_text="西武園").count() >= 1)
+        check("S1 OSM の候補には出典が出る", page.locator("#search-results .search-credit").count() == 1)
+        check("S1 打っている間は Nominatim を使わない（利用規約）", not nomi, f"{len(nomi)}件")
+        page.keyboard.press("ArrowDown"); page.keyboard.press("ArrowDown")
+        check("S1 矢印で候補を選べる", page.locator("#search-results .search-result.highlighted").count() == 1)
+        search(page, "後楽園")
+        page.wait_for_function("() => document.querySelectorAll('#search-results .search-result-source:not(.lost)').length > 0",
+                               timeout=15000)  # 外からの候補が届くまで待つ
+        names = page.eval_on_selector_all("#search-results .search-result-name", "els => els.map(e => e.textContent)")
+        check("S1 同じ名前でも種類が違えば両方出る（岡山の後楽園と東京の駅）",
+              names.count("後楽園") >= 2 and "後楽園球場" in names, ",".join(names))
+        search(page, "西武")
+        page.wait_for_function("() => document.querySelectorAll('#search-results .search-result-source:not(.lost)').length > 0",
+                               timeout=15000)
+        names = page.eval_on_selector_all("#search-results .search-result-name", "els => els.map(e => e.textContent)")
+        check("S1 「西武」で〜市西 のような住所が出ない", not any(n.endswith("西") for n in names), ",".join(names))
+        # 候補が無い言葉で Enter を押したときだけ Nominatim を使う
+        page.fill("#search-input", "")
+        page.type("#search-input", "ほげほげふがふが", delay=20)
+        page.wait_for_selector("#search-results .search-empty", timeout=15000)
+        check("S1 候補が無いと Enter をすすめる", "Enter" in page.inner_text("#search-results"))
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(2500)
+        check("S1 Enter を押すと Nominatim でも探す", len(nomi) >= 1, f"{len(nomi)}件")
+
         # N9 スマホの幅でもボタンとパネルが画面に収まる
         page.set_viewport_size({"width": 375, "height": 740})
         open_page(page, "?lat=35.70444&lng=139.75333&z=15")
+        c, w = page.locator("#now-card").bounding_box(), page.locator(".lost-chip").bounding_box()
+        check("N9 スマホで右上のスイッチがカードに重ならない", c["x"] + c["width"] <= w["x"] or w["y"] >= c["y"] + c["height"],
+              f"カード {c} / スイッチ {w}")
         page.click("#lost-toggle")
         box = page.locator("#lost-panel").bounding_box()
         check("N9 スマホでパネルが画面内", box and box["x"] >= 0 and box["x"] + box["width"] <= 375, str(box))
         shot(page, "09_sp_panel")
         page.mouse.click(150, 300)
         search(page, "後楽園球場")
-        page.locator("#search-results .search-result").first.click()
+        pick(page, "後楽園球場")
         popup_buttons(page)
         page.wait_for_timeout(800)  # 地図のずれと説明の表示が落ち着くまで
         pb = page.locator(".leaflet-popup").bounding_box()
@@ -287,7 +359,7 @@ def main():
         pg.goto(URL + "?lat=35.70444&lng=139.75333&z=15")
         pg.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
         search(pg, "後楽園球場")
-        pg.locator("#search-results .search-result").first.click()
+        pick(pg, "後楽園球場")
         popup_buttons(pg)
         msg = pg.inner_text(".lost-popup-layers")
         check("A2 注入が効いている（タイルを止めた）", len(hits) > 0, f"{len(hits)}件")
@@ -297,7 +369,7 @@ def main():
         pg.keyboard.press("Escape")
         pg.evaluate("document.querySelector('.leaflet-popup-close-button') && document.querySelector('.leaflet-popup-close-button').click()")
         search(pg, "後楽園球場")
-        pg.locator("#search-results .search-result").first.click()
+        pick(pg, "後楽園球場")
         layers = popup_buttons(pg)
         check("A2 つながったら写真のボタンが出る", len(layers) >= 2, ",".join(layers))
         ctx3.close()
@@ -310,6 +382,7 @@ def main():
             blocked.append(route.request.url)
             route.abort()
         pg.route("https://msearch.gsi.go.jp/**", abort_search)
+        pg.route("https://photon.komoot.io/**", abort_search)
         pg.route("https://nominatim.openstreetmap.org/**", abort_search)
         pg.goto(URL)
         pg.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
