@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """map/index.html から確認用ページ map/lost-places-test.html を作る（今はない場所の機能を足す）。
 
+2026-12-07 に --target main で本番の map/index.html に入れ、確認用ページは消した。
+もう入っているので、このスクリプトは流し直せない（記録として残す）。これからの直しは map/index.html を直接直す。
+
 /map/ 本体を直したあとも、このスクリプトを流し直せば確認用ページを作り直せる。
 置き換える場所が見つからない・2か所以上あるときは止まる（黙って壊さない）。
 本番の /map/ に入れるときも、同じ置き換えを index.html に当てる（--target）。
@@ -762,6 +765,28 @@ RUN_SEARCH = r"""    // ============ 検索の候補 ============
 """
 
 
+# 「このサイトについて」の説明と出典（2026-12-07 本番に入れるとき）
+INFO_HTML = [
+    ('          <p>画面上部の検索ボックスから地名や住所、施設名で場所に飛べます。国土地理院とOpenStreetMapの両方を検索します。',
+     '          <p>画面上部の検索ボックスから地名や住所、施設名で場所に飛べます。2文字以上打つと候補が出ます（国土地理院・Photon と、今はない場所から）。候補が無いときは Enter で OpenStreetMap（Nominatim）も探します。'),
+    ('          <h3>サイドバーの折りたたみ（PC）</h3>',
+     '          <h3>今はない場所</h3>\n'
+     '          <p>閉園した遊園地・取り壊された球場・廃止された駅など、今はない場所を地図にアイコンで出します。右上のスイッチでまとめて出す・隠す、「今はない場所 <i class="ti ti-chevron-down" aria-hidden="true"></i>」で種類を選べます。アイコンを押すと、あった年と、その頃の空中写真に切り替えるボタンが出ます。年は Wikipedia・Wikidata から集めたもので、分からないものは「？」と出します。</p>\n\n'
+     '          <h3>サイドバーの折りたたみ（PC）</h3>'),
+    ('              <strong>国土地理院</strong> 住所検索API、<strong>Nominatim</strong>（OpenStreetMap）\n            </div>\n          </div>\n',
+     '              <strong>国土地理院</strong> 住所検索API、<strong>Photon</strong>（komoot・OpenStreetMap のデータ）、<strong>Nominatim</strong>（OpenStreetMap）\n            </div>\n          </div>\n\n'
+     '          <div class="credit-row">\n'
+     '            <div class="credit-label">今はない場所</div>\n'
+     '            <div class="credit-value">\n'
+     '              <strong>Wikidata</strong>（CC0）、<strong>Wikipedia</strong> 日本語版（CC BY-SA 4.0）から、場所・あった年を集めています<br>\n'
+     '              <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a>・<a href="https://ja.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a>\n'
+     '            </div>\n'
+     '          </div>\n'),
+    ('            <li>地名・住所による場所検索</li>\n',
+     '            <li>地名・住所による場所検索</li>\n            <li>閉園・廃止された「今はない場所」の表示</li>\n'),
+]
+
+
 def replace_function(text, start, end_marker, new, label):
     """start から end_marker の直前までを new に置き換える（どちらも1回だけあること）"""
     if text.count(start) != 1 or text.count(end_marker) != 1:
@@ -816,7 +841,7 @@ def main():
                      "    function clearOverlay() {\n      setTimeout(renderLost, 0); // 古地図・地形へ切り替えたとき（年代の絞り込みが外れる）\n", "clearOverlay hook")
     t = replace_function(t, "    async function runSearch(q) {", "    function renderSearchResults(items, errorMsg) {",
                          RUN_SEARCH, "runSearch")
-    for old, new in SEARCH_PLACEHOLDER + SEARCH_JS:
+    for old, new in SEARCH_PLACEHOLDER + SEARCH_JS + INFO_HTML:
         t = replace_once(t, old, new, old.strip()[:40])
     if args.target == "test":
         for old, new in HEAD_TEST:
