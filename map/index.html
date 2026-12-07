@@ -1951,7 +1951,8 @@
 
     // マーカーに説明を付ける（点とアイコンで共通）
     function bindLostPopup(mk, p, tipOffset) {
-      mk.bindTooltip(p.name, { direction: 'top', offset: [0, tipOffset] });
+      // Leaflet の説明札（bindTooltip）は文字を HTML として入れる。名前は escapeHtml を通す（2026-12-07）
+      mk.bindTooltip(escapeHtml(p.name), { direction: 'top', offset: [0, tipOffset] });
       // 開く直前に余白を決める（クリックの処理は登録順に動くので、bindPopup より先に付ける）
       mk.on('click', () => setLostPopupPad(mk));
       // 中身は開いたときに1回だけ作る（関数で渡すと pop.update() のたびに作り直されて終わらない）

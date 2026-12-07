@@ -1,0 +1,46 @@
+/* 海外の「今はない場所」（確認用ページ overseas/test.html だけで読む）。見た目は /map/ と揃える */
+.lost-wrap{position:absolute;top:10px;right:120px;z-index:1000;--text-faint:#888;--border-strong:#d4d4d4;--shadow:0 2px 6px rgba(0,0,0,.2);}
+.lost-chip{display:flex;align-items:stretch;height:40px;background:#fff;border-radius:20px;box-shadow:var(--shadow);font-size:13px;overflow:hidden;}
+.lost-chip button{border:none;background:none;cursor:pointer;color:var(--text);font:inherit;display:flex;align-items:center;gap:6px;}
+.lost-switch{padding:0 6px 0 10px;}
+.lost-switch-track{width:30px;height:18px;border-radius:9px;background:#cbd5e1;position:relative;transition:background .15s;}
+.lost-switch-track::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s;}
+.lost-switch[aria-checked="true"] .lost-switch-track{background:#c2410c;}
+.lost-switch[aria-checked="true"] .lost-switch-track::after{left:14px;}
+#lost-toggle{padding:0 12px 0 4px;font-weight:500;white-space:nowrap;}
+#lost-toggle .ti-chevron-down{font-size:14px;color:var(--text-faint);transition:transform .15s;}
+#lost-toggle[aria-expanded="true"] .ti-chevron-down{transform:rotate(180deg);}
+.lost-panel{position:absolute;right:0;top:48px;width:270px;max-height:calc(100vh - 80px);overflow-y:auto;background:#fff;border-radius:10px;box-shadow:var(--shadow);padding:12px 14px;font-size:13px;line-height:1.5;}
+.lost-panel-title{font-weight:600;display:flex;align-items:center;gap:6px;}
+.lost-panel-bulk{display:flex;gap:6px;margin:6px 0 4px;}
+.lost-panel-bulk button{flex:1;border:1px solid var(--border-strong);background:#fff;border-radius:6px;padding:3px 0;font-size:12px;cursor:pointer;color:var(--text);}
+.lost-panel label{display:flex;align-items:center;gap:8px;padding:3px 0;cursor:pointer;}
+.lost-panel input{width:16px;height:16px;margin:0;flex-shrink:0;}
+.lost-panel-sep{border-top:1px solid var(--border);margin:8px 0 6px;}
+.lost-ico{width:20px;height:20px;border-radius:50%;flex-shrink:0;background:var(--c);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:12px;}
+.lost-count{color:var(--text-faint);font-size:11px;margin-left:auto;white-space:nowrap;}
+.lost-era-note{font-size:11px;color:var(--text-faint);margin:0 0 0 24px;}
+.lost-status{font-size:12px;color:#b45309;margin-top:8px;}
+.lost-note{font-size:11px;color:var(--text-faint);margin-top:8px;}
+.lost-pin{width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:15px;box-sizing:border-box;}
+.lost-popup{font-size:13px;line-height:1.55;min-width:200px;max-width:260px;--text-faint:#777;}
+.lost-popup-badge{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#fff;background:var(--c);padding:1px 7px;border-radius:4px;margin-bottom:4px;}
+.lost-popup-name{font-weight:700;font-size:15px;}
+.lost-popup-sub{font-size:12px;color:var(--text-faint);}
+.lost-popup-years{margin-top:2px;}
+.lost-popup-warn{font-size:11px;color:#b45309;margin-top:2px;}
+.lost-popup-type{color:var(--text-faint);font-size:12px;}
+.lost-popup-h{font-weight:600;margin-top:10px;margin-bottom:4px;font-size:12px;}
+.lost-popup-layers{display:flex;flex-wrap:wrap;gap:6px;}
+.lost-popup-layers button{border:1px solid #d4d4d4;background:#fff;border-radius:6px;padding:4px 8px;font-size:12px;cursor:pointer;color:var(--text);}
+.lost-popup-layers button.on{background:#2563eb;border-color:#2563eb;color:#fff;}
+.lost-popup-msg{font-size:12px;color:var(--text-faint);}
+.lost-popup-foot{margin-top:8px;font-size:11px;color:var(--text-faint);}
+.lost-popup-foot a{color:inherit;}
+/* スマホ：場所のボタンと言葉のボタンの間に入るよう、スイッチとアイコンだけにする */
+body.compact .lost-chip{font-size:12px;}
+body.compact .lost-chip-label{display:none;}
+body.compact #lost-toggle{padding:0 10px 0 2px;}
+body.compact .lost-panel{width:262px;max-height:calc(100vh - 300px);padding:10px 12px;font-size:12px;}
+body.compact .lost-panel label{padding:2px 0;}
+body.compact .lost-panel .lost-note{display:none;}

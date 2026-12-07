@@ -595,10 +595,12 @@
     show();
   }
 
+  const changeListeners = [];   // 年・場所が変わったら知らせる先（確認用ページの「今はない場所」）
   function show() {
     clearTimeout(show.timer);
     updateLabel();
     syncHash();
+    changeListeners.forEach(fn => { try { fn(); } catch (err) { console.error(err); } });
     // 前の写真は、新しい写真が読み終わるまで残す（背景の地図がちらつかないように）
     if (state.overlay) { state.retiring.push(state.overlay); state.overlay = null; }
     state.tiles = { ok:0, err:0, blank:0 };
@@ -795,6 +797,27 @@
     map.setView([h.lat, h.lng], h.z);
     onMove();
   });
+
+  // 確認用ページの「今はない場所」（overseas/lost.js）から使う窓口。本番のページでは作らない
+  if (TEST) {
+    window.__overseasApi = {
+      map, lang, tr, countryAt, countries:COUNTRIES,
+      current:() => ({ country:state.country, kind:kindNow(), era:state.eras[state.index] || null }),
+      onChange:(fn) => changeListeners.push(fn),
+      // その地点のその年の空中写真に切り替える（古地図を見ていても写真にする）
+      showPhoto(latlng, zoom, id) {
+        map.setView(latlng, Math.max(map.getZoom(), zoom), { animate:false });
+        onMove();
+        if (kindNow() !== 'photo') { state.kind = 'photo'; rebuild(); }
+        const i = state.eras.findIndex(e => e.id === id);
+        if (i >= 0) select(i);
+      },
+      setOpacity(v) {
+        $('opacity').value = v;
+        $('opacity').dispatchEvent(new Event('input'));
+      },
+    };
+  }
 
   // 自動テスト用に、地図と今の状態を読めるようにしておく
   window.__overseasMap = map;
