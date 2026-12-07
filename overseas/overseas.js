@@ -16,6 +16,12 @@
   const EUS = WMS('https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK');
   const NRW_DOP = WMS('https://www.wms.nrw.de/geobasis/wms_nw_hist_dop');
   const BY_HIST = WMS('https://geoservices.bayern.de/od/wms/hist/v1/histkarten');
+  // 台湾：昔の写真は中央研究院（台北は taipei、全土は tileserver）、最新は内政部国土測繪中心。どちらも Google と同じ {z}/{x}/{y}
+  const SINICA = (svc, layer) => `https://gis.sinica.edu.tw/${svc}/file-exists.php?img=${layer}-png-{z}-{x}-{y}`;
+  const NLSC_PHOTO = 'https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}';
+
+  // 確かめてもらう途中のもの（台湾など）は、確認用ページ（overseas/test.html）だけで出す
+  const TEST = window.IMMERSA_TEST === true;
 
   // 言葉で変わるものは [日本語, 英語] の組で持つ。tr() で今の言葉のほうを取り出す
   const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
@@ -36,6 +42,11 @@
   const SRC_VL    = a('https://www.vlaanderen.be/digitaal-vlaanderen', 'Digitaal Vlaanderen');
   const SRC_BER   = a('https://gdi.berlin.de/', 'Geoportal Berlin') + ' (dl-de/zero-2-0)';
   const SRC_BY    = a('https://www.ldbv.bayern.de/', 'Bayerische Vermessungsverwaltung') + ' (CC BY 4.0)';
+  // 中央研究院の写真は「営利目的に使わない」が条件（CC BY-NC）。広告を出すときは扱いを決め直す
+  const SINICA_SRC = [a('https://gis.sinica.edu.tw/', '中央研究院 地理資訊科學研究專題中心'), a('https://gis.sinica.edu.tw/', 'Center for GIS, RCHSS, Academia Sinica')];
+  const NLSC_SRC  = [a('https://maps.nlsc.gov.tw/', '內政部國土測繪中心'), a('https://maps.nlsc.gov.tw/', 'National Land Surveying and Mapping Center')];
+  const SRC_TW    = [`昔の写真: ${SINICA_SRC[0]}（CC BY-NC）／最新: ${NLSC_SRC[0]}（政府資料開放授權條款）`,
+                     `Historical: ${SINICA_SRC[1]} (CC BY-NC); Latest: ${NLSC_SRC[1]} (Open Government Data License)`];
 
   const BW = ['白黒', 'Black & white'];
   const COLOR = ['カラー', 'Color'];
@@ -123,9 +134,44 @@
   ];
   const byStart = (list) => [...list].sort((x, y) => x.start - y.start);
 
+  // 台湾全土の写真（台北でも使う）
+  const TW_PHOTOS = [
+    { id:'tw_1944', name:'1944年', sub:['白黒・米軍の写真地図・全島', 'Black & white, US Army photomap, whole island'], start:1944, tile:SINICA('tileserver', 'AM25K_1944B'), maxNativeZoom:15, blankBytes:1000 },
+    { id:'tw_1966', name:'1966年', sub:['白黒・偵察衛星コロナ・中部より北', 'Black & white, CORONA satellite, central and north'], start:1966, tile:SINICA('tileserver', 'Taiwan_Corona_1966'), maxNativeZoom:15, blankBytes:1000 },
+    { id:'tw_1969', name:'1969年', sub:['白黒・偵察衛星コロナ・中部より北', 'Black & white, CORONA satellite, central and north'], start:1969, tile:SINICA('tileserver', 'Taiwan_Corona_1969'), maxNativeZoom:16, blankBytes:1000 },
+    { id:'tw_current', name:'最新', sub:['カラー', 'Color'], start:2026, tile:NLSC_PHOTO, maxNativeZoom:19 },
+  ];
+  // 台北の写真（1974年は配信が空、1980年の AI 彩色版は本物の色ではないので使わない）
+  const TPE_PHOTO = (layer, year, sub, z = 18) => ({ id:'tpe_'+year, name:year+'年', sub, start:year,
+    tile:SINICA('taipei', layer), maxNativeZoom:z, blankBytes:1000 });
+  const TPE_US = ['白黒・米軍の撮影', 'Black & white, US military'];
+  const TAIWAN = [
+    {
+      id:'tpe', name:['台湾・台北', 'Taiwan · Taipei'], flag:'tw', area:[box([[24.93,121.40],[25.21,121.68]])],
+      photos:byStart([
+        ...TW_PHOTOS,
+        TPE_PHOTO('Taipei_aerialphoto_194504', 1945, TPE_US),
+        TPE_PHOTO('Taipei_aerialphoto_1947_ac', 1947, TPE_US),
+        TPE_PHOTO('Taipei_aerialphoto_1948', 1948, TPE_US),
+        ...[1956, 1963, 1965, 1967].map(y => TPE_PHOTO('Taipei_aerialphoto_'+y, y, BW)),
+        TPE_PHOTO('Taipei_aerialphoto_1968', 1968, BW, 19),
+        TPE_PHOTO('Taipei_aerialphoto_1980', 1980, BW),
+        TPE_PHOTO('Taipei_aerialphoto_2003', 2003, COLOR, 19),
+      ]),
+      src:SRC_TW,
+    },
+    {
+      // 本島と澎湖。金門・馬祖は写真が無いので入れない
+      id:'tw', name:['台湾', 'Taiwan'], flag:'tw', area:[box([[21.85,119.30],[25.35,122.05]])],
+      photos:TW_PHOTOS,
+      src:SRC_TW,
+    },
+  ];
+
   // 国（地域）の判定は上から順に見る。範囲が重なるもの（小さい地域）を、大きい国より先に置く
   // photos: 空中写真、maps: 古地図（無い地域は持たない）
   const COUNTRIES = [
+    ...(TEST ? TAIWAN : []),
     {
       id:'ch', name:['スイス', 'Switzerland'], flag:'ch', area:CH_AREA,
       photos:[
@@ -290,7 +336,7 @@
       opacity:'濃さ', opacityAria:'写真の濃さ', prev:'ひとつ前の年', next:'ひとつ後の年', era:'年',
       chips:'年を選ぶ', src:'出典', base:'背景地図', sheetOpen:'詳しい操作を開く', sheetClose:'詳しい操作を閉じる',
       lang:'English', langAria:'Switch to English', langCode:'en',
-      areas:'日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
+      areas:(TEST ? '台湾・' : '') + '日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
       msg:{
         outside:(a) => `この試作の対象は${a}だけです。「場所を変える」から移動してください。`,
         failed:'読み込めませんでした。配信元が混んでいるか、止まっている可能性があります。',
@@ -307,7 +353,7 @@
       opacity:'Opacity', opacityAria:'Photo opacity', prev:'Previous year', next:'Next year', era:'Year',
       chips:'Choose a year', src:'Source', base:'Base map', sheetOpen:'Show more', sheetClose:'Show less',
       lang:'日本語', langAria:'日本語に切り替える', langCode:'ja',
-      areas:'Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
+      areas:(TEST ? 'Taiwan, ' : '') + 'Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
       msg:{
         outside:(a) => `This prototype covers only ${a}. Use "Change place" to move.`,
         failed:'Could not load the images. The provider may be busy or down.',
@@ -338,6 +384,7 @@
     at:'<svg class="flag" viewBox="0 0 3 3"><rect width="3" height="3" fill="#c8102e"/><rect y="1" width="3" height="1" fill="#fff"/></svg>',
     de:'<svg class="flag" viewBox="0 0 5 3"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#dd0000"/><rect y="2" width="5" height="1" fill="#ffce00"/></svg>',
     be:'<svg class="flag sq" viewBox="0 0 15 13" style="width:18px"><rect width="5" height="13" fill="#000"/><rect x="5" width="5" height="13" fill="#fdda24"/><rect x="10" width="5" height="13" fill="#ef3340"/></svg>',
+    tw:'<svg class="flag" viewBox="0 0 3 2"><rect width="3" height="2" fill="#fe0000"/><rect width="1.5" height="1" fill="#000095"/><circle cx=".75" cy=".5" r=".25" fill="#fff"/></svg>',
     es:'<svg class="flag" viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
   };
   const GLOBE = '<svg class="flag sq" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="#666" stroke-width="1.4"/><path d="M1 8h14M8 1c-3 3.5-3 10.5 0 14M8 1c3 3.5 3 10.5 0 14" fill="none" stroke="#666" stroke-width="1.2"/></svg>';
@@ -354,6 +401,8 @@
     { flag:'es', name:['スペイン', 'Spain'],         places:[{ name:['マドリード', 'Madrid'],   center:[40.4169,-3.7035] }, { name:['バルセロナ', 'Barcelona'], center:[41.3870,2.1700] },
                                                                { name:['ビルバオ', 'Bilbao'],     center:[43.2630,-2.9350] }] },
   ];
+  if (TEST) PLACE_GROUPS.splice(1, 0,
+    { flag:'tw', name:['台湾', 'Taiwan'], places:[{ name:['台北', 'Taipei'], center:[25.0478,121.5170] }, { name:['台中', 'Taichung'], center:[24.1369,120.6850] }] });
   const PLACES = PLACE_GROUPS.flatMap(g => g.places.map(p => ({ ...p, zoom:15 })));
 
   // swisstopo は写真の無い所に、200 で真っ白な小さい JPEG を返す（透明にできない）。
