@@ -1,4 +1,4 @@
-// 海外の「今はない場所」（確認用ページ overseas/test.html だけで読む。仕様 docs/spec/overseas_lost_places.md）
+// 海外の「今はない場所」（/overseas/・/en/overseas/ が読む。2026-12-08 本番へ。仕様 docs/spec/overseas_lost_places.md）
 // データ: overseas/lost_places/<地域>.js（tools/build_lost_places_overseas.py が Wikidata から作る）。
 //   地図の真ん中がその地域に入ったときに、その地域のファイルだけ <script> で読む。
 // 引いているとき（ズーム13未満）は種類の色の点（canvas）、寄ったら種類のアイコン（画面内のものだけ作る）。

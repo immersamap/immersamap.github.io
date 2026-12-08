@@ -1,4 +1,4 @@
-/* 海外の「今はない場所」（確認用ページ overseas/test.html だけで読む）。見た目は /map/ と揃える */
+/* 海外の「今はない場所」（/overseas/・/en/overseas/。2026-12-08 本番へ）。見た目は /map/ と揃える */
 .lost-wrap{position:absolute;top:10px;right:120px;z-index:1000;--text-faint:#888;--border-strong:#d4d4d4;--shadow:0 2px 6px rgba(0,0,0,.2);}
 .lost-chip{display:flex;align-items:stretch;height:40px;background:#fff;border-radius:20px;box-shadow:var(--shadow);font-size:13px;overflow:hidden;}
 .lost-chip button{border:none;background:none;cursor:pointer;color:var(--text);font:inherit;display:flex;align-items:center;gap:6px;}

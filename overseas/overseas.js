@@ -20,9 +20,8 @@
   const SINICA = (svc, layer) => `https://gis.sinica.edu.tw/${svc}/file-exists.php?img=${layer}-png-{z}-{x}-{y}`;
   const NLSC_PHOTO = 'https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}';
 
-  // 確かめてもらう途中のもの（今は海外の「今はない場所」）は、確認用ページ（overseas/test.html）だけで出す。
-  // 台湾は 2026-12-07 にオーナーが確かめて本番へ入れた
-  const TEST = window.IMMERSA_TEST === true;
+  // 確かめてもらう途中のものは、noindex の確認用ページで試してから入れる。
+  // 台湾は 2026-12-07、今はない場所と上のバーは 2026-12-08 にオーナーが確かめて本番へ入れた
 
   // 言葉で変わるものは [日本語, 英語] の組で持つ。tr() で今の言葉のほうを取り出す
   const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
@@ -798,8 +797,8 @@
     onMove();
   });
 
-  // 確認用ページの「今はない場所」（overseas/lost.js）から使う窓口。本番のページでは作らない
-  if (TEST) {
+  // 「今はない場所」（overseas/lost.js）から使う窓口（2026-12-08 から本番でも作る）
+  {
     window.__overseasApi = {
       map, lang, tr, countryAt, countries:COUNTRIES,
       current:() => ({ country:state.country, kind:kindNow(), era:state.eras[state.index] || null }),
