@@ -23,6 +23,7 @@ if "--shots" in argv:
     del argv[i:i + 2]
 BASE = argv[0].rstrip("/") + "/" if argv else ROOT.as_uri() + "/"
 URL_TEST = BASE + "overseas/test.html"
+URL_TEST_EN = BASE + "en/overseas/test.html"
 URL_JA = BASE + "overseas/index.html"
 
 # データのファイル → その地域の街（地図の真ん中をここに置くとそのファイルを読む）
@@ -344,6 +345,30 @@ with sync_playwright() as p:
         shot(page, f"bar_{w}x{h}")
         check(f"O12 {label}：画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
         page.close()
+
+    # ---- O13 英語の確認用ページ（2026-12-08 オーナー指摘「英語版にするとバーや今はない場所がなくなる」）----
+    page = open_page(browser, on=False)
+    href = page.eval_on_selector("#lang", "el => el.href.split('#')[0]")
+    check("O13 日本語の確認用ページの English は英語の確認用ページへ（本番の英語ページへ行かない）", href == URL_TEST_EN, href)
+    page.close()
+    page = open_page(browser, url=URL_TEST_EN)
+    check("O13 英語の確認用ページは noindex", page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
+    check("O13 英語の確認用ページにもバーとスイッチがある",
+          page.is_visible("#bar") and page.is_visible(".lost-chip") and "Lost places" in page.inner_text("#lost-toggle"),
+          page.inner_text("#bar").replace("\n", " / "))
+    check("O13 英語のロゴは英語のトップ（/en/）へ", page.eval_on_selector("#brand", "el => el.href") == BASE + "en/")
+    href = page.eval_on_selector("#lang", "el => el.href.split('#')[0]")
+    check("O13 英語の確認用ページの 日本語 は日本語の確認用ページへ", href == URL_TEST, href)
+    goto_view(page, *CITIES["berlin"][1:], 14)
+    st_ = wait_file(page, "berlin")
+    page.wait_for_timeout(500)
+    o = lo(page)
+    check("O13 英語のページからも地域のデータが読める（/overseas/lost_places/ から）", st_ == "ok" and o["pins"] > 0, f"{st_} pins={o['pins']}")
+    page.click("#lost-toggle")
+    check("O13 種類のパネルが英語", "Choose what to show" in page.inner_text("#lost-panel"))
+    shot(page, "en_test_panel")
+    check("O13 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
+    page.close()
 
     browser.close()
 

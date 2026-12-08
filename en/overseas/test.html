@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>[Preview] Lost places abroad - ImmersaMap</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" sizes="192x192" href="https://immersamap.github.io/favicon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="../../overseas/overseas.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.4.0/dist/tabler-icons.min.css">
+<link rel="stylesheet" href="../../overseas/lost.css">
+</head>
+<body class="has-bar">
+<header id="bar">
+  <a id="brand" href="../" title="Go to the top page" aria-label="ImmersaMap: go to the top page"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 18.5l-3 -1.5l-6 3v-13l6 -3l6 3l6 -3v7.5"/><path d="M9 4v13"/><path d="M15 7v5.5"/><path d="M21.121 20.121a3 3 0 1 0 -4.242 0c.418 .419 1.125 1.045 2.121 1.879c1.051 -.89 1.759 -1.516 2.121 -1.879z"/><path d="M19 18v.01"/></svg><span>ImmersaMap</span></a>
+  <div id="bar-right">
+    <a id="lang" href="../../overseas/test.html" hreflang="ja" lang="ja" aria-label="日本語に切り替える">日本語</a>
+  </div>
+</header>
+<div id="map"></div>
+
+<noscript><p style="position:absolute;top:60px;left:12px;z-index:2000;background:#fff;padding:8px">Please enable JavaScript to use this map.</p></noscript>
+
+<div class="opacity-control" id="opacity-control">
+  <span class="eye" aria-hidden="true" id="opacity-eye"></span>
+  <div class="opacity-slider-wrap">
+    <input type="range" id="opacity" min="0" max="100" value="80">
+  </div>
+  <span class="opacity-value" id="opacity-val">80%</span>
+</div>
+
+<div id="panel">
+  <button id="sheet-toggle" aria-expanded="false" aria-controls="panel"></button>
+
+  <div class="more intro">
+    <h1><span id="h1-text">Historical aerial photos &amp; maps</span><span class="badge" id="badge">Prototype</span></h1>
+    <p class="lead" id="lead">A prototype for comparing old aerial photos and maps of Japan, Taiwan and Europe on one map.</p>
+  </div>
+
+  <div class="group" id="places-group">
+    <div class="label" id="place-label"></div>
+    <div id="where-wrap">
+      <button id="where" aria-expanded="false" aria-controls="place-list"><span id="where-flag"></span><span id="where-name">—</span><span class="caret"><span id="where-caret"></span> ▾</span></button>
+      <div id="place-list" role="menu" hidden></div>
+    </div>
+  </div>
+
+  <div class="group era">
+    <div class="label" id="country-label"></div>
+    <div class="now"><strong id="era-name">—</strong><span id="era-sub"></span>
+      <div class="kind" id="kind" role="group" hidden><button type="button" id="kind-photo" data-kind="photo"></button><button type="button" id="kind-map" data-kind="map"></button></div>
+    </div>
+    <div class="stepper">
+      <button class="step" id="prev">◀</button>
+      <input type="range" id="era" min="0" max="0" value="0">
+      <button class="step" id="next">▶</button>
+    </div>
+    <div class="ticks" id="ticks"></div>
+    <div class="ends"><span id="end-old"></span><span id="end-new"></span></div>
+    <div class="msg" id="msg" hidden></div>
+  </div>
+
+  <div class="more">
+    <div class="group">
+      <div class="label" id="chips-label"></div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+
+  <div class="src">
+    <span id="src-label"></span>: <span id="src-layer">—</span><br>
+    <span id="base-label"></span>: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+  </div>
+</div>
+
+<script>window.IMMERSA_TEST = true;</script>
+<script src="../../overseas/overseas.js"></script>
+<script src="../../overseas/lost.js"></script>
+</body>
+</html>
