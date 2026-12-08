@@ -1,4 +1,4 @@
-"""海外の「今はない場所」（確認用ページ overseas/test.html）の E2E チェック。
+"""海外の「今はない場所」（/overseas/・/en/overseas/。2026-12-08 までは確認用ページ overseas/test.html で流していた）の E2E チェック。
 
 仕様 docs/spec/overseas_lost_places.md・テスト設計 docs/test_design/overseas_lost_places.md。
 写真の配信元（各国）に実際につないで確かめるので、ネットにつながっている必要がある。
@@ -22,9 +22,9 @@ if "--shots" in argv:
     SHOTS = argv[i + 1]
     del argv[i:i + 2]
 BASE = argv[0].rstrip("/") + "/" if argv else ROOT.as_uri() + "/"
-URL_TEST = BASE + "overseas/test.html"
-URL_TEST_EN = BASE + "en/overseas/test.html"
+# 2026-12-08 オーナーの OK で本番へ入れ、確認用ページ（overseas/test.html・en/overseas/test.html）は消した
 URL_JA = BASE + "overseas/index.html"
+URL_EN = BASE + "en/overseas/index.html"
 
 # データのファイル → その地域の街（地図の真ん中をここに置くとそのファイルを読む）
 CITIES = {
@@ -60,7 +60,7 @@ def lo(page):
     return page.evaluate("(() => { const s = window.__lostOv(); delete s.candidates; delete s.probe; delete s.items; delete s.probeUrl; return s; })()")
 
 
-def open_page(browser, url=URL_TEST, w=1366, h=800, init=None, hash_="", on=True):
+def open_page(browser, url=URL_JA, w=1366, h=800, init=None, hash_="", on=True):
     page = browser.new_page(viewport={"width": w, "height": h}, locale="ja-JP")
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -104,10 +104,10 @@ def open_popup(page, qid):
 with sync_playwright() as p:
     browser = p.chromium.launch()
 
-    # ---- O1 置き場所（確認用ページだけ）----
-    page = open_page(browser, URL_JA)
-    check("O1 本番の海外ページには今はない場所が出ない", page.locator("#lost-wrap").count() == 0
-          and page.evaluate("typeof window.__lostOv === 'undefined' && typeof window.__overseasApi === 'undefined'"))
+    # ---- O1 置き場所（2026-12-08 本番へ。前は「本番には出ない」を確かめていた）----
+    page = open_page(browser, URL_EN, on=False)
+    check("O1 本番の英語の海外ページにも今はない場所がある", page.locator("#lost-wrap").count() == 1
+          and page.evaluate("typeof window.__lostOv === 'function' && typeof window.__overseasApi === 'object'"))
     page.close()
     page = open_page(browser, on=False)
     check("O1 スイッチは最初は切れている（2026-12-07 オーナー要望）", page.get_attribute("#lost-master", "aria-checked") == "false"
@@ -125,8 +125,9 @@ with sync_playwright() as p:
           and lo(page)["shown"] == 0, str(lo(page)))
     page.close()
     page = open_page(browser)
-    check("O1 確認用ページは noindex", page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
-    check("O1 確認用ページにはスイッチと種類のボタンがある", page.locator("#lost-master").count() == 1 and page.locator("#lost-toggle").count() == 1)
+    check("O1 本番のページは検索に載る（index）", page.locator('meta[name="robots"][content*="noindex"]').count() == 0
+          and page.locator('link[rel="canonical"]').get_attribute("href") == "https://immersamap.github.io/overseas/")
+    check("O1 本番のページにはスイッチと種類のボタンがある", page.locator("#lost-master").count() == 1 and page.locator("#lost-toggle").count() == 1)
 
     # ---- O2 地域に入ったときだけ読む ----
     # 2026-12-08 オーナー承認で日本も出すことにした（前は「日本では読まない」を確かめていた）。
@@ -356,19 +357,21 @@ with sync_playwright() as p:
         check(f"O12 {label}：画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
         page.close()
 
-    # ---- O13 英語の確認用ページ（2026-12-08 オーナー指摘「英語版にするとバーや今はない場所がなくなる」）----
+    # ---- O13 英語のページ（2026-12-08 オーナー指摘「英語版にするとバーや今はない場所がなくなる」。本番へ入れてからは本番の日英で）----
     page = open_page(browser, on=False)
     href = page.eval_on_selector("#lang", "el => el.href.split('#')[0]")
-    check("O13 日本語の確認用ページの English は英語の確認用ページへ（本番の英語ページへ行かない）", href == URL_TEST_EN, href)
+    check("O13 日本語のページの English は英語のページへ", href == BASE + "en/overseas/", href)
     page.close()
-    page = open_page(browser, url=URL_TEST_EN)
-    check("O13 英語の確認用ページは noindex", page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
-    check("O13 英語の確認用ページにもバーとスイッチがある",
+    page = open_page(browser, url=URL_EN)
+    check("O13 英語のページは検索に載る（index）・canonical は英語のページ",
+          page.locator('meta[name="robots"][content*="noindex"]').count() == 0
+          and page.locator('link[rel="canonical"]').get_attribute("href") == "https://immersamap.github.io/en/overseas/")
+    check("O13 英語のページにもバーとスイッチがある",
           page.is_visible("#bar") and page.is_visible(".lost-chip") and "Lost places" in page.inner_text("#lost-toggle"),
           page.inner_text("#bar").replace("\n", " / "))
     check("O13 英語のロゴは英語のトップ（/en/）へ", page.eval_on_selector("#brand", "el => el.href") == BASE + "en/")
     href = page.eval_on_selector("#lang", "el => el.href.split('#')[0]")
-    check("O13 英語の確認用ページの 日本語 は日本語の確認用ページへ", href == URL_TEST, href)
+    check("O13 英語のページの 日本語 は日本語のページへ", href == BASE + "overseas/", href)
     goto_view(page, *CITIES["berlin"][1:], 14)
     st_ = wait_file(page, "berlin")
     page.wait_for_timeout(500)
@@ -397,7 +400,7 @@ with sync_playwright() as p:
     shot(page, "jp_korakuen")
     check("O14 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
     page.close()
-    page = open_page(browser, url=URL_TEST_EN)
+    page = open_page(browser, url=URL_EN)
     wait_file(page, "jp")
     txt = open_popup(page, KORAKUEN)
     check("O14 英語のページでは英語の名前と種類（Korakuen Stadium）", "Korakuen Stadium" in txt and "defunct sports venue" in txt,

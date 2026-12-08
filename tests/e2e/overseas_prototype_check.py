@@ -24,7 +24,6 @@ if "--shots" in argv:
 BASE = argv[0].rstrip("/") + "/" if argv else ROOT.as_uri() + "/"
 URL_JA = BASE + "overseas/index.html"
 URL_EN = BASE + "en/overseas/index.html"
-URL_TEST = BASE + "overseas/test.html"
 
 results = []
 
@@ -76,6 +75,11 @@ def wait_tiles(page, timeout=15000):
         pass   # 読み終わらなくても、その時点の数で判定する（判定は各 check が行う）
     page.wait_for_timeout(500)
     return st(page)["tiles"]
+
+
+def overlap(a, b):
+    """2つの四角（bounding_box）が重なるか。辺が接するだけなら重ならない。"""
+    return a["x"] < b["x"] + b["width"] and b["x"] < a["x"] + a["width"] and a["y"] < b["y"] + b["height"] and b["y"] < a["y"] + a["height"]
 
 
 def brand_ok(page, want_href):
@@ -421,11 +425,13 @@ with sync_playwright() as p:
           wb["y"] < 60 and wb["height"] >= 40 and page.locator("#where svg.flag").count() == 1 and "日本" in page.inner_text("#where"),
           f"{wb} {page.inner_text('#where')}")
     ok, d = brand_ok(page, BASE)
-    check("N13 スマホでもロゴ（絵だけ）でトップページへ。つまみに隠れない", ok and page.is_hidden("#brand span"), d)
+    # 2026-12-08 から上のバーの左（/map/ と同じ）。それまではシートのつまみの左に絵だけ
+    check("N13 スマホでもロゴ（上のバーの左）でトップページへ", ok and page.is_visible("#brand span"), d)
     bb = page.locator("#brand").bounding_box()
-    check("N13 スマホのロゴは画面内で、押せる大きさ（40×28px 以上）", bb["x"] >= 0 and bb["width"] >= 40 and bb["height"] >= 28, str(bb))
+    check("N13 スマホのロゴは画面内で、押せる大きさ（幅・高さ 40px 以上）", bb["x"] >= 0 and bb["width"] >= 40 and bb["height"] >= 40, str(bb))
     lg = page.locator("#lang").bounding_box()
-    check("M3 場所のボタンと言葉のボタンが重ならない", lg["x"] >= wb["x"] + wb["width"], f"{lg} {wb}")
+    # 2026-12-08 言葉のボタンは上のバーへ移った（場所のボタンの上）。横の並びでなく四角の重なりで見る
+    check("M3 場所のボタンと言葉のボタンが重ならない", not overlap(lg, wb), f"{lg} {wb}")
     check("M7 言葉のボタンは右上で、ズームの上にある", lg["y"] < 60 and lg["height"] >= 40 and lg["y"] + lg["height"] <= zoom["y"], f"{lg} {zoom}")
     ob = page.locator(".opacity-control").bounding_box()
     check("M5 濃さの縦スライダーが地図の右側にあり、シートやズームと重ならない",
@@ -652,12 +658,8 @@ with sync_playwright() as p:
         page.close()
 
     # ---- T 台湾（2026-12-07 確認用ページで試し、同日オーナー確認で本番へ）----
-    page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
-    page.goto(URL_TEST)
-    check("T1 確認用ページは noindex", page.locator('meta[name="robots"][content*="noindex"]').count() == 1)
-    ok, d = brand_ok(page, BASE)
-    check("N13 確認用ページにもロゴがあり、トップページへ", ok, d)
-    page.close()
+    # 確認用ページは 2026-12-08 に今はない場所を本番へ入れたときに消した（前はここで noindex を確かめていた）
+    check("T1 確認用ページは残っていない", not (ROOT / "overseas" / "test.html").exists() and not (ROOT / "en" / "overseas" / "test.html").exists())
     page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
