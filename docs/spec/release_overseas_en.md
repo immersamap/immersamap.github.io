@@ -26,7 +26,7 @@ flowchart LR
     JA["/（日本語トップ）"] -->|海外の空中写真（試作）| OJ["/overseas/"]
     JA -->|English| EN["/en/"]
     EN -->|日本語| JA
-    EN -->|Europe & Japan (prototype)| OE["/en/overseas/"]
+    EN -->|Japan, Taiwan & Europe (prototype)| OE["/en/overseas/"]
     OJ <-->|English／日本語（場所・年・種類を引き継ぐ）| OE
     JA -->|地図をひらく| MAP["/map/"]
     EN -->|Open the map of Japan（Japanese interface）| MAP
