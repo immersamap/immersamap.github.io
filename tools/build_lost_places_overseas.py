@@ -8,6 +8,11 @@
   python3 tools/build_lost_places_overseas.py             # 全地域を作る
   python3 tools/build_lost_places_overseas.py --only wien # 1地域だけ
   python3 tools/build_lost_places_overseas.py --dry-run   # 件数だけ見る
+  python3 tools/build_lost_places_overseas.py --only jp   # 日本（map/lost_places.js から作る）
+
+日本（jp）は Wikidata から取り直さない。/map/ と同じ map/lost_places.js（tools/build_lost_places.py が作る）を
+そのまま使い、英語の名前・英語版 Wikipedia・英語の種類名だけを Wikidata から足す（2026-12-08 オーナー承認）。
+/map/ のデータを作り直したら、こちらも --only jp で作り直す。
 
 日本版（tools/build_lost_places.py）との違い:
   - 名前は 日本語・英語・現地の言葉 の3つを持つ（日本語の名前は1〜2割しかない）
@@ -41,6 +46,8 @@ API = "https://www.wikidata.org/w/api.php"
 API_TIMEOUT_SEC = 60
 BACKOFF_SEC = [10, 30, 60]
 MAX_KB = 300  # 1地域のファイルの上限（仕様の非機能要件）
+MAX_KB_OF = {"jp": 700}  # 日本は /map/ と同じ件数（約3,600）。/map/ が最初に読む量（約410KB）に英語の分を足した大きさまで
+JP_SOURCE = ROOT / "map" / "lost_places.js"
 
 # データのまとまり（ファイル）ごとの取り方。ページ側の地域（tpe は tw、ruhr は nrw、cat・eus は es）に対応する。
 #   bbox: 南・北・西・東（大まかな四角。細かい境はページの地域判定で決まる）
@@ -323,6 +330,48 @@ def apply_extra(region, items, extra):
     return added, changed
 
 
+def jp_type_en(qids):
+    """日本の各地点の種類（P31）の日本語名 → 英語名を、地点ごとに取る。{qid: {ja: en}}"""
+    from build_lost_places import fetch_csv
+    out = {}
+    for i in range(0, len(qids), 400):
+        chunk = qids[i:i + 400]
+        q = ("SELECT ?item ?tja ?ten WHERE { VALUES ?item { " + " ".join("wd:" + x for x in chunk) + " } "
+             "?item wdt:P31 ?type . OPTIONAL { ?type rdfs:label ?tja FILTER(lang(?tja)='ja') } "
+             "OPTIONAL { ?type rdfs:label ?ten FILTER(lang(?ten)='en') } }")
+        for row in csv.DictReader(io.StringIO(fetch_csv(q))):
+            if row.get("ten"):
+                out.setdefault(row["item"].rsplit("/", 1)[-1], {})[row.get("tja", "")] = row["ten"]
+        time.sleep(1)
+    return out
+
+
+def build_jp(cache):
+    """map/lost_places.js（/map/ と同じデータ）に、英語の名前・英語版 Wikipedia・英語の種類名を足す"""
+    if not JP_SOURCE.exists():
+        sys.exit(f"{JP_SOURCE} が無い。先に tools/build_lost_places.py を流す")
+    text = JP_SOURCE.read_text(encoding="utf-8")
+    data = json.loads(text[text.index("{"):text.rindex("}") + 1])
+    idx = {f: i for i, f in enumerate(data["fields"])}
+    rows = data["items"]
+    qids = [r[idx["qid"]] for r in rows if str(r[idx["qid"]]).startswith("Q")]
+    entities(qids, cache)
+    save_cache(cache)
+    types = jp_type_en(qids)
+    items = []
+    for r in rows:
+        g = lambda k: r[idx[k]]  # noqa: E731
+        qid = g("qid")
+        ent = cache.get(qid, {"l": {}, "w": {}})
+        t_ja = g("type") or ""
+        by_ja = types.get(qid, {})
+        cands = [en for ja, en in by_ja.items() if en.lower() not in GENERIC_EN]
+        t_en = by_ja.get(t_ja) or (sorted(cands) or sorted(by_ja.values()) or [""])[0]
+        items.append([qid, g("name"), ent["l"].get("en", ""), "", g("lat"), g("lng"), g("start"), g("end"),
+                      g("cat"), t_ja, t_en, g("jawiki") or "", ent["w"].get("enwiki", ""), "", g("grp")])
+    return items
+
+
 def write(region, items):
     payload = {"source": "Wikidata (CC0)", "generated": date.today().isoformat(), "fields": FIELDS,
                "items": sorted(items, key=lambda x: x[0])}
@@ -334,9 +383,10 @@ def write(region, items):
                    f"(window.LOST_PLACES_OV = window.LOST_PLACES_OV || {{}})[{json.dumps(region)}] = {body};\n",
                    encoding="utf-8")
     kb = tmp.stat().st_size // 1024
-    if kb > MAX_KB:
+    limit = MAX_KB_OF.get(region, MAX_KB)
+    if kb > limit:
         tmp.unlink()
-        sys.exit(f"{region}: {kb}KB で上限 {MAX_KB}KB を超えた。書き出さずに止める（仕様の非機能要件）")
+        sys.exit(f"{region}: {kb}KB で上限 {limit}KB を超えた。書き出さずに止める（仕様の非機能要件）")
     tmp.replace(out)
     return out, kb
 
@@ -351,16 +401,19 @@ def previous_count(region):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", choices=list(REGIONS), action="append")
+    ap.add_argument("--only", choices=list(REGIONS) + ["jp"], action="append")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--allow-shrink", action="store_true", help="外す決まりを変えて件数が減るのが分かっているとき")
     args = ap.parse_args()
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
     extra = read_extra()
-    for region in args.only or list(REGIONS):
-        rows = core_rows(region)
-        items, dropped = build(region, rows, cache)
-        added, changed = apply_extra(region, items, extra)
+    for region in args.only or list(REGIONS) + ["jp"]:
+        if region == "jp":
+            items, dropped, rows, added, changed = build_jp(cache), Counter(), [], 0, 0
+        else:
+            rows = core_rows(region)
+            items, dropped = build(region, rows, cache)
+            added, changed = apply_extra(region, items, extra)
         n_st = sum(1 for x in items if x[8] == "station")
         print(f"[{region}] 行 {len(rows)} → {len(items)}件（施設 {len(items) - n_st}・駅 {n_st}）"
               f" 除外 {dict(dropped)} 手で足す {added}・直す {changed}")

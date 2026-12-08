@@ -32,9 +32,10 @@ CITIES = {
     "berlin": ("ベルリン", 52.5200, 13.4050), "nrw": ("エッセン", 51.4556, 7.0116), "vl": ("アントワープ", 51.2194, 4.4025),
     "fr": ("パリ", 48.8566, 2.3522), "es": ("マドリード", 40.4169, -3.7035),
 }
-FILE_OF = {"tpe": "tw", "tw": "tw", "ch": "ch", "wien": "wien", "berlin": "berlin", "nrw": "nrw", "ruhr": "nrw",
+FILE_OF = {"jp": "jp", "tpe": "tw", "tw": "tw", "ch": "ch", "wien": "wien", "berlin": "berlin", "nrw": "nrw", "ruhr": "nrw",
            "vl": "vl", "fr": "fr", "es": "es", "cat": "es", "eus": "es"}
 SPORTPALAST = "Q686156"   # ベルリン・スポーツ宮殿（1910〜1973年）
+KORAKUEN = "Q473519"      # 後楽園球場（1937〜1987年）
 CHECKPOINT = "Q68689"     # チェックポイント・チャーリー（1961〜1990年）
 
 results = []
@@ -128,11 +129,17 @@ with sync_playwright() as p:
     check("O1 確認用ページにはスイッチと種類のボタンがある", page.locator("#lost-master").count() == 1 and page.locator("#lost-toggle").count() == 1)
 
     # ---- O2 地域に入ったときだけ読む ----
-    s = lo(page)
-    check("O2 日本（東京）ではどのファイルも読まない", s["files"] == {} and s["total"] == 0, str(s["files"]))
-    check("O2 日本ではパネルに「データがありません」", "データがありません" in page.evaluate("document.getElementById('lost-status').textContent"))
+    # 2026-12-08 オーナー承認で日本も出すことにした（前は「日本では読まない」を確かめていた）。
+    # 「データがありません」は、データの無い地域（バイエルン）で確かめる
+    check("O2 日本（東京）では日本のファイルだけ読んで出す", wait_file(page, "jp") == "ok" and list(lo(page)["files"]) == ["jp"]
+          and lo(page)["shown"] > 0, str(lo(page)["files"]))
+    goto_view(page, 48.1372, 11.5755, 13)   # ミュンヘン（バイエルン。古地図だけで今はない場所は入れていない）
+    page.wait_for_timeout(300)
+    check("O2 データの無い地域（バイエルン）ではパネルに「データがありません」",
+          "データがありません" in page.evaluate("document.getElementById('lost-status').textContent") and list(lo(page)["files"]) == ["jp"],
+          page.evaluate("document.getElementById('lost-status').textContent"))
     goto_view(page, *CITIES["berlin"][1:], 13)
-    check("O2 ベルリンに入るとベルリンのファイルだけ読む", wait_file(page, "berlin") == "ok" and list(lo(page)["files"]) == ["berlin"],
+    check("O2 ベルリンに入るとベルリンのファイルだけ足して読む", wait_file(page, "berlin") == "ok" and list(lo(page)["files"]) == ["jp", "berlin"],
           str(lo(page)["files"]))
     goto_view(page, 51.4556, 7.0116, 13)   # エッセン（ルール地方）
     check("O2 ルール地方では NRW のファイルを読む", wait_file(page, "nrw") == "ok")
@@ -153,10 +160,13 @@ with sync_playwright() as p:
     check("O3 どの点もページの地域判定でそのファイルの地域に入る", None not in by_file)
     check("O3 qid が重ならない", len({i["qid"] for i in items}) == len(items))
     check("O3 なくなった年はその地域のいちばん古い写真より後",
-          all(i["end"] > {"tw": 1944, "ch": 1926, "wien": 1938, "berlin": 1953, "nrw": 1926, "vl": 1971, "fr": 1950, "es": 1945}[FILE_OF[i["region"]]]
+          # 日本は /map/ と同じデータ（/map/ の決まりで 1900年より後になくなったもの）。2026-12-08 日本を足した
+          all(i["end"] > {"jp": 1900, "tw": 1944, "ch": 1926, "wien": 1938, "berlin": 1953, "nrw": 1926, "vl": 1971, "fr": 1950, "es": 1945}[FILE_OF[i["region"]]]
               for i in items))
     sizes = {f.name: f.stat().st_size // 1024 for f in (ROOT / "overseas" / "lost_places").glob("*.js")}
-    check("O3 1地域のファイルは 300KB まで", max(sizes.values()) <= 300, str(sizes))
+    # 日本だけは /map/ と同じ件数なので 700KB まで（2026-12-08 オーナー承認。仕様の非機能要件）
+    check("O3 1地域のファイルは 300KB まで（日本は 700KB まで）",
+          all(kb <= (700 if name == "jp.js" else 300) for name, kb in sizes.items()), str(sizes))
     no_ja = [i for i in items if not i["ja"]]
     check("O3 日本語の名前が無いものは英語・現地の言葉で出す（名前が空のものは無い）",
           len(no_ja) > 0 and all(i["name"] for i in items), f"日本語なし {len(no_ja)}/{len(items)}")
@@ -368,6 +378,32 @@ with sync_playwright() as p:
     check("O13 種類のパネルが英語", "Choose what to show" in page.inner_text("#lost-panel"))
     shot(page, "en_test_panel")
     check("O13 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
+    page.close()
+
+    # ---- O14 日本（2026-12-08 オーナー指摘「Japan だとアイコンが出ない」→ 日本も出すことにした）----
+    page = open_page(browser)
+    st_ = wait_file(page, "jp")
+    o = lo(page)
+    jp_items = [i for i in page.evaluate("window.__lostOv().items()") if i["region"] == "jp"]
+    check("O14 日本のデータを読み、/map/ と同じくらいの数（3,000以上）がある", st_ == "ok" and len(jp_items) >= 3000, f"{st_} {len(jp_items)}")
+    txt = open_popup(page, KORAKUEN)
+    check("O14 後楽園球場：名前・あった年が出る", "後楽園球場" in txt and "1937" in txt and "1987" in txt, txt.replace("\n", " / ")[:150])
+    btns = page.locator(".lost-popup-layers button").all_inner_texts()
+    check("O14 後楽園球場：その頃の空中写真（1945〜50年など）へ切り替えるボタンが出る", any("1945" in b for b in btns), str(btns))
+    page.locator(".lost-popup-layers button", has_text="1945").first.click()
+    page.wait_for_timeout(500)
+    check("O14 ボタンで 1945〜50年の写真に切り替わる", page.evaluate("window.__overseas().layer") == "ort_USA10", page.evaluate("window.__overseas().layer"))
+    check("O14 日本語版 Wikipedia へのリンク", page.locator('.lost-popup a[href*="ja.wikipedia.org"]').count() == 1)
+    shot(page, "jp_korakuen")
+    check("O14 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
+    page.close()
+    page = open_page(browser, url=URL_TEST_EN)
+    wait_file(page, "jp")
+    txt = open_popup(page, KORAKUEN)
+    check("O14 英語のページでは英語の名前と種類（Korakuen Stadium）", "Korakuen Stadium" in txt and "defunct sports venue" in txt,
+          txt.replace("\n", " / ")[:150])
+    check("O14 英語のページは英語版 Wikipedia へ", page.locator('.lost-popup a[href*="en.wikipedia.org"]').count() == 1)
+    check("O14 英語のページでも画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
     page.close()
 
     browser.close()
