@@ -9,6 +9,8 @@
   if (!api) { console.error('lost.js: overseas.js の窓口（__overseasApi）が無い'); return; }
   const { map, lang } = api;
   const EN = lang === 'en';
+  // データの置き場所は lost.js と同じフォルダの lost_places/（英語のページ /en/overseas/ から読んでも同じ所）
+  const DATA_DIR = new URL('lost_places/', (document.currentScript && document.currentScript.src) || location.href).href;
   const T = (ja, en) => EN ? en : ja;
 
   // ページの地域 → データのファイル（台北は台湾、ルール地方は NRW、カタルーニャ・バスクはスペインのファイルに入っている）
@@ -310,7 +312,7 @@
     const timer = setTimeout(() => finish(false, `${LOAD_TIMEOUT_MS / 1000}秒で返事が無い`), LOAD_TIMEOUT_MS);
     s.onload = () => finish(true);
     s.onerror = () => finish(false, '読み込みエラー');
-    s.src = `lost_places/${file}.js`;
+    s.src = `${DATA_DIR}${file}.js`;
     document.head.appendChild(s);
     updatePanel(activeEra());
   }
