@@ -371,7 +371,9 @@
         <div class="lost-note">${T('アイコンを押すと、あった年と、その頃の空中写真に切り替えるボタンが出ます。出典：Wikidata（位置と年は目安。日本語の名前が無いものは英語・現地の言葉で出します）',
           'Tap an icon to see when it existed and switch to aerial photos of that time. Source: Wikidata (locations and years are approximate)')}</div>
       </div>`;
-    document.body.appendChild(wrap);
+    // 上のバー（#bar-right）があれば、その中の言葉のボタンの左に並べる。無ければ地図の上に浮かせる
+    const slot = $('bar-right');
+    if (slot) slot.insertBefore(wrap, $('lang')); else document.body.appendChild(wrap);
     GROUPS.forEach(g => {
       lost.on[g.key] = g.on;
       const lab = document.createElement('label');
@@ -399,6 +401,7 @@
     // スマホでは場所のボタンが左上に浮いているので、スイッチに重ならないよう場所のボタンの幅を縮める
     // （国名が切れたら overseas.js の fitWhere が「場所を変える」を隠す。fitWhere は resize で動く）
     const place = () => {
+      if (slot) return;   // バーの中では並びで決まる。場所のボタンの幅も縮めない
       const r = $('lang').getBoundingClientRect();
       wrap.style.right = Math.round(innerWidth - r.left + 8) + 'px';
       wrap.style.top = Math.round(r.top) + 'px';

@@ -39,6 +39,11 @@ CHECKPOINT = "Q68689"     # チェックポイント・チャーリー（1961〜
 results = []
 
 
+def overlap(a, b):
+    """2つの四角（bounding_box）が重なるか。辺が接するだけなら重ならない。"""
+    return a["x"] < b["x"] + b["width"] and b["x"] < a["x"] + a["width"] and a["y"] < b["y"] + b["height"] and b["y"] < a["y"] + a["height"]
+
+
 def check(name, ok, detail=""):
     results.append((name, bool(ok), detail))
     print(("PASS " if ok else "FAIL ") + name + (f"  ({detail})" if detail else ""))
@@ -298,8 +303,10 @@ with sync_playwright() as p:
     wb = page.locator("#where").bounding_box()
     cb = page.locator(".lost-chip").bounding_box()
     lg = page.locator("#lang").bounding_box()
+    # 2026-12-08 上のバーを足し、スイッチと言葉のボタンはバーの中・場所のボタンはバーの下になった。
+    # 確かめることは変えず「どれとも重ならない」を、横の並びでなく四角の重なりで見る
     check("O11 スマホでスイッチが場所のボタン・言葉のボタンに重ならない",
-          cb["x"] >= wb["x"] + wb["width"] and cb["x"] + cb["width"] <= lg["x"], f"where={wb} chip={cb} lang={lg}")
+          not overlap(cb, wb) and not overlap(cb, lg), f"where={wb} chip={cb} lang={lg}")
     check("O11 国名は切れない（「場所を変える」を隠して国名を出す）",
           page.evaluate("(() => { const e = document.getElementById('where-name'); return e.scrollWidth <= e.clientWidth + 1; })()"))
     page.click("#lost-toggle")
@@ -314,6 +321,29 @@ with sync_playwright() as p:
     shot(page, "sp_popup")
     check("O11 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
     page.close()
+
+    # ---- O12 上のバー（2026-12-08 オーナー依頼「日本の地図と同じようにトップにバー」）----
+    for label, w, h in [("PC", 1280, 800), ("スマホ縦", 360, 640), ("スマホ横", 844, 390)]:
+        page = open_page(browser, w=w, h=h, on=False)
+        bar = page.locator("#bar").bounding_box()
+        boxes = {sel: page.locator(sel).bounding_box() for sel in ["#brand", ".lost-chip", "#lang"]}
+        inside = all(b["y"] >= bar["y"] and b["y"] + b["height"] <= bar["y"] + bar["height"] and b["x"] >= 0 and b["x"] + b["width"] <= w
+                     for b in boxes.values())
+        check(f"O12 {label}：バーが画面の上の端いっぱいにあり、ロゴ・スイッチ・言葉のボタンがバーの中",
+              bar["y"] == 0 and bar["width"] == w and 44 <= bar["height"] <= 56 and inside, f"bar={bar} {boxes}")
+        check(f"O12 {label}：ロゴ・スイッチ・言葉のボタンが互いに重ならない",
+              not overlap(boxes["#brand"], boxes[".lost-chip"]) and not overlap(boxes[".lost-chip"], boxes["#lang"]), str(boxes))
+        href = page.eval_on_selector("#brand", "el => el.href")
+        check(f"O12 {label}：バーのロゴでトップページへ", href == BASE and page.is_visible("#brand span"), href)
+        under = {sel: page.locator(sel).bounding_box() for sel in ["#map", "#where", ".leaflet-control-zoom", "#opacity-control"]}
+        low = [k for k, b in under.items() if b["y"] < bar["y"] + bar["height"] - 1]
+        check(f"O12 {label}：地図・場所のボタン・ズーム・濃さはバーの下", not low, str(under))
+        pb = page.locator("#panel").bounding_box()
+        check(f"O12 {label}：操作パネルはバーに重ならず画面内", pb["y"] >= bar["height"] - 1 and pb["y"] + pb["height"] <= h + 1, str(pb))
+        check(f"O12 {label}：横にはみ出さない", page.evaluate("document.documentElement.scrollWidth") <= w)
+        shot(page, f"bar_{w}x{h}")
+        check(f"O12 {label}：画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
+        page.close()
 
     browser.close()
 
