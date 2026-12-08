@@ -346,7 +346,7 @@
       },
     },
     en:{
-      title:'ImmersaMap | Historical aerial photos and old maps of Europe and Japan (prototype)', h1:'Historical aerial photos & maps', badge:'Prototype',
+      title:'ImmersaMap | Historical aerial photos and old maps of Japan, Taiwan and Europe (prototype)', h1:'Historical aerial photos & maps', badge:'Prototype',
       lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan and Europe on one map.',
       place:'Place', change:'Change place', outside:'Outside coverage', photosOf:(n) => `Photos of ${n}`, mapsOf:(n) => `Old maps of ${n}`, photos:'Photos',
       kindPhoto:'Photos', kindMap:'Old maps', kindAria:'Switch between aerial photos and old maps',

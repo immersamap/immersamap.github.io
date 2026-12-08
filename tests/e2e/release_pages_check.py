@@ -102,6 +102,9 @@ with sync_playwright() as p:
           and page.get_attribute("header .lang-btn", "hreflang") == "ja")
     check("E1 海外のページ（英語）への入口", page.locator('.actions a[href="overseas/"]').count() == 1)
     check("E1 地図は日本語の画面だと添える", "Japanese interface" in page.inner_text(".copy"))
+    # 海外のページには台湾もある。「Europe & Japan」だけだと台湾が抜けて見える（2026-12-08 オーナー指摘）
+    check("E1 海外のページの入口に台湾・ヨーロッパの両方が書いてある",
+          all(k in page.inner_text("#to-overseas") for k in ("Taiwan", "Europe")), page.inner_text("#to-overseas"))
     check("E1 背景の写真が2枚とも読める",
           page.evaluate("[...document.querySelectorAll('.photo img')].every(i => i.complete && i.naturalWidth > 0)"))
     ld = json.loads(page.locator('script[type="application/ld+json"]').inner_text())
@@ -145,8 +148,13 @@ with sync_playwright() as p:
 
     # ---- M スマホ・PC の収まり（日英のトップ）----
     for url, name in ((JA, "日本語"), (EN, "英語")):
-        for w, h in ((360, 640), (390, 844)):
+        for w, h in ((320, 640), (360, 640), (390, 844)):
             page = open_page(browser, url, viewport={"width": w, "height": h}, is_mobile=True, has_touch=True)
+            r = page.evaluate("document.querySelector('.actions a[href=\"overseas/\"]').getBoundingClientRect().right")
+            check(f"M1 {name} {w}px: 海外のページへのボタンが画面に入りきる（右端 {w - 16}px 以内）", r <= w - 16 + 0.5, str(r))
+            if w == 320:
+                page.close()
+                continue
             rights = page.evaluate("[...document.querySelectorAll('header .brand, header nav > *')]"
                                    ".filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect().right)")
             check(f"M1 {name} {w}px: ヘッダーが画面に入りきる（右端 {w - 16}px 以内）・横にはみ出さない",

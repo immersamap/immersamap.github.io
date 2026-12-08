@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>ImmersaMap | Old maps and aerial photos laid over today's map</title>
-<meta name="description" content="ImmersaMap is a free web map that overlays old maps and historical aerial photos on today's map. Compare Japan from 1936 to today, and Tokyo maps from 1896. Prototype for Europe too. No sign-up." />
+<meta name="description" content="ImmersaMap is a free web map that overlays old maps and historical aerial photos on today's map. Compare Japan from 1936 to today, and Tokyo maps from 1896. Prototype for Taiwan and Europe too. No sign-up." />
 <meta name="robots" content="index,follow,max-image-preview:large" />
 <meta name="theme-color" content="#0D1015" />
 <link rel="canonical" href="https://immersamap.github.io/en/" />
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="ImmersaMap" />
 <meta property="og:title" content="ImmersaMap | Old maps and aerial photos laid over today's map" />
-<meta property="og:description" content="ImmersaMap is a free web map that overlays old maps and historical aerial photos on today's map. Compare Japan from 1936 to today, and Tokyo maps from 1896. Prototype for Europe too. No sign-up." />
+<meta property="og:description" content="ImmersaMap is a free web map that overlays old maps and historical aerial photos on today's map. Compare Japan from 1936 to today, and Tokyo maps from 1896. Prototype for Taiwan and Europe too. No sign-up." />
 <meta property="og:url" content="https://immersamap.github.io/en/" />
 <meta property="og:locale" content="en_US" />
 <meta property="og:image" content="https://immersamap.github.io/ogp.png" />
@@ -84,7 +84,7 @@
           "name": "Which years of aerial photos are available?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "For Japan, from the 1930s (1936–1942) to today (2004 onward), switchable by era. Older eras cover limited areas such as Tokyo and Osaka; from the 1960s most of the country is covered. Satellite imagery is also available for the latest era. Aerial photos of some European places are in the prototype."
+            "text": "For Japan, from the 1930s (1936–1942) to today (2004 onward), switchable by era. Older eras cover limited areas such as Tokyo and Osaka; from the 1960s most of the country is covered. Satellite imagery is also available for the latest era. Aerial photos of Taiwan and some places in Europe are in the prototype."
           }
         },
         {
@@ -285,6 +285,7 @@
   @media (max-width:760px){
     /* ヘッダーに入りきらないので「地図をひらく」は外す（本文のすぐ下に同じボタンがある） */
     nav .cta.hdr{display:none}
+    #to-overseas{letter-spacing:.06em;padding:10px 16px;max-width:100%}   /* 「Japan, Taiwan & Europe」が 320px でもはみ出さない */
     nav{gap:10px}   /* 360px の英語（Support と 日本語）でも入りきるように */
     /* パネルは画面いっぱいにし、タブは2行目に1行まるごと使う（言葉ボタンと閉じるは上の行） */
     dialog.panel{max-width:none}
@@ -330,7 +331,7 @@
 <p class="lead">ImmersaMap is a free web map that lays old maps and historical aerial photos over today's map. Open any place in Japan and see what it looked like decades ago.</p>
 <div class="actions">
 <a class="cta solid" href="../map/">Open the map of Japan　→</a>
-<a class="cta" href="overseas/" id="to-overseas">Europe &amp; Japan<span class="proto">prototype</span></a>
+<a class="cta" href="overseas/" id="to-overseas">Japan, Taiwan &amp; Europe<span class="proto">prototype</span></a>
 <a class="cta" data-open="data" href="#data">See the data</a>
 </div>
 <p class="map-note">The map of Japan has a Japanese interface for now.</p>
@@ -379,7 +380,7 @@ Marunouchi and the Imperial Palace, Tokyo (left: c. 1936 / right: today). Source
 <div class="item step"><div class="no">2</div><div><h3>Go to a place</h3><p>Use the location button, search, or drag the map.</p></div></div>
 <div class="item step"><div class="no">3</div><div><h3>Choose an era</h3><p>Pick an old map or aerial photo and adjust the opacity to compare with today.</p></div></div>
 </div>
-<p class="note">The map of Japan has a Japanese interface for now. For Europe, try the aerial photos prototype.</p>
+<p class="note">The map of Japan has a Japanese interface for now. For Taiwan and Europe, try the aerial photos prototype.</p>
 </div>
 <a class="cta solid sp-cta" href="../map/">Open the map of Japan　→</a>
 </section>
@@ -412,7 +413,7 @@ Marunouchi and the Imperial Palace, Tokyo (left: c. 1936 / right: today). Source
 <details><summary>What is ImmersaMap?</summary><p>A free web map that overlays old maps and historical aerial photos on today's map, so you can compare the same place then and now by changing the opacity.</p></details>
 <details><summary>Is it free?</summary><p>Yes. No account or app is needed. It runs in your web browser for free.</p></details>
 <details><summary>Can I see what my current location looked like in the past?</summary><p>Yes. On the map screen, press the location button to jump to where you are, then switch eras to see old aerial photos or maps of that place. Your browser asks before sharing your location.</p></details>
-<details><summary>Which years of aerial photos are available?</summary><p>For Japan, from the 1930s (1936–1942) to today (2004 onward), switchable by era. Older eras cover limited areas such as Tokyo and Osaka; from the 1960s most of the country is covered. Satellite imagery is also available for the latest era. Aerial photos of some European places are in the prototype.</p></details>
+<details><summary>Which years of aerial photos are available?</summary><p>For Japan, from the 1930s (1936–1942) to today (2004 onward), switchable by era. Older eras cover limited areas such as Tokyo and Osaka; from the 1960s most of the country is covered. Satellite imagery is also available for the latest era. Aerial photos of Taiwan and some places in Europe are in the prototype.</p></details>
 <details><summary>Which old maps are available?</summary><p>For the Tokyo area: topographic maps from the late Meiji era (1896–1909), the Taisho era (1917–1924), the early Showa era (1927–1939) and the post-war years (1944–1954).</p></details>
 <details><summary>Does it work on smartphones?</summary><p>Yes. It works in the browser on smartphones, tablets and computers.</p></details>
 <details><summary>Where does the data come from?</summary><p>Base map: OpenStreetMap. Aerial photos and topographic maps: GSI Japan tiles. Latest satellite imagery: Esri World Imagery. Old maps from the Meiji era to the post-war years: "Konjaku Map on the Web" by Kenji Tani, Saitama University.</p></details>
