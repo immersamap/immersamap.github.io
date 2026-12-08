@@ -45,7 +45,7 @@
 - 外部サービスの鍵は形式が変わりうる。疎通は鍵の有無でなく実際に1回リクエストして確かめる（2026-06 頃）
 - **起動時に外のサービス（Supabase 等）の返事を待ってから画面の操作を動かさない。** Supabase が名前解決できず、/map/ の検索が約7.6秒効かなかった（2026-12-06）
 - Leaflet の説明は `bindPopup(関数)` にしない。中身が後から変わるなら `popupopen` で1回 `setContent`（関数だと `update()` のたびに作り直して止まらない。2026-12-06）
-- 今はない場所のデータ `map/lost_places.js` は手で直さない。`tools/build_lost_places.py` で作り直す（仕様 `docs/spec/lost_places.md`）。海外版 `overseas/lost_places/*.js` は `tools/build_lost_places_overseas.py`（確認用ページだけで使う。仕様 `docs/spec/overseas_lost_places.md`）
+- 今はない場所のデータ `map/lost_places.js` は手で直さない。`tools/build_lost_places.py` で作り直す（仕様 `docs/spec/lost_places.md`）。海外版 `overseas/lost_places/*.js` は `tools/build_lost_places_overseas.py`（日本の `jp.js` は `map/lost_places.js` から作るので、/map/ のデータを作り直したら `--only jp` も流す）（確認用ページだけで使う。仕様 `docs/spec/overseas_lost_places.md`）
   - Wikidata のできた年（P571）は空や会社の設立年が多い。Wikipedia の年を先に使い、抜けは `tools/lost_places_extra.tsv` に出典つきで足す（大江戸温泉物語に1930年代の写真が出た。2026-12-07）
 - **Leaflet の `bindTooltip`・`bindPopup` に渡す文字は HTML として入る。** 外のデータ（Wikidata の名前など）は必ず `escapeHtml` を通す（説明札だけ通し忘れていた。2026-12-07）
 - **検索の候補（打つたびの問い合わせ）に Nominatim を使わない**（利用規約で禁止）。候補は Photon、Nominatim は Enter のときだけ。入力が変わったら前の問い合わせをすぐ取り消す（前の言葉の候補が遅れて出た。2026-12-07）
