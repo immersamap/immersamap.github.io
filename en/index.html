@@ -295,6 +295,11 @@
     .lang-btn .long{display:none}
     .lang-btn .short{display:inline}
   }
+  @media (max-width:359px){
+    /* 320px では「Support」の文字まで入らず、見出しごと右へ 23px はみ出した（2026-12-10）。ハートだけにし、読み上げには名前を残す */
+    header .support-btn .sb-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+    header .support-btn{padding:6px 4px}
+  }
 </style>
 </head>
 <body>
@@ -318,7 +323,7 @@
 <a class="lk" data-open="features" href="#features">Features</a>
 <a class="lk" data-open="data" href="#data">Data</a>
 <a class="lk" data-open="faq" href="#faq">FAQ</a>
-<a class="support-btn" data-open="support" href="#support"><svg aria-hidden="true" class="heart" fill="currentColor" viewbox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.1 4.4 2.5h2C13.8 6.1 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"></path></svg>Support</a>
+<a class="support-btn" data-open="support" href="#support"><svg aria-hidden="true" class="heart" fill="currentColor" viewbox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.1 4.4 2.5h2C13.8 6.1 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"></path></svg><span class="sb-label">Support</span></a>
 <a aria-label="日本語に切り替える" class="lang-btn" href="../" hreflang="ja" lang="ja"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" viewbox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c-3 3.2-3 14.8 0 18M12 3c3 3.2 3 14.8 0 18"></path></svg><span class="long">日本語</span><span class="short">日本語</span></a>
 <a class="cta hdr" href="../map/">Open the map</a>
 </nav>
