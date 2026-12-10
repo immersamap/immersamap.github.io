@@ -10,6 +10,7 @@
 | 物語追体験 | `/okunohosomichi/`, `/ryoma/` |
 | 海外の空中写真・古地図（試作の表示のまま公開） | `/overseas/`, `/en/overseas/`（JS・CSS は `overseas/` に1つ） |
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
+| 確認用（noindex・リンクなし） | `/overseas/test.html`, `/en/overseas/test.html`（`window.IMMERSA_TEST`。今はアメリカ3州を試している。2026-12-10） |
 
 - 公開URL: https://immersamap.github.io/
 - リポジトリ: https://github.com/immersamap/immersamap.github.io （Organization `immersamap`／**Public**）
@@ -48,6 +49,7 @@
 - 今はない場所のデータ `map/lost_places.js` は手で直さない。`tools/build_lost_places.py` で作り直す（仕様 `docs/spec/lost_places.md`）。海外版 `overseas/lost_places/*.js` は `tools/build_lost_places_overseas.py`（日本の `jp.js` は `map/lost_places.js` から作るので、/map/ のデータを作り直したら `--only jp` も流す）（/overseas/・/en/overseas/ で使う。2026-12-08 本番へ。仕様 `docs/spec/overseas_lost_places.md`）
   - Wikidata のできた年（P571）は空や会社の設立年が多い。Wikipedia の年を先に使い、抜けは `tools/lost_places_extra.tsv` に出典つきで足す（大江戸温泉物語に1930年代の写真が出た。2026-12-07）
 - **Leaflet の `bindTooltip`・`bindPopup` に渡す文字は HTML として入る。** 外のデータ（Wikidata の名前など）は必ず `escapeHtml` を通す（説明札だけ通し忘れていた。2026-12-07）
+- **海外ページの写真を fetch で読む層（`blankBytes`）は、配信元の CORS が毎回付くか確かめる。** ニュージャージー州の配信は2回目から `Access-Control-Allow-Origin` を付けずに返し、同じタイルが毎回断られた。付かない配信は `blankBytes` を持たせず画像として読む（2026-12-10。調査 9 章）
 - **検索の候補（打つたびの問い合わせ）に Nominatim を使わない**（利用規約で禁止）。候補は Photon、Nominatim は Enter のときだけ。入力が変わったら前の問い合わせをすぐ取り消す（前の言葉の候補が遅れて出た。2026-12-07）
 
 詳しい経緯・バグの記録は `docs/claude_notes/bugs.md`
