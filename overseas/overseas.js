@@ -20,8 +20,10 @@
   const SINICA = (svc, layer) => `https://gis.sinica.edu.tw/${svc}/file-exists.php?img=${layer}-png-{z}-{x}-{y}`;
   const NLSC_PHOTO = 'https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}';
 
-  // 確かめてもらう途中のものは、noindex の確認用ページで試してから入れる。
-  // 台湾は 2026-12-07、今はない場所と上のバーは 2026-12-08 にオーナーが確かめて本番へ入れた
+  // 確かめてもらう途中のものは、noindex の確認用ページ（overseas/test.html・en/overseas/test.html）だけで出す。
+  // 台湾は 2026-12-07、今はない場所と上のバーは 2026-12-08 にオーナーが確かめて本番へ入れた。
+  // アメリカ（デラウェア・コネチカット・ニュージャージー州）は 2026-12-10 から確認用ページで試している
+  const TEST = window.IMMERSA_TEST === true;
 
   // 言葉で変わるものは [日本語, 英語] の組で持つ。tr() で今の言葉のほうを取り出す
   const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
@@ -47,6 +49,16 @@
   const NLSC_SRC  = [a('https://maps.nlsc.gov.tw/', '內政部國土測繪中心'), a('https://maps.nlsc.gov.tw/', 'National Land Surveying and Mapping Center')];
   const SRC_TW    = [`昔の写真: ${SINICA_SRC[0]}（CC BY-NC）／最新: ${NLSC_SRC[0]}（政府資料開放授權條款）`,
                      `Historical: ${SINICA_SRC[1]} (CC BY-NC); Latest: ${NLSC_SRC[1]} (Open Government Data License)`];
+
+  // アメリカは州ごとの配信（調査 9 章）。どれも WMS で、範囲外は透明な PNG
+  const DE_WMS = (y) => ({ url:`https://imagery.firstmap.delaware.gov/imagery/services/DE_Imagery/DE_Imagery_${y}/ImageServer/WMSServer`, layers:'DE_Imagery_'+y });
+  const CT_WMS = (name) => ({ url:`https://cteco.uconn.edu/ctraster/services/images/${name}/ImageServer/WMSServer`, layers:name });
+  const NJ_WMS = (name) => ({ url:'https://img.nj.gov/imagerywms/'+name, layers:name });
+  const SRC_DE = [`${a('https://firstmap.delaware.gov/', 'Delaware FirstMap')}。1937〜68年の写真は Delaware Archives・National Archives・USDA ASCS（パブリックドメイン）`,
+                  `${a('https://firstmap.delaware.gov/', 'Delaware FirstMap')}; 1937–1968 photos: Delaware Archives, National Archives, USDA ASCS (public domain)`];
+  const SRC_CT = [`${a('https://cteco.uconn.edu/', 'CT ECO')}。1934年は ${a('https://magic.lib.uconn.edu/', 'UConn MAGIC')}・Connecticut State Library`,
+                  `${a('https://cteco.uconn.edu/', 'CT ECO')}; 1934: ${a('https://magic.lib.uconn.edu/', 'UConn MAGIC')}, Connecticut State Library`];
+  const SRC_NJ = a('https://njgin.nj.gov/', 'NJ Office of Information Technology, Office of GIS');
 
   const BW = ['白黒', 'Black & white'];
   const COLOR = ['カラー', 'Color'];
@@ -92,6 +104,22 @@
   const CAT_AREA = [[
     [40.52,0.52],[40.80,0.25],[41.30,0.35],[41.70,0.40],[42.10,0.65],[42.50,0.70],[42.85,0.75],[42.70,1.40],[42.43,1.44],
     [42.43,1.78],[42.50,1.95],[42.45,2.60],[42.45,3.20],[42.00,3.35],[41.60,3.00],[41.20,2.30],[41.00,1.50],[40.60,0.90],
+  ]];
+
+  // アメリカの州（おおまかになぞる）。デラウェア湾で重なるところはデラウェア州を先に判定する
+  const DE_AREA = [[
+    [39.84,-75.79],[39.84,-75.42],[39.72,-75.47],[39.56,-75.56],[39.37,-75.50],[39.20,-75.38],[38.95,-75.15],[38.78,-75.05],
+    [38.45,-75.04],[38.45,-75.70],[39.72,-75.79],
+  ]];
+  // ニューヨーク市（スタテン島を含む）とフィラデルフィアは入れない
+  const NJ_AREA = [[
+    [41.36,-74.69],[41.00,-73.89],[40.70,-74.02],[40.64,-74.19],[40.50,-74.25],[40.47,-73.99],[40.10,-74.03],[39.75,-74.08],
+    [39.30,-74.30],[38.85,-74.85],[38.90,-75.00],[39.20,-75.15],[39.45,-75.55],[39.65,-75.56],[39.85,-75.30],[39.95,-75.13],[40.10,-74.85],
+    [40.22,-74.80],[40.42,-74.98],[40.75,-75.20],[41.00,-75.13],
+  ]];
+  const CT_AREA = [[
+    [40.98,-73.66],[41.10,-73.73],[41.30,-73.48],[41.50,-73.53],[42.05,-73.49],[42.03,-71.80],[41.32,-71.80],[41.25,-72.40],
+    [41.22,-72.90],[41.10,-73.30],
   ]];
 
   // 年の名前は日本語だけ持ち、英語は start・end から作る（eraName）
@@ -168,9 +196,55 @@
     },
   ];
 
+  const USA = [
+    {
+      id:'us_de', name:['アメリカ・デラウェア州', 'USA · Delaware'], flag:'us', area:DE_AREA,
+      photos:[
+        { id:'de_1926', name:'1926年', sub:['白黒・一部の地域だけ', 'Black & white, some areas only'], start:1926, wms:DE_WMS(1926), maxNativeZoom:18, blankBytes:1000 },
+        ...[1937, 1954, 1961, 1968].map(y => ({ id:'de_'+y, name:y+'年', sub:BW, start:y, wms:DE_WMS(y), maxNativeZoom:y < 1961 ? 18 : 17, blankBytes:1000 })),
+        { id:'de_1992', name:'1992年', sub:COLOR, start:1992, wms:DE_WMS(1992), maxNativeZoom:18, blankBytes:1000 },
+        { id:'de_1997', name:'1997年', sub:BW, start:1997, wms:DE_WMS(1997), maxNativeZoom:18, blankBytes:1000 },
+        ...[2002, 2007, 2012, 2017, 2022].map(y => ({ id:'de_'+y, name:y+'年', sub:COLOR, start:y, wms:DE_WMS(y), maxNativeZoom:19, blankBytes:1000 })),
+        { id:'de_current', name:'最新', sub:['2024年・カラー', '2024, color'], start:2026, wms:DE_WMS(2024), maxNativeZoom:19, blankBytes:1000 },
+      ],
+      src:SRC_DE,
+    },
+    {
+      id:'us_nj', name:['アメリカ・ニュージャージー州', 'USA · New Jersey'], flag:'us', area:NJ_AREA,
+      photos:[
+        { id:'nj_1920', name:'1920年', sub:['白黒・海岸だけ', 'Black & white, coast only'], start:1920, wms:NJ_WMS('Coastal1920'), maxNativeZoom:18 },
+        { id:'nj_1930', name:'1930年', sub:['白黒・州全体', 'Black & white, statewide'], start:1930, wms:NJ_WMS('BlackWhite1930'), maxNativeZoom:18 },
+        { id:'nj_1970', name:'1970年', sub:['白黒・湿地のある所だけ', 'Black & white, wetland areas only'], start:1970, wms:NJ_WMS('Wetlands1970'), maxNativeZoom:19 },
+        { id:'nj_1977', name:'1977年', sub:['白黒・海辺だけ', 'Black & white, tidal areas only'], start:1977, wms:NJ_WMS('Tidelands1977'), maxNativeZoom:19 },
+        { id:'nj_1995', name:'1995年', sub:['赤外線の写真（色が実際と少し違う）', 'Infrared (colors differ slightly)'], start:1995, wms:NJ_WMS('Infrared1995'), maxNativeZoom:18 },
+        ...[2006, 2007, 2010, 2012, 2015, 2017, 2019].map(y =>
+          ({ id:'nj_'+y, name:y+'年', sub:COLOR, start:y, wms:NJ_WMS('Natural'+y), maxNativeZoom:19 })),
+        { id:'nj_current', name:'最新', sub:['2020年・カラー', '2020, color'], start:2026, wms:NJ_WMS('Natural2020'), maxNativeZoom:19 },
+      ],
+      src:SRC_NJ,
+    },
+    {
+      id:'us_ct', name:['アメリカ・コネチカット州', 'USA · Connecticut'], flag:'us', area:CT_AREA,
+      photos:[
+        { id:'ct_1934', name:'1934年', sub:['白黒・州全体', 'Black & white, statewide'], start:1934, wms:CT_WMS('Mosaic_1934_MAGIC'), maxNativeZoom:18, blankBytes:1000 },
+        { id:'ct_1990', name:'1990年', sub:BW, start:1990, wms:CT_WMS('Ortho_1990'), maxNativeZoom:18, blankBytes:1000 },
+        { id:'ct_2004', name:'2004年', sub:BW, start:2004, wms:CT_WMS('Ortho_2004'), maxNativeZoom:19, blankBytes:1000 },
+        ...[2012, 2016, 2019].map(y => ({ id:'ct_'+y, name:y+'年', sub:COLOR, start:y, wms:CT_WMS('Ortho_'+y), maxNativeZoom:19, blankBytes:1000 })),
+        { id:'ct_current', name:'最新', sub:['2023年・カラー', '2023, color'], start:2026, wms:CT_WMS('Ortho_2023'), maxNativeZoom:19, blankBytes:1000 },
+      ],
+      src:SRC_CT,
+    },
+  ];
+
+  // ニュージャージーは blankBytes を持たない（fetch で読まず、ふつうの <img> で読む）。配信元（Imperva の CDN の奥）は
+  // 一度作ったタイルを2回目から CORS のヘッダー無しで返すので、fetch だと同じタイルが毎回ブラウザに断られる（2026-12-10）。
+  // 範囲外は透明な PNG なので見た目は変わらないが、「この年の写真はありません」のお知らせは出ない
+  USA.forEach(c => c.photos.forEach(e => { if (e.blankBytes) e.retry = 1; }));
+
   // 国（地域）の判定は上から順に見る。範囲が重なるもの（小さい地域）を、大きい国より先に置く
   // photos: 空中写真、maps: 古地図（無い地域は持たない）
   const COUNTRIES = [
+    ...(TEST ? USA : []),
     ...TAIWAN,
     {
       id:'ch', name:['スイス', 'Switzerland'], flag:'ch', area:CH_AREA,
@@ -330,13 +404,13 @@
   const TEXT = {
     ja:{
       title:'ImmersaMap ｜ 海外の空中写真・古地図（試作）', h1:'海外の空中写真・古地図', badge:'試作',
-      lead:'日本・台湾とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
+      lead:(TEST ? '日本・台湾・アメリカ（3州）と' : '日本・台湾と') + 'ヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
       place:'場所', change:'場所を変える', outside:'対象外の場所', photosOf:(n) => `${n} の写真`, mapsOf:(n) => `${n} の古地図`, photos:'写真',
       kindPhoto:'空中写真', kindMap:'古地図', kindAria:'空中写真と古地図を切り替える',
       opacity:'濃さ', opacityAria:'写真の濃さ', prev:'ひとつ前の年', next:'ひとつ後の年', era:'年',
       chips:'年を選ぶ', src:'出典', base:'背景地図', sheetOpen:'詳しい操作を開く', sheetClose:'詳しい操作を閉じる',
       lang:'English', langAria:'Switch to English', langCode:'en',
-      areas:'台湾・日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
+      areas:(TEST ? 'アメリカ（デラウェア州・ニュージャージー州・コネチカット州）・' : '') + '台湾・日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
       msg:{
         outside:(a) => `この試作の対象は${a}だけです。「場所を変える」から移動してください。`,
         failed:'読み込めませんでした。配信元が混んでいるか、止まっている可能性があります。',
@@ -347,13 +421,13 @@
     },
     en:{
       title:'ImmersaMap | Historical aerial photos and old maps of Japan, Taiwan and Europe (prototype)', h1:'Historical aerial photos & maps', badge:'Prototype',
-      lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan and Europe on one map.',
+      lead:`A prototype for comparing old aerial photos and maps of Japan, Taiwan${TEST ? ', three US states' : ''} and Europe on one map.`,
       place:'Place', change:'Change place', outside:'Outside coverage', photosOf:(n) => `Photos of ${n}`, mapsOf:(n) => `Old maps of ${n}`, photos:'Photos',
       kindPhoto:'Photos', kindMap:'Old maps', kindAria:'Switch between aerial photos and old maps',
       opacity:'Opacity', opacityAria:'Photo opacity', prev:'Previous year', next:'Next year', era:'Year',
       chips:'Choose a year', src:'Source', base:'Base map', sheetOpen:'Show more', sheetClose:'Show less',
       lang:'日本語', langAria:'日本語に切り替える', langCode:'ja',
-      areas:'Taiwan, Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
+      areas:(TEST ? 'the US states of Delaware, New Jersey and Connecticut, ' : '') + 'Taiwan, Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
       msg:{
         outside:(a) => `This prototype covers only ${a}. Use "Change place" to move.`,
         failed:'Could not load the images. The provider may be busy or down.',
@@ -385,6 +459,7 @@
     de:'<svg class="flag" viewBox="0 0 5 3"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#dd0000"/><rect y="2" width="5" height="1" fill="#ffce00"/></svg>',
     be:'<svg class="flag sq" viewBox="0 0 15 13" style="width:18px"><rect width="5" height="13" fill="#000"/><rect x="5" width="5" height="13" fill="#fdda24"/><rect x="10" width="5" height="13" fill="#ef3340"/></svg>',
     tw:'<svg class="flag" viewBox="0 0 3 2"><rect width="3" height="2" fill="#fe0000"/><rect width="1.5" height="1" fill="#000095"/><circle cx=".75" cy=".5" r=".25" fill="#fff"/></svg>',
+    us:'<svg class="flag" viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><path d="M0 1.15h19M0 2.7h19M0 4.23h19M0 5.77h19M0 7.3h19M0 8.85h19" stroke="#fff" stroke-width=".77"/><rect width="7.6" height="5.4" fill="#3c3b6e"/></svg>',
     es:'<svg class="flag" viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
   };
   const GLOBE = '<svg class="flag sq" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="#666" stroke-width="1.4"/><path d="M1 8h14M8 1c-3 3.5-3 10.5 0 14M8 1c3 3.5 3 10.5 0 14" fill="none" stroke="#666" stroke-width="1.2"/></svg>';
@@ -403,6 +478,10 @@
   ];
   PLACE_GROUPS.splice(1, 0,  // 台湾（2026-12-07 オーナー確認で本番へ）
     { flag:'tw', name:['台湾', 'Taiwan'], places:[{ name:['台北', 'Taipei'], center:[25.0478,121.5170] }, { name:['台中', 'Taichung'], center:[24.1369,120.6850] }] });
+  if (TEST) PLACE_GROUPS.splice(2, 0,  // アメリカ（確認用ページだけ）
+    { flag:'us', name:['アメリカ', 'USA'], places:[{ name:['ウィルミントン（デラウェア州）', 'Wilmington, DE'], center:[39.7400,-75.5500] },
+      { name:['ジャージーシティ（ニュージャージー州）', 'Jersey City, NJ'], center:[40.7178,-74.0350] }, { name:['アトランティックシティ（ニュージャージー州）', 'Atlantic City, NJ'], center:[39.3600,-74.4300] },
+      { name:['ハートフォード（コネチカット州）', 'Hartford, CT'], center:[41.7640,-72.6830] }] });
   const PLACES = PLACE_GROUPS.flatMap(g => g.places.map(p => ({ ...p, zoom:15 })));
 
   // swisstopo は写真の無い所に、200 で真っ白な小さい JPEG を返す（透明にできない）。
@@ -412,8 +491,18 @@
     createTile(coords, done) {
       const img = document.createElement('img');
       img.alt = '';
-      fetch(this.getTileUrl(coords))
-        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); })
+      // retry を持つ層（アメリカの州の WMS）は、混むと時々 400・500 を返すので 0.8 秒あけて1回だけ頼み直す（404 は「無い」なので頼み直さない）
+      const url = this.getTileUrl(coords);
+      const get = (left) => fetch(url).then(r => {
+        if (r.ok) return r;
+        if (left > 0 && r.status !== 404) return new Promise(ok => setTimeout(ok, 800)).then(() => get(left - 1));
+        throw new Error('HTTP ' + r.status);
+      }, err => {
+        if (left > 0) return new Promise(ok => setTimeout(ok, 800)).then(() => get(left - 1));
+        throw err;
+      });
+      get(this.options.retry || 0)
+        .then(r => r.blob())
         .then(blob => {
           if (blob.size < this.options.blankBytes) {
             img.style.visibility = 'hidden';
@@ -619,6 +708,7 @@
       bounds:boundsOf(state.country), opacity:overlayOpacity(),
     };
     if (e.blankBytes) opts.blankBytes = e.blankBytes;
+    if (e.retry) opts.retry = e.retry;
     let layer;
     if (e.wms) {
       const wmsOpts = { ...opts, layers:e.wms.layers, format:'image/png', transparent:true, version:'1.1.1' };

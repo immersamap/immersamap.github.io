@@ -252,3 +252,29 @@ WMS（地図を範囲指定で切り出して返す方式）は、Leaflet の `L
 - 使わないもの：台北 1974年（どの場所・ズームでも空のタイルしか返らない）、1980年の AI 彩色版（本物の色ではない）、台北 1944年（14 までしか細かくならず、全島の 1944年と重なる）
 - **利用条件：中央研究院は CC BY-NC（営利目的に使わない）。** 広告を出すときは Esri と同じく扱いを決め直す。國土測繪中心は政府資料開放授權條款（出典を書けば商用も可）
 - オーナーが確かめるまで、確認用ページ `overseas/test.html`（noindex・リンクなし）でだけ出す（`window.IMMERSA_TEST`）
+
+## 9. アメリカ（2026-12-10・オーナーの依頼「アメリカからの閲覧が増えている」）
+
+8章では「国全体の配信は無い」で止めていた。州ごとに探し直し、実際にタイルを取って中身・CORS・範囲外の返事を確かめた。
+重ねられたのは東海岸の3州。確認用ページ（`overseas/test.html`・`en/overseas/test.html`、noindex・リンクなし）だけで出し、オーナーが確かめてから本番へ入れる。
+
+```mermaid
+flowchart LR
+  DE[デラウェア州 FirstMap<br>ArcGIS ImageServer の WMS] --> P[確認用ページ<br>window.IMMERSA_TEST]
+  NJ[ニュージャージー州 NJOGIS<br>WMS（Imperva の CDN の奥）] --> P
+  CT[コネチカット州 CT ECO・UConn MAGIC<br>ArcGIS ImageServer の WMS] --> P
+  P -->|オーナー確認のあと| R[本番 /overseas/・/en/overseas/]
+```
+
+| 州 | 使う年 | 配信 | 利用条件 |
+|---|---|---|---|
+| デラウェア | 1926（一部）・1937・1954・1961・1968・1992・1997・2002・2007・2012・2017・2022・最新（2024） | `imagery.firstmap.delaware.gov/imagery/services/DE_Imagery/DE_Imagery_<年>/ImageServer/WMSServer`。CORS は頼んだ元を返す（`null` も可） | 1937・1961・1992年は「Public Domain Information」（1937年は Delaware Archives・National Archives・USDA ASCS を書く）。2024年は制限なし。1926・1954年は記載なし（同じ連作） |
+| ニュージャージー | 1920（海岸だけ）・1930・1970（湿地だけ）・1977（海辺だけ）・1995（赤外線）・2006〜2019年・最新（2020） | `img.nj.gov/imagerywms/<名前>`（`BlackWhite1930`・`Natural2020` など）。GetCapabilities の AccessConstraints は none | 2020年のサービスに「NJ Office of Information Technology, Office of GIS を出典に書いてほしい」 |
+| コネチカット | 1934・1990・2004・2012・2016・2019・最新（2023） | `cteco.uconn.edu/ctraster/services/images/<名前>/ImageServer/WMSServer` | **利用条件の記載が無い。** 1934年は Fairchild Aerial Survey の撮影、原本は CT State Library、スキャンと位置合わせは UConn MAGIC。本番へ入れる前に MAGIC（magic@uconn.edu）へ確かめるのが安全 |
+
+- 使わないもの：ニュージャージーの `Infrared2002`・`Infrared2007`（色が実際と大きく違う。同じ年のカラーがある）、デラウェアの 2021・2022_Parks_HR（2022年と重なる）
+- **ニュージャージーは fetch で読めない。** 配信元は一度作ったタイルをファイルで持ち、2回目から `Access-Control-Allow-Origin` を付けずに返す（アドレスに目印を足しても同じファイルが返る）。ふつうの画像として読むので、「この年の写真はありません」のお知らせはニュージャージーでは出ない
+- コネチカット 2023年は、同時に頼むと時々 400 を返す（頼み直すと返る）。アメリカの fetch で読む層は1回だけ頼み直す
+- デラウェア 1954・1961・1968年は、真っ白・真っ黒の画素が透明になっている（データの中の透明。exportImage の `noData` を変えても消えない）。80% の濃さでは目立たない
+- ニューヨーク市（1924・1951年）は今も「Map Tile Service has moved」の画像が返る。移転先（api-portal.nyc.gov）は鍵の登録が要るようで、公開ページに鍵を書いてよいか分からないので入れない
+- 範囲外：デラウェア・コネチカットは 334 バイトの透明な PNG（`blankBytes:1000`）、ニュージャージーは 1,666 バイトの透明な PNG

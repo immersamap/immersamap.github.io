@@ -658,8 +658,7 @@ with sync_playwright() as p:
         page.close()
 
     # ---- T 台湾（2026-12-07 確認用ページで試し、同日オーナー確認で本番へ）----
-    # 確認用ページは 2026-12-08 に今はない場所を本番へ入れたときに消した（前はここで noindex を確かめていた）
-    check("T1 確認用ページは残っていない", not (ROOT / "overseas" / "test.html").exists() and not (ROOT / "en" / "overseas" / "test.html").exists())
+    # 確認用ページは 2026-12-08 にいったん消し、2026-12-10 にアメリカを試すため作り直した（U で確かめる）
     page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
@@ -701,6 +700,83 @@ with sync_playwright() as p:
           f'{st(page)["country"]} {page.inner_text("#where-name")}')
     ok, d = brand_ok(page, BASE + "en/")
     check("N13 英語のページのロゴは英語のトップ（/en/）へ", ok, d)
+    page.close()
+
+    # ---- U アメリカ（2026-12-10 から確認用ページ overseas/test.html・en/overseas/test.html だけで試す）----
+    test_pages = [ROOT / "overseas" / "test.html", ROOT / "en" / "overseas" / "test.html"]
+    for f in test_pages:
+        html = f.read_text(encoding="utf-8")
+        check(f"U1 {f.relative_to(ROOT)} は noindex で canonical・hreflang を持たない",
+              'content="noindex, nofollow"' in html and 'rel="canonical"' not in html and 'hreflang="x-default"' not in html)
+    # 確認用ページへのリンクは、確認用ページどうしの言葉の切り替えだけ（ほかのページ・sitemap からはリンクしない）
+    linking = [str(f.relative_to(ROOT)) for f in list(ROOT.glob("**/*.html")) + [ROOT / "sitemap.xml"]
+               if ".git" not in f.parts and "tests" not in f.parts and f not in test_pages
+               and re.search(r'overseas/test\.html', f.read_text(encoding="utf-8", errors="ignore"))]
+    check("U1 確認用ページはどこからもリンクされない", not linking, ",".join(linking))
+    page = new_page(browser)
+    ids = page.evaluate("window.__overseasApi.countries.map(c => c.id)")
+    check("U2 本番のページにはアメリカが出ない", not [i for i in ids if i.startswith("us_")], ",".join(ids))
+    page.close()
+
+    URL_TEST_JA, URL_TEST_EN = BASE + "overseas/test.html", BASE + "en/overseas/test.html"
+    page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
+    page.errors = []
+    page.on("pageerror", lambda e: page.errors.append(str(e)))
+    page.goto(URL_TEST_JA)
+    page.wait_for_function("typeof window.__overseas === 'function'")
+    page.wait_for_timeout(500)
+    for name, lat, lon, want in [("ウィルミントン", 39.74, -75.55, "us_de"), ("ドーバー", 39.158, -75.524, "us_de"),
+                                 ("ジャージーシティ", 40.7178, -74.035, "us_nj"), ("トレントン", 40.22, -74.765, "us_nj"),
+                                 ("ケープメイ", 38.94, -74.91, "us_nj"), ("ハートフォード", 41.764, -72.683, "us_ct"),
+                                 ("ニューヘイブン", 41.308, -72.925, "us_ct"), ("マンハッタン", 40.758, -73.985, None),
+                                 ("スタテン島", 40.58, -74.15, None), ("フィラデルフィア", 39.952, -75.165, None),
+                                 ("ボルチモア", 39.29, -76.61, None)]:
+        page.evaluate(f"window.__overseasMap.setView([{lat}, {lon}], 13)")
+        got = st(page)["country"]
+        check(f"U3 {name} は {want or '対象外'}", got == want, str(got))
+    # 場所ごとに、写る年は読めて（範囲外の年は「写真なし」で、読み込みの失敗にはならない）
+    plan = [("ウィルミントン（デラウェア州）", "us_de", ["de_1926", "de_1937", "de_1954", "de_1961", "de_1968", "de_1992",
+                                                  "de_1997", "de_2002", "de_2007", "de_2012", "de_2017", "de_2022", "de_current"]),
+            ("ジャージーシティ（ニュージャージー州）", "us_nj", ["nj_1930", "nj_1995", "nj_2006", "nj_2007", "nj_2010", "nj_2012",
+                                                      "nj_2015", "nj_2017", "nj_2019", "nj_current"]),
+            ("アトランティックシティ（ニュージャージー州）", "us_nj", ["nj_1920", "nj_1970", "nj_1977"]),
+            ("ハートフォード（コネチカット州）", "us_ct", ["ct_1934", "ct_1990", "ct_2004", "ct_2012", "ct_2016", "ct_2019", "ct_current"])]
+    for place, cid, layers in plan:
+        go(page, place)
+        s = st(page)
+        check(f"U4 {place} は {cid}・写真は年の順で最後が最新", s["country"] == cid and s["stops"][-1].endswith("_current")
+              and s["stops"] == sorted(s["stops"], key=lambda i: s["stops"].index(i)), ",".join(s["stops"]))
+        for lid in layers:
+            pick(page, lid)
+            t = wait_tiles(page, 40000)
+            check(f"U4 {place} の {lid} が読める", t["ok"] > 0 and t["err"] == 0 and t["blank"] < t["ok"], str(t))
+            if lid in ("de_1937", "de_1954", "nj_1930", "nj_1920", "ct_1934"):
+                shot(page, "us_" + lid)
+        src = page.inner_text("#src-layer")
+        want_src = {"us_de": "Delaware FirstMap", "us_nj": "Office of GIS", "us_ct": "MAGIC"}[cid]
+        check(f"U5 {place} の出典に {want_src}", want_src in src, src[:120])
+    # ニューヨーク市（州の外）で写真が無いことを、読み込みの失敗ではなく「写真なし」と伝える
+    go(page, "ジャージーシティ（ニュージャージー州）")
+    pick(page, "nj_1930")
+    page.evaluate("window.__overseasMap.setView([40.7178, -74.035], 14)")
+    t = wait_tiles(page, 40000)
+    check("U6 ハドソン川の向こう（マンハッタン）は透明で、読み込みの失敗にしない", t["err"] == 0, str(t))
+    check("U7 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
+    page.close()
+
+    page = browser.new_page(viewport={"width": 390, "height": 844}, locale="en-US")
+    page.goto(URL_TEST_EN)
+    page.wait_for_function("typeof window.__overseas === 'function'")
+    go(page, "Hartford, CT")
+    check("U8 英語の確認用ページでも出る・名前は英語", st(page)["country"] == "us_ct" and "Connecticut" in page.inner_text("#where-name"),
+          f'{st(page)["country"]} {page.inner_text("#where-name")}')
+    pick(page, "ct_1934")
+    t = wait_tiles(page, 40000)
+    check("U8 英語の確認用ページ（スマホ）で 1934年が読める", t["ok"] > 0 and t["err"] == 0, str(t))
+    shot(page, "us_sp_en_hartford_1934")
+    # 見ている場所を # で引き継ぐので、# より前だけを比べる
+    href = page.eval_on_selector("#lang", "el => el.href")
+    check("U8 言葉の切り替えは日本語の確認用ページへ", href.split("#")[0] == URL_TEST_JA, href)
     page.close()
 
     browser.close()
