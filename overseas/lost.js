@@ -118,8 +118,9 @@
         if (!res.ok) return 'error';
         return res.blob().then(b => b.size < (e.blankBytes || e.probeBlankBytes || 1000) ? 'none' : 'ok');
       })
-      // ニュージャージーの WMS は CORS のヘッダーが抜けることがある（overseas.js の us_nj）。州全体を撮った年（probeNoCorsOk）は、
-      // 中身を見ずに「返事があった」だけで写っているとみなす（海岸・湿地だけの年は中身を見ないと分からないので 'error' のまま）
+      // ニュージャージーの WMS は、一度だれかが見たタイルを CORS のヘッダー無しで返す（overseas.js の us_nj）。その年（probeNoCorsOk）は
+      // 中身を見ずに「返事があった」だけで写っているとみなす。海岸・湿地だけの年では、範囲の外でもボタンが出ることがある
+      // （'error' のままだと、そのタイルではいつまでも「返事がありません」が出る。2026-12-10 公開サイトのテストで見つけた）
       .catch(() => e.probeNoCorsOk
         ? fetch(url, { mode:'no-cors', signal:ctrl.signal, cache:'force-cache' }).then(() => 'ok', () => 'error')
         : 'error')
