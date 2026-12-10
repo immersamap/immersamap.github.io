@@ -102,9 +102,12 @@ with sync_playwright() as p:
           and page.get_attribute("header .lang-btn", "hreflang") == "ja")
     check("E1 海外のページ（英語）への入口", page.locator('.actions a[href="overseas/"]').count() == 1)
     check("E1 地図は日本語の画面だと添える", "Japanese interface" in page.inner_text(".copy"))
-    # 海外のページには台湾もある。「Europe & Japan」だけだと台湾が抜けて見える（2026-12-08 オーナー指摘）
-    check("E1 海外のページの入口に台湾・ヨーロッパの両方が書いてある",
-          all(k in page.inner_text("#to-overseas") for k in ("Taiwan", "Europe")), page.inner_text("#to-overseas"))
+    # 入口は地域を書かない「Around the world」にし、見られる所はすぐ下に書く（2026-12-10 オーナー。国を足すたびに入口を直さない。
+    # 前は「Japan, Taiwan & Europe」。「World」だけだと世界中が見られるように読めるので、下に具体的な地域を書く）
+    check("E1 海外のページの入口は Around the world", "Around the world" in page.inner_text("#to-overseas"), page.inner_text("#to-overseas"))
+    areas = page.inner_text("#world-areas")
+    check("E1 入口のすぐ下に、見られる地域（日本・台湾・アメリカ・ヨーロッパ）が書いてある",
+          all(k in areas for k in ("Japan", "Taiwan", "US", "Europe")), areas)
     check("E1 背景の写真が2枚とも読める",
           page.evaluate("[...document.querySelectorAll('.photo img')].every(i => i.complete && i.naturalWidth > 0)"))
     ld = json.loads(page.locator('script[type="application/ld+json"]').inner_text())
