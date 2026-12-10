@@ -225,10 +225,10 @@
       id:'us_nj', name:['アメリカ・ニュージャージー州', 'USA · New Jersey'], flag:'us', area:NJ_AREA,
       photos:[
         // 1920年の作り置きは中身が無い（どこも 404）
-        { id:'nj_1920', name:'1920年', sub:['白黒・海岸だけ', 'Black & white, coast only'], start:1920, wms:NJ_WMS('Coastal1920'), maxNativeZoom:18, probeBlankBytes:2000 },
+        { id:'nj_1920', name:'1920年', sub:['白黒・海岸だけ', 'Black & white, coast only'], start:1920, wms:NJ_WMS('Coastal1920'), maxNativeZoom:18, probeBlankBytes:2000, probeNoCorsOk:true },
         { id:'nj_1930', name:'1930年', sub:['白黒・州全体', 'Black & white, statewide'], start:1930, wms:NJ_WMS('BlackWhite1930'), maxNativeZoom:18, probeBlankBytes:2000, probeNoCorsOk:true },
-        { id:'nj_1970', name:'1970年', sub:['白黒・湿地のある所だけ', 'Black & white, wetland areas only'], start:1970, wms:NJ_WMS('Wetlands1970'), maxNativeZoom:19, probeBlankBytes:2000 },
-        { id:'nj_1977', name:'1977年', sub:['白黒・海辺だけ', 'Black & white, tidal areas only'], start:1977, wms:NJ_WMS('Tidelands1977'), maxNativeZoom:19, probeBlankBytes:2000 },
+        { id:'nj_1970', name:'1970年', sub:['白黒・湿地のある所だけ', 'Black & white, wetland areas only'], start:1970, wms:NJ_WMS('Wetlands1970'), maxNativeZoom:19, probeBlankBytes:2000, probeNoCorsOk:true },
+        { id:'nj_1977', name:'1977年', sub:['白黒・海辺だけ', 'Black & white, tidal areas only'], start:1977, wms:NJ_WMS('Tidelands1977'), maxNativeZoom:19, probeBlankBytes:2000, probeNoCorsOk:true },
         { id:'nj_1995', name:'1995年', sub:['赤外線の写真（色が実際と少し違う）', 'Infrared (colors differ slightly)'], start:1995, wms:NJ_WMS('Infrared1995'), maxNativeZoom:18, probeBlankBytes:2000, probeNoCorsOk:true },
         ...[2006, 2007, 2010, 2017, 2019].map(y =>
           ({ id:'nj_'+y, name:y+'年', sub:COLOR, start:y, wms:NJ_WMS('Natural'+y), maxNativeZoom:19, probeBlankBytes:2000, probeNoCorsOk:true })),
