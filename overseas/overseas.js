@@ -54,6 +54,9 @@
   const DE_WMS = (y) => ({ url:`https://imagery.firstmap.delaware.gov/imagery/services/DE_Imagery/DE_Imagery_${y}/ImageServer/WMSServer`, layers:'DE_Imagery_'+y });
   const CT_WMS = (name) => ({ url:`https://cteco.uconn.edu/ctraster/services/images/${name}/ImageServer/WMSServer`, layers:name });
   const NJ_WMS = (name) => ({ url:'https://img.nj.gov/imagerywms/'+name, layers:name });
+  const DE_TILE = (yr) => `https://imagery.firstmap.delaware.gov/imagery/rest/services/DE_Imagery/DE_Imagery_${yr}/ImageServer/tile/{z}/{y}/{x}`;
+  const CT_TILE = (name) => `https://cteco.uconn.edu/ctraster/rest/services/images/${name}/ImageServer/tile/{z}/{y}/{x}`;
+  const NJ_TILE = (name) => `https://maps.nj.gov/arcgis/rest/services/Basemap/${name}/MapServer/tile/{z}/{y}/{x}`;
   const SRC_DE = [`${a('https://firstmap.delaware.gov/', 'Delaware FirstMap')}。1937〜68年の写真は Delaware Archives・National Archives・USDA ASCS（パブリックドメイン）`,
                   `${a('https://firstmap.delaware.gov/', 'Delaware FirstMap')}; 1937–1968 photos: Delaware Archives, National Archives, USDA ASCS (public domain)`];
   const SRC_CT = [`${a('https://cteco.uconn.edu/', 'CT ECO')}。1934年は ${a('https://magic.lib.uconn.edu/', 'UConn MAGIC')}・Connecticut State Library`,
@@ -111,9 +114,10 @@
     [39.84,-75.79],[39.84,-75.42],[39.72,-75.47],[39.56,-75.56],[39.37,-75.50],[39.20,-75.38],[38.95,-75.15],[38.78,-75.05],
     [38.45,-75.04],[38.45,-75.70],[39.72,-75.79],
   ]];
-  // ニューヨーク市（スタテン島を含む）とフィラデルフィアは入れない
+  // ニューヨーク市（スタテン島を含む）とフィラデルフィアは入れない。ハドソン川は川の真ん中をなぞる。
+  // tools/build_lost_places_overseas.py の us の polys も同じ線にする（E2E の V で確かめる）
   const NJ_AREA = [[
-    [41.36,-74.69],[41.00,-73.89],[40.70,-74.02],[40.64,-74.19],[40.50,-74.25],[40.47,-73.99],[40.10,-74.03],[39.75,-74.08],
+    [41.36,-74.69],[41.00,-73.905],[40.88,-73.945],[40.80,-73.985],[40.75,-74.017],[40.70,-74.03],[40.64,-74.19],[40.50,-74.25],[40.47,-73.99],[40.10,-74.03],[39.75,-74.08],
     [39.30,-74.30],[38.85,-74.85],[38.90,-75.00],[39.20,-75.15],[39.45,-75.55],[39.65,-75.56],[39.85,-75.30],[39.95,-75.13],[40.10,-74.85],
     [40.22,-74.80],[40.42,-74.98],[40.75,-75.20],[41.00,-75.13],
   ]];
@@ -196,41 +200,53 @@
     },
   ];
 
+  // 作り置きのタイル（ArcGIS のタイルキャッシュ）がある年はそれを使う。WMS は1枚ごとに配信元が絵を作るので1〜3秒かかり、
+  // ブラウザにも残らない（Cache-Control: private か無し）。作り置きは 0.5〜1秒・大きさは3分の1で、12〜24時間ブラウザに残る（2026-12-10）。
+  // 範囲外は 404（notFoundBlank で「写真なし」と数える）か透明な小さい PNG。デラウェアの JPEG の年は、州境をまたぐタイルの外側が黒くなる
+  const CACHED = { blankBytes:1000, notFoundBlank:true };
+  // WMS のまま使う年は、512px で頼んで頼む回数を4分の1にする（コネチカットで画面がそろうまで 4.5秒→1.5秒）
+  const BIG = { tileSize:512, blankBytes:1000 };
   const USA = [
     {
       id:'us_de', name:['アメリカ・デラウェア州', 'USA · Delaware'], flag:'us', area:DE_AREA,
       photos:[
-        { id:'de_1926', name:'1926年', sub:['白黒・一部の地域だけ', 'Black & white, some areas only'], start:1926, wms:DE_WMS(1926), maxNativeZoom:18, blankBytes:1000 },
-        ...[1937, 1954, 1961, 1968].map(y => ({ id:'de_'+y, name:y+'年', sub:BW, start:y, wms:DE_WMS(y), maxNativeZoom:y < 1961 ? 18 : 17, blankBytes:1000 })),
-        { id:'de_1992', name:'1992年', sub:COLOR, start:1992, wms:DE_WMS(1992), maxNativeZoom:18, blankBytes:1000 },
-        { id:'de_1997', name:'1997年', sub:BW, start:1997, wms:DE_WMS(1997), maxNativeZoom:18, blankBytes:1000 },
-        ...[2002, 2007, 2012, 2017, 2022].map(y => ({ id:'de_'+y, name:y+'年', sub:COLOR, start:y, wms:DE_WMS(y), maxNativeZoom:19, blankBytes:1000 })),
-        { id:'de_current', name:'最新', sub:['2024年・カラー', '2024, color'], start:2026, wms:DE_WMS(2024), maxNativeZoom:19, blankBytes:1000 },
-      ],
+        { id:'de_1926', name:'1926年', sub:['白黒・一部の地域だけ', 'Black & white, some areas only'], start:1926, wms:DE_WMS(1926), maxNativeZoom:18, ...BIG },
+        ...[1937, 1954, 1961, 1968].map(y => ({ id:'de_'+y, name:y+'年', sub:BW, start:y, tile:DE_TILE(y), maxNativeZoom:y < 1961 ? 18 : 17, ...CACHED })),
+        { id:'de_1992', name:'1992年', sub:COLOR, start:1992, tile:DE_TILE(1992), maxNativeZoom:18, ...CACHED },
+        { id:'de_1997', name:'1997年', sub:BW, start:1997, tile:DE_TILE(1997), maxNativeZoom:18, ...CACHED },
+        ...[2002, 2007, 2012, 2022].map(y => ({ id:'de_'+y, name:y+'年', sub:COLOR, start:y, tile:DE_TILE(y), maxNativeZoom:19, ...CACHED })),
+        // 2017年の作り置きはズーム14まで
+        { id:'de_2017', name:'2017年', sub:COLOR, start:2017, wms:DE_WMS(2017), maxNativeZoom:19, ...BIG },
+        { id:'de_current', name:'最新', sub:['2024年・カラー', '2024, color'], start:2026, tile:DE_TILE(2024), maxNativeZoom:19, ...CACHED },
+      ].sort((x, y) => x.start - y.start),
       src:SRC_DE,
     },
     {
+      // ニュージャージーの WMS は fetch で読めない（CORS が抜ける）ので blankBytes を持たない。
+      // 今はない場所の「写っているか」の確かめ（lost.js）だけは、範囲外の透明な PNG（1,666 バイト）を probeBlankBytes で見分ける
       id:'us_nj', name:['アメリカ・ニュージャージー州', 'USA · New Jersey'], flag:'us', area:NJ_AREA,
       photos:[
-        { id:'nj_1920', name:'1920年', sub:['白黒・海岸だけ', 'Black & white, coast only'], start:1920, wms:NJ_WMS('Coastal1920'), maxNativeZoom:18 },
-        { id:'nj_1930', name:'1930年', sub:['白黒・州全体', 'Black & white, statewide'], start:1930, wms:NJ_WMS('BlackWhite1930'), maxNativeZoom:18 },
-        { id:'nj_1970', name:'1970年', sub:['白黒・湿地のある所だけ', 'Black & white, wetland areas only'], start:1970, wms:NJ_WMS('Wetlands1970'), maxNativeZoom:19 },
-        { id:'nj_1977', name:'1977年', sub:['白黒・海辺だけ', 'Black & white, tidal areas only'], start:1977, wms:NJ_WMS('Tidelands1977'), maxNativeZoom:19 },
-        { id:'nj_1995', name:'1995年', sub:['赤外線の写真（色が実際と少し違う）', 'Infrared (colors differ slightly)'], start:1995, wms:NJ_WMS('Infrared1995'), maxNativeZoom:18 },
-        ...[2006, 2007, 2010, 2012, 2015, 2017, 2019].map(y =>
-          ({ id:'nj_'+y, name:y+'年', sub:COLOR, start:y, wms:NJ_WMS('Natural'+y), maxNativeZoom:19 })),
-        { id:'nj_current', name:'最新', sub:['2020年・カラー', '2020, color'], start:2026, wms:NJ_WMS('Natural2020'), maxNativeZoom:19 },
-      ],
+        // 1920年の作り置きは中身が無い（どこも 404）
+        { id:'nj_1920', name:'1920年', sub:['白黒・海岸だけ', 'Black & white, coast only'], start:1920, wms:NJ_WMS('Coastal1920'), maxNativeZoom:18, probeBlankBytes:2000 },
+        { id:'nj_1930', name:'1930年', sub:['白黒・州全体', 'Black & white, statewide'], start:1930, wms:NJ_WMS('BlackWhite1930'), maxNativeZoom:18, probeBlankBytes:2000, probeNoCorsOk:true },
+        { id:'nj_1970', name:'1970年', sub:['白黒・湿地のある所だけ', 'Black & white, wetland areas only'], start:1970, wms:NJ_WMS('Wetlands1970'), maxNativeZoom:19, probeBlankBytes:2000 },
+        { id:'nj_1977', name:'1977年', sub:['白黒・海辺だけ', 'Black & white, tidal areas only'], start:1977, wms:NJ_WMS('Tidelands1977'), maxNativeZoom:19, probeBlankBytes:2000 },
+        { id:'nj_1995', name:'1995年', sub:['赤外線の写真（色が実際と少し違う）', 'Infrared (colors differ slightly)'], start:1995, wms:NJ_WMS('Infrared1995'), maxNativeZoom:18, probeBlankBytes:2000, probeNoCorsOk:true },
+        ...[2006, 2007, 2010, 2017, 2019].map(y =>
+          ({ id:'nj_'+y, name:y+'年', sub:COLOR, start:y, wms:NJ_WMS('Natural'+y), maxNativeZoom:19, probeBlankBytes:2000, probeNoCorsOk:true })),
+        ...[2012, 2015].map(y => ({ id:'nj_'+y, name:y+'年', sub:COLOR, start:y, tile:NJ_TILE(`Orthos_Natural_${y}_NJ_WM`), maxNativeZoom:19, ...CACHED })),
+        { id:'nj_current', name:'最新', sub:['2020年・カラー', '2020, color'], start:2026, tile:NJ_TILE('Orthos_Natural_2020_NJ_WM'), maxNativeZoom:19, ...CACHED },
+      ].sort((x, y) => x.start - y.start),
       src:SRC_NJ,
     },
     {
       id:'us_ct', name:['アメリカ・コネチカット州', 'USA · Connecticut'], flag:'us', area:CT_AREA,
       photos:[
-        { id:'ct_1934', name:'1934年', sub:['白黒・州全体', 'Black & white, statewide'], start:1934, wms:CT_WMS('Mosaic_1934_MAGIC'), maxNativeZoom:18, blankBytes:1000 },
-        { id:'ct_1990', name:'1990年', sub:BW, start:1990, wms:CT_WMS('Ortho_1990'), maxNativeZoom:18, blankBytes:1000 },
-        { id:'ct_2004', name:'2004年', sub:BW, start:2004, wms:CT_WMS('Ortho_2004'), maxNativeZoom:19, blankBytes:1000 },
-        ...[2012, 2016, 2019].map(y => ({ id:'ct_'+y, name:y+'年', sub:COLOR, start:y, wms:CT_WMS('Ortho_'+y), maxNativeZoom:19, blankBytes:1000 })),
-        { id:'ct_current', name:'最新', sub:['2023年・カラー', '2023, color'], start:2026, wms:CT_WMS('Ortho_2023'), maxNativeZoom:19, blankBytes:1000 },
+        { id:'ct_1934', name:'1934年', sub:['白黒・州全体', 'Black & white, statewide'], start:1934, wms:CT_WMS('Mosaic_1934_MAGIC'), maxNativeZoom:18, ...BIG },
+        { id:'ct_1990', name:'1990年', sub:BW, start:1990, wms:CT_WMS('Ortho_1990'), maxNativeZoom:18, ...BIG },
+        { id:'ct_2004', name:'2004年', sub:BW, start:2004, wms:CT_WMS('Ortho_2004'), maxNativeZoom:19, ...BIG },
+        ...[2012, 2016, 2019].map(y => ({ id:'ct_'+y, name:y+'年', sub:COLOR, start:y, tile:CT_TILE(`Ortho_${y}_tiled`), maxNativeZoom:19, ...CACHED })),
+        { id:'ct_current', name:'最新', sub:['2023年・カラー', '2023, color'], start:2026, tile:CT_TILE('Ortho_2023_tiled'), maxNativeZoom:19, ...CACHED },
       ],
       src:SRC_CT,
     },
@@ -495,6 +511,7 @@
       const url = this.getTileUrl(coords);
       const get = (left) => fetch(url).then(r => {
         if (r.ok) return r;
+        if (r.status === 404 && this.options.notFoundBlank) return null;   // 作り置きのタイルは、撮影範囲の外が 404
         if (left > 0 && r.status !== 404) return new Promise(ok => setTimeout(ok, 800)).then(() => get(left - 1));
         throw new Error('HTTP ' + r.status);
       }, err => {
@@ -502,9 +519,9 @@
         throw err;
       });
       get(this.options.retry || 0)
-        .then(r => r.blob())
+        .then(r => r && r.blob())
         .then(blob => {
-          if (blob.size < this.options.blankBytes) {
+          if (!blob || blob.size < this.options.blankBytes) {
             img.style.visibility = 'hidden';
             this.fire('tileblank');
             done(null, img);
@@ -709,6 +726,8 @@
     };
     if (e.blankBytes) opts.blankBytes = e.blankBytes;
     if (e.retry) opts.retry = e.retry;
+    if (e.notFoundBlank) opts.notFoundBlank = true;
+    if (e.tileSize) opts.tileSize = e.tileSize;
     let layer;
     if (e.wms) {
       const wmsOpts = { ...opts, layers:e.wms.layers, format:'image/png', transparent:true, version:'1.1.1' };

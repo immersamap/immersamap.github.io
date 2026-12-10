@@ -409,6 +409,65 @@ with sync_playwright() as p:
     check("O14 英語のページでも画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
     page.close()
 
+    # ---- O15 アメリカ（2026-12-10・確認用ページ overseas/test.html だけ）----
+    URL_TEST = BASE + "overseas/test.html"
+    page = open_page(browser, url=URL_TEST)
+    goto_view(page, 39.7400, -75.5500, 13)   # ウィルミントン（デラウェア州）
+    st_ = wait_file(page, "us")
+    us_items = [i for i in page.evaluate("window.__lostOv().items()") if i["region"].startswith("us_")]
+    check("O15 デラウェア州に入るとアメリカのファイル（us.js）を読み、100件以上ある", st_ == "ok" and len(us_items) >= 100,
+          f"{st_} {len(us_items)}")
+    # 作るツール（tools/build_lost_places_overseas.py の polys）とページの州の線（overseas.js の *_AREA）が合っているか
+    outside = page.evaluate("""window.__lostOv().items().filter(x => x.region.startsWith('us_'))
+        .filter(x => { const c = window.__overseasApi.countryAt(L.latLng(x.lat, x.lng)); return !c || !c.id.startsWith('us_'); })
+        .map(x => x.name)""")
+    raw = page.evaluate("window.LOST_PLACES_OV.us.items.length")
+    check("O15 どの点もページの州の線の中（ツールの線とページの線が同じ）", not outside and raw == len(us_items), f"{raw} {len(us_items)} {outside[:5]}")
+    check("O15 3州ともに点がある", {"us_de", "us_nj", "us_ct"} <= {i["region"] for i in us_items},
+          str(sorted({i["region"] for i in us_items})))
+    check("O15 なくなった年は 1920年より後（いちばん古い写真）", all(i["end"] > 1920 for i in us_items))
+    check("O15 本番のページではアメリカのファイルを読まない（O1〜O14 の本番のページで us を読んでいない）",
+          "us" not in FILE_OF.values())
+    for name, lat, lng in [("ウィルミントン", 39.7400, -75.5500), ("ジャージーシティ", 40.7178, -74.0350), ("ハートフォード", 41.7640, -72.6830)]:
+        goto_view(page, lat, lng, 12)
+        out = page.evaluate(f"""(async () => {{
+          const all = window.__lostOv().items().filter(x => x.region.startsWith('us_'))
+            .map(x => ({{ ...x, d:Math.hypot(x.lat - {lat}, x.lng - {lng}) }})).sort((a, b) => a.d - b.d);
+          const st = {{ ok:0, none:0, error:0 }}, tried = [];
+          for (const it of all) {{
+            const c = window.__lostOv().candidates(it.qid);
+            if (!c.length) continue;
+            for (const id of c.slice(-2)) {{ const r = await window.__lostOv().probe(it.qid, id); st[r]++; tried.push(id + ':' + r); }}
+            if (tried.length >= 6) break;
+          }}
+          return {{ st, tried }};
+        }})()""")
+        check(f"O15 {name} の写真を確かめられる（つながらないが無く、写っているものがある）",
+              out["st"]["error"] == 0 and out["st"]["ok"] > 0, f"{out['st']} {' '.join(out['tried'])}")
+    # 説明を開いて、その頃の写真に切り替える（デラウェアの点で、写真が見つかるものを1つ）
+    qid = page.evaluate("""(async () => {
+      const all = window.__lostOv().items().filter(x => x.region === 'us_de' && x.grp !== 'station');
+      for (const it of all) { const c = window.__lostOv().candidates(it.qid);
+        for (const id of c) if (await window.__lostOv().probe(it.qid, id) === 'ok') return it.qid; }
+      return null; })()""")
+    check("O15 デラウェアに写真で確かめられる点がある", bool(qid), str(qid))
+    if qid:
+        txt = open_popup(page, qid)
+        btn = page.locator(".lost-popup-layers button").first
+        lid = btn.get_attribute("data-layer") if btn.count() else None
+        check("O15 説明にその頃の写真のボタンが出る", bool(lid), txt.replace("\n", " / ")[:150])
+        if lid:
+            btn.click()
+            page.wait_for_timeout(800)
+            check("O15 押すとその年の写真になる", page.evaluate("window.__overseas().layer") == lid, page.evaluate("window.__overseas().layer"))
+            try:   # 写真がそろってから撮る（読みかけだと前の年の写真が残って写る）
+                page.wait_for_function("() => { const s = window.__overseas(); return s.tiles.ok > 0 && !s.loading && s.loadedLayers === 1; }", timeout=40000)
+            except Exception:
+                pass
+            shot(page, "us_popup")
+    check("O15 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
+    page.close()
+
     browser.close()
 
 failed = [r for r in results if not r[1]]
