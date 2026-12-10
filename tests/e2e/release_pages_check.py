@@ -155,15 +155,22 @@ with sync_playwright() as p:
             page = open_page(browser, url, viewport={"width": w, "height": h}, is_mobile=True, has_touch=True)
             r = page.evaluate("document.querySelector('.actions a[href=\"overseas/\"]').getBoundingClientRect().right")
             check(f"M1 {name} {w}px: 海外のページへのボタンが画面に入りきる（右端 {w - 16}px 以内）", r <= w - 16 + 0.5, str(r))
-            if w == 320:
-                page.close()
-                continue
             rights = page.evaluate("[...document.querySelectorAll('header .brand, header nav > *')]"
                                    ".filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect().right)")
             check(f"M1 {name} {w}px: ヘッダーが画面に入りきる（右端 {w - 16}px 以内）・横にはみ出さない",
                   max(rights) <= w - 16 and page.evaluate("document.documentElement.scrollWidth") <= w, str(rights))
+            # body が overflow-x:hidden なので scrollWidth では分からない。見出し・本文の右端を直接見る
+            # （英語 320px でヘッダーが入りきらず、見出しごと 23px 切れていた。前は 320px でヘッダーを見ていなかった。2026-12-10）
+            body_r = page.evaluate("Math.max(...[...document.querySelectorAll('.stage h1, .stage .lead, .stage .eyebrow, .stage .facts')]"
+                                   ".map(e => e.getBoundingClientRect().right))")
+            check(f"M1 {name} {w}px: 見出し・本文が画面の右で切れない（右端 {w - 16}px 以内）", body_r <= w - 16 + 0.5, str(body_r))
             check(f"M1 {name} {w}px: 言葉のリンクが見え、ヘッダーの地図ボタンは外す",
                   page.is_visible("header .lang-btn") and page.is_hidden("header .cta.hdr"))
+            sb = page.evaluate("(() => { const e = document.querySelector('header .support-btn'); return [e.checkVisibility(), e.textContent.trim()]; })()")
+            check(f"M1 {name} {w}px: 支援の入口が見え、名前を読み上げられる", sb[0] and len(sb[1]) > 0, str(sb))
+            if w == 320:
+                page.close()
+                continue
             page.click(".actions [data-open=data]")
             page.wait_for_timeout(300)
             tabs = page.evaluate("(() => { const t = document.querySelector('#panel .tabs'); return [t.scrollWidth, t.clientWidth]; })()")
