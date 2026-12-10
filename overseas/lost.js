@@ -14,7 +14,7 @@
   const T = (ja, en) => EN ? en : ja;
 
   // ページの地域 → データのファイル（台北は台湾、ルール地方は NRW、カタルーニャ・バスクはスペインのファイルに入っている）
-  const FILE_OF = { jp:'jp', tpe:'tw', tw:'tw', ch:'ch', wien:'wien', berlin:'berlin', nrw:'nrw', ruhr:'nrw', vl:'vl', fr:'fr', es:'es', cat:'es', eus:'es' };
+  const FILE_OF = { jp:'jp', tpe:'tw', tw:'tw', ch:'ch', wien:'wien', berlin:'berlin', nrw:'nrw', ruhr:'nrw', vl:'vl', fr:'fr', es:'es', cat:'es', eus:'es', us_de:'us', us_nj:'us', us_ct:'us' };
   const GROUPS = [
     { key:'stadium',   label:['球場・競技場', 'Stadiums & sports'],           icon:'ti-building-stadium',  color:'#dc2626', on:true },
     { key:'amusement', label:['遊園地・動物園・公園', 'Amusement parks & zoos'], icon:'ti-building-carousel', color:'#db2777', on:true },
@@ -116,9 +116,13 @@
       .then(res => {
         if (res.status === 404) return 'none';
         if (!res.ok) return 'error';
-        return res.blob().then(b => b.size < (e.blankBytes || 1000) ? 'none' : 'ok');
+        return res.blob().then(b => b.size < (e.blankBytes || e.probeBlankBytes || 1000) ? 'none' : 'ok');
       })
-      .catch(() => 'error')
+      // ニュージャージーの WMS は CORS のヘッダーが抜けることがある（overseas.js の us_nj）。州全体を撮った年（probeNoCorsOk）は、
+      // 中身を見ずに「返事があった」だけで写っているとみなす（海岸・湿地だけの年は中身を見ないと分からないので 'error' のまま）
+      .catch(() => e.probeNoCorsOk
+        ? fetch(url, { mode:'no-cors', signal:ctrl.signal, cache:'force-cache' }).then(() => 'ok', () => 'error')
+        : 'error')
       .finally(() => clearTimeout(timer));
     pr.then(r => { if (r === 'error') lost.probeCache.delete(url); });   // 失敗は次に押したとき確かめ直す
     lost.probeCache.set(url, pr);

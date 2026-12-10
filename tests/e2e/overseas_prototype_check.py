@@ -761,6 +761,23 @@ with sync_playwright() as p:
     page.evaluate("window.__overseasMap.setView([40.7178, -74.035], 14)")
     t = wait_tiles(page, 40000)
     check("U6 ハドソン川の向こう（マンハッタン）は透明で、読み込みの失敗にしない", t["err"] == 0, str(t))
+    # 作り置きのタイルを使う年：配信元に絵を作らせず（/tile/）、範囲の外（404）は「写真なし」と数えて失敗にしない
+    go(page, "ウィルミントン（デラウェア州）")
+    urls = []
+    page.on("request", lambda r: urls.append(r.url) if "DE_Imagery_1937" in r.url else None)
+    pick(page, "de_1937")
+    wait_tiles(page, 40000)
+    check("U9 デラウェア 1937年は作り置きのタイル（/tile/）を使い、WMS を頼まない",
+          urls and all("/tile/" in u for u in urls) and not any("WMSServer" in u for u in urls), f"{len(urls)} {urls[:1]}")
+    page.evaluate("window.__overseasMap.setView([39.10, -75.32], 14)")   # デラウェア湾の岸（州の中。沖は写真の外で、空の PNG か 404）
+    t = wait_tiles(page, 40000)
+    check("U9 範囲の外の作り置き（404・空の PNG）は「写真なし」で、読み込みの失敗にしない", t["err"] == 0 and t["blank"] > 0, str(t))
+    go(page, "ハートフォード（コネチカット州）")
+    sizes = []
+    page.on("request", lambda r: sizes.append(r.url) if "Mosaic_1934_MAGIC" in r.url else None)
+    pick(page, "ct_1934")
+    wait_tiles(page, 40000)
+    check("U10 WMS のまま使う年（コネチカット 1934年）は 512px で頼む", sizes and all("width=512" in u for u in sizes), f"{len(sizes)}")
     check("U7 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
     page.close()
 
