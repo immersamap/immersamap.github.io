@@ -20,10 +20,8 @@
   const SINICA = (svc, layer) => `https://gis.sinica.edu.tw/${svc}/file-exists.php?img=${layer}-png-{z}-{x}-{y}`;
   const NLSC_PHOTO = 'https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}';
 
-  // 確かめてもらう途中のものは、noindex の確認用ページ（overseas/test.html・en/overseas/test.html）だけで出す。
-  // 台湾は 2026-12-07、今はない場所と上のバーは 2026-12-08 にオーナーが確かめて本番へ入れた。
-  // アメリカ（デラウェア・コネチカット・ニュージャージー州）は 2026-12-10 から確認用ページで試している
-  const TEST = window.IMMERSA_TEST === true;
+  // 確かめてもらう途中のものは、noindex の確認用ページで試してから入れる。
+  // 台湾は 2026-12-07、今はない場所と上のバーは 2026-12-08、アメリカ（3州）は 2026-12-10 にオーナーが確かめて本番へ入れた
 
   // 言葉で変わるものは [日本語, 英語] の組で持つ。tr() で今の言葉のほうを取り出す
   const a = (href, text) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
@@ -260,7 +258,7 @@
   // 国（地域）の判定は上から順に見る。範囲が重なるもの（小さい地域）を、大きい国より先に置く
   // photos: 空中写真、maps: 古地図（無い地域は持たない）
   const COUNTRIES = [
-    ...(TEST ? USA : []),
+    ...USA,
     ...TAIWAN,
     {
       id:'ch', name:['スイス', 'Switzerland'], flag:'ch', area:CH_AREA,
@@ -420,13 +418,13 @@
   const TEXT = {
     ja:{
       title:'ImmersaMap ｜ 海外の空中写真・古地図（試作）', h1:'海外の空中写真・古地図', badge:'試作',
-      lead:(TEST ? '日本・台湾・アメリカ（3州）と' : '日本・台湾と') + 'ヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
+      lead:'日本・台湾・アメリカ（3州）とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
       place:'場所', change:'場所を変える', outside:'対象外の場所', photosOf:(n) => `${n} の写真`, mapsOf:(n) => `${n} の古地図`, photos:'写真',
       kindPhoto:'空中写真', kindMap:'古地図', kindAria:'空中写真と古地図を切り替える',
       opacity:'濃さ', opacityAria:'写真の濃さ', prev:'ひとつ前の年', next:'ひとつ後の年', era:'年',
       chips:'年を選ぶ', src:'出典', base:'背景地図', sheetOpen:'詳しい操作を開く', sheetClose:'詳しい操作を閉じる',
       lang:'English', langAria:'Switch to English', langCode:'en',
-      areas:(TEST ? 'アメリカ（デラウェア州・ニュージャージー州・コネチカット州）・' : '') + '台湾・日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
+      areas:'アメリカ（デラウェア州・ニュージャージー州・コネチカット州）・台湾・日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
       msg:{
         outside:(a) => `この試作の対象は${a}だけです。「場所を変える」から移動してください。`,
         failed:'読み込めませんでした。配信元が混んでいるか、止まっている可能性があります。',
@@ -436,14 +434,14 @@
       },
     },
     en:{
-      title:'ImmersaMap | Historical aerial photos and old maps of Japan, Taiwan and Europe (prototype)', h1:'Historical aerial photos & maps', badge:'Prototype',
-      lead:`A prototype for comparing old aerial photos and maps of Japan, Taiwan${TEST ? ', three US states' : ''} and Europe on one map.`,
+      title:'ImmersaMap | Historical aerial photos and old maps of Japan, Taiwan, the US and Europe (prototype)', h1:'Historical aerial photos & maps', badge:'Prototype',
+      lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan, three US states and Europe on one map.',
       place:'Place', change:'Change place', outside:'Outside coverage', photosOf:(n) => `Photos of ${n}`, mapsOf:(n) => `Old maps of ${n}`, photos:'Photos',
       kindPhoto:'Photos', kindMap:'Old maps', kindAria:'Switch between aerial photos and old maps',
       opacity:'Opacity', opacityAria:'Photo opacity', prev:'Previous year', next:'Next year', era:'Year',
       chips:'Choose a year', src:'Source', base:'Base map', sheetOpen:'Show more', sheetClose:'Show less',
       lang:'日本語', langAria:'日本語に切り替える', langCode:'ja',
-      areas:(TEST ? 'the US states of Delaware, New Jersey and Connecticut, ' : '') + 'Taiwan, Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
+      areas:'the US states of Delaware, New Jersey and Connecticut, Taiwan, Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
       msg:{
         outside:(a) => `This prototype covers only ${a}. Use "Change place" to move.`,
         failed:'Could not load the images. The provider may be busy or down.',
@@ -457,6 +455,13 @@
   // 言葉はページごとに決まっている（/overseas/ は日本語、/en/overseas/ は英語）。
   // HTML に静的に書いた <html lang> を読む（file:// ではパスが /en/ で始まらないので、パスでは決めない）
   const lang = document.documentElement.lang === 'en' ? 'en' : 'ja';
+
+  // 見たアメリカの写真をブラウザに残す（overseas/sw.js・設計 docs/design/overseas_photo_cache.md。2026-12-10 オーナー承認）。
+  // sw.js はページと同じフォルダに置く（/overseas/sw.js・/en/overseas/sw.js）。file:// では使えないので登録しない。
+  // 登録できなくても写真は今までどおり配信元から出る
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('写真を残す仕組みを使えません', err));
+  }
   const t = () => TEXT[lang];
   const tr = (v) => Array.isArray(v) ? v[lang === 'en' ? 1 : 0] : v;
   function eraName(e) {
@@ -494,10 +499,10 @@
   ];
   PLACE_GROUPS.splice(1, 0,  // 台湾（2026-12-07 オーナー確認で本番へ）
     { flag:'tw', name:['台湾', 'Taiwan'], places:[{ name:['台北', 'Taipei'], center:[25.0478,121.5170] }, { name:['台中', 'Taichung'], center:[24.1369,120.6850] }] });
-  if (TEST) PLACE_GROUPS.splice(2, 0,  // アメリカ（確認用ページだけ）
-    { flag:'us', name:['アメリカ', 'USA'], places:[{ name:['ウィルミントン（デラウェア州）', 'Wilmington, DE'], center:[39.7400,-75.5500] },
-      { name:['ジャージーシティ（ニュージャージー州）', 'Jersey City, NJ'], center:[40.7178,-74.0350] }, { name:['アトランティックシティ（ニュージャージー州）', 'Atlantic City, NJ'], center:[39.3600,-74.4300] },
-      { name:['ハートフォード（コネチカット州）', 'Hartford, CT'], center:[41.7640,-72.6830] }] });
+  PLACE_GROUPS.splice(2, 0,  // アメリカ（2026-12-10 オーナー確認で本番へ）
+    { flag:'us', name:['アメリカ', 'USA'], places:[{ name:['ウィルミントン', 'Wilmington, DE'], center:[39.7400,-75.5500] },
+      { name:['ジャージーシティ', 'Jersey City, NJ'], center:[40.7178,-74.0350] }, { name:['アトランティックシティ', 'Atlantic City, NJ'], center:[39.3600,-74.4300] },
+      { name:['ハートフォード', 'Hartford, CT'], center:[41.7640,-72.6830] }] });
   const PLACES = PLACE_GROUPS.flatMap(g => g.places.map(p => ({ ...p, zoom:15 })));
 
   // swisstopo は写真の無い所に、200 で真っ白な小さい JPEG を返す（透明にできない）。
@@ -700,7 +705,7 @@
     show();
   }
 
-  const changeListeners = [];   // 年・場所が変わったら知らせる先（確認用ページの「今はない場所」）
+  const changeListeners = [];   // 年・場所が変わったら知らせる先（「今はない場所」）
   function show() {
     clearTimeout(show.timer);
     updateLabel();

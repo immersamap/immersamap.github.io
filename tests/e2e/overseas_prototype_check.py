@@ -100,7 +100,7 @@ def go_to(page, lat, lon, zoom=15):
 def new_page(browser, query="", en=False, **kw):
     # 言葉はブラウザの設定で決まるので、指定が無ければ日本語のブラウザとして開く
     kw.setdefault("locale", "ja-JP")
-    page = browser.new_page(viewport=kw.pop("viewport", {"width": 1366, "height": 800}), **kw)
+    page = browser.new_page(service_workers="block", viewport=kw.pop("viewport", {"width": 1366, "height": 800}), **kw)
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.goto((URL_EN if en else URL_JA) + query)
@@ -454,7 +454,8 @@ with sync_playwright() as p:
     page.click("[data-kind=photo]")
     go(page, "東京")
     page.click("#where")
-    check("M3 一覧は国ごと（国旗付きで8か国。台湾を 2026-12-07 に足した）", page.locator("#place-list .pl-country svg.flag").count() == 8)
+    n_flags = page.locator("#place-list .pl-country svg.flag").count()
+    check("M3 一覧は国ごと（国旗付きで9か国。台湾を 2026-12-07、アメリカを 2026-12-10 に足した）", n_flags == 9, str(n_flags))
     check("M3 一覧で今いる国（日本）に印が付く",
           page.locator("#place-list .pl-group.here").count() == 1 and "日本" in page.inner_text("#place-list .pl-group.here"))
     lb = page.locator("#place-list").bounding_box()
@@ -635,7 +636,7 @@ with sync_playwright() as p:
         page.close()
     check("L7 日英のページの id の組が同じ", ids[False] == ids[True], str(set(ids[False]) ^ set(ids[True])))
     for en, word in ((False, "海外の空中写真・古地図"), (True, "Historical aerial photos")):
-        page = browser.new_page(java_script_enabled=False)   # JS が無いので、準備の待ち（new_page）は使えない
+        page = browser.new_page(service_workers="block", java_script_enabled=False)   # JS が無いので、準備の待ち（new_page）は使えない
         page.goto(URL_EN if en else URL_JA)
         check(f"L7 JavaScript が無くても{'英語' if en else '日本語'}の見出しと切り替えリンクが見える",
               word in page.inner_text("h1") and page.locator("#lang[href]").count() == 1)
@@ -659,7 +660,7 @@ with sync_playwright() as p:
 
     # ---- T 台湾（2026-12-07 確認用ページで試し、同日オーナー確認で本番へ）----
     # 確認用ページは 2026-12-08 にいったん消し、2026-12-10 にアメリカを試すため作り直した（U で確かめる）
-    page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
+    page = browser.new_page(service_workers="block", viewport={"width": 1366, "height": 800}, locale="ja-JP")
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.goto(URL_JA)
@@ -691,7 +692,7 @@ with sync_playwright() as p:
     page.close()
 
     # 英語のページでも台湾が出る
-    page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="en-US")
+    page = browser.new_page(service_workers="block", viewport={"width": 1366, "height": 800}, locale="en-US")
     page.goto(URL_EN)
     page.wait_for_function("typeof window.__overseas === 'function'")
     page.evaluate("window.__overseasMap.setView([25.0478, 121.5170], 13)")
@@ -702,24 +703,15 @@ with sync_playwright() as p:
     check("N13 英語のページのロゴは英語のトップ（/en/）へ", ok, d)
     page.close()
 
-    # ---- U アメリカ（2026-12-10 から確認用ページ overseas/test.html・en/overseas/test.html だけで試す）----
-    test_pages = [ROOT / "overseas" / "test.html", ROOT / "en" / "overseas" / "test.html"]
-    for f in test_pages:
-        html = f.read_text(encoding="utf-8")
-        check(f"U1 {f.relative_to(ROOT)} は noindex で canonical・hreflang を持たない",
-              'content="noindex, nofollow"' in html and 'rel="canonical"' not in html and 'hreflang="x-default"' not in html)
-    # 確認用ページへのリンクは、確認用ページどうしの言葉の切り替えだけ（ほかのページ・sitemap からはリンクしない）
-    linking = [str(f.relative_to(ROOT)) for f in list(ROOT.glob("**/*.html")) + [ROOT / "sitemap.xml"]
-               if ".git" not in f.parts and "tests" not in f.parts and f not in test_pages
-               and re.search(r'overseas/test\.html', f.read_text(encoding="utf-8", errors="ignore"))]
-    check("U1 確認用ページはどこからもリンクされない", not linking, ",".join(linking))
+    # ---- U アメリカ（2026-12-10 確認用ページで試し、同日オーナー確認で本番へ。確認用ページは消した）----
+    check("U1 確認用ページは残っていない", not (ROOT / "overseas" / "test.html").exists() and not (ROOT / "en" / "overseas" / "test.html").exists())
     page = new_page(browser)
     ids = page.evaluate("window.__overseasApi.countries.map(c => c.id)")
-    check("U2 本番のページにはアメリカが出ない", not [i for i in ids if i.startswith("us_")], ",".join(ids))
+    check("U2 本番のページにアメリカ3州が出る", {"us_de", "us_nj", "us_ct"} <= set(ids), ",".join(ids))
     page.close()
 
-    URL_TEST_JA, URL_TEST_EN = BASE + "overseas/test.html", BASE + "en/overseas/test.html"
-    page = browser.new_page(viewport={"width": 1366, "height": 800}, locale="ja-JP")
+    URL_TEST_JA, URL_TEST_EN = URL_JA, URL_EN   # 本番のページで確かめる（前は確認用ページ）
+    page = browser.new_page(service_workers="block", viewport={"width": 1366, "height": 800}, locale="ja-JP")
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     page.goto(URL_TEST_JA)
@@ -735,12 +727,12 @@ with sync_playwright() as p:
         got = st(page)["country"]
         check(f"U3 {name} は {want or '対象外'}", got == want, str(got))
     # 場所ごとに、写る年は読めて（範囲外の年は「写真なし」で、読み込みの失敗にはならない）
-    plan = [("ウィルミントン（デラウェア州）", "us_de", ["de_1926", "de_1937", "de_1954", "de_1961", "de_1968", "de_1992",
+    plan = [("ウィルミントン", "us_de", ["de_1926", "de_1937", "de_1954", "de_1961", "de_1968", "de_1992",
                                                   "de_1997", "de_2002", "de_2007", "de_2012", "de_2017", "de_2022", "de_current"]),
-            ("ジャージーシティ（ニュージャージー州）", "us_nj", ["nj_1930", "nj_1995", "nj_2006", "nj_2007", "nj_2010", "nj_2012",
+            ("ジャージーシティ", "us_nj", ["nj_1930", "nj_1995", "nj_2006", "nj_2007", "nj_2010", "nj_2012",
                                                       "nj_2015", "nj_2017", "nj_2019", "nj_current"]),
-            ("アトランティックシティ（ニュージャージー州）", "us_nj", ["nj_1920", "nj_1970", "nj_1977"]),
-            ("ハートフォード（コネチカット州）", "us_ct", ["ct_1934", "ct_1990", "ct_2004", "ct_2012", "ct_2016", "ct_2019", "ct_current"])]
+            ("アトランティックシティ", "us_nj", ["nj_1920", "nj_1970", "nj_1977"]),
+            ("ハートフォード", "us_ct", ["ct_1934", "ct_1990", "ct_2004", "ct_2012", "ct_2016", "ct_2019", "ct_current"])]
     for place, cid, layers in plan:
         go(page, place)
         s = st(page)
@@ -756,13 +748,13 @@ with sync_playwright() as p:
         want_src = {"us_de": "Delaware FirstMap", "us_nj": "Office of GIS", "us_ct": "MAGIC"}[cid]
         check(f"U5 {place} の出典に {want_src}", want_src in src, src[:120])
     # ニューヨーク市（州の外）で写真が無いことを、読み込みの失敗ではなく「写真なし」と伝える
-    go(page, "ジャージーシティ（ニュージャージー州）")
+    go(page, "ジャージーシティ")
     pick(page, "nj_1930")
     page.evaluate("window.__overseasMap.setView([40.7178, -74.035], 14)")
     t = wait_tiles(page, 40000)
     check("U6 ハドソン川の向こう（マンハッタン）は透明で、読み込みの失敗にしない", t["err"] == 0, str(t))
     # 作り置きのタイルを使う年：配信元に絵を作らせず（/tile/）、範囲の外（404）は「写真なし」と数えて失敗にしない
-    go(page, "ウィルミントン（デラウェア州）")
+    go(page, "ウィルミントン")
     urls = []
     page.on("request", lambda r: urls.append(r.url) if "DE_Imagery_1937" in r.url else None)
     pick(page, "de_1937")
@@ -772,7 +764,7 @@ with sync_playwright() as p:
     page.evaluate("window.__overseasMap.setView([39.10, -75.32], 14)")   # デラウェア湾の岸（州の中。沖は写真の外で、空の PNG か 404）
     t = wait_tiles(page, 40000)
     check("U9 範囲の外の作り置き（404・空の PNG）は「写真なし」で、読み込みの失敗にしない", t["err"] == 0 and t["blank"] > 0, str(t))
-    go(page, "ハートフォード（コネチカット州）")
+    go(page, "ハートフォード")
     sizes = []
     page.on("request", lambda r: sizes.append(r.url) if "Mosaic_1934_MAGIC" in r.url else None)
     pick(page, "ct_1934")
@@ -781,19 +773,19 @@ with sync_playwright() as p:
     check("U7 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
     page.close()
 
-    page = browser.new_page(viewport={"width": 390, "height": 844}, locale="en-US")
+    page = browser.new_page(service_workers="block", viewport={"width": 390, "height": 844}, locale="en-US")
     page.goto(URL_TEST_EN)
     page.wait_for_function("typeof window.__overseas === 'function'")
     go(page, "Hartford, CT")
-    check("U8 英語の確認用ページでも出る・名前は英語", st(page)["country"] == "us_ct" and "Connecticut" in page.inner_text("#where-name"),
+    check("U8 英語のページでも出る・名前は英語", st(page)["country"] == "us_ct" and "Connecticut" in page.inner_text("#where-name"),
           f'{st(page)["country"]} {page.inner_text("#where-name")}')
     pick(page, "ct_1934")
     t = wait_tiles(page, 40000)
-    check("U8 英語の確認用ページ（スマホ）で 1934年が読める", t["ok"] > 0 and t["err"] == 0, str(t))
+    check("U8 英語のページ（スマホ）で 1934年が読める", t["ok"] > 0 and t["err"] == 0, str(t))
     shot(page, "us_sp_en_hartford_1934")
     # 見ている場所を # で引き継ぐので、# より前だけを比べる
     href = page.eval_on_selector("#lang", "el => el.href")
-    check("U8 言葉の切り替えは日本語の確認用ページへ", href.split("#")[0] == URL_TEST_JA, href)
+    check("U8 言葉の切り替えは日本語のページへ", href.split("#")[0] in (URL_JA, BASE + "overseas/"), href)
     page.close()
 
     browser.close()

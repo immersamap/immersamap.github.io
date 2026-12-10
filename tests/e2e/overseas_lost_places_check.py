@@ -30,10 +30,10 @@ URL_EN = BASE + "en/overseas/index.html"
 CITIES = {
     "tw": ("台北", 25.0478, 121.5170), "ch": ("チューリッヒ", 47.3769, 8.5417), "wien": ("ウィーン", 48.2082, 16.3738),
     "berlin": ("ベルリン", 52.5200, 13.4050), "nrw": ("エッセン", 51.4556, 7.0116), "vl": ("アントワープ", 51.2194, 4.4025),
-    "fr": ("パリ", 48.8566, 2.3522), "es": ("マドリード", 40.4169, -3.7035),
+    "fr": ("パリ", 48.8566, 2.3522), "es": ("マドリード", 40.4169, -3.7035), "us": ("ウィルミントン", 39.7400, -75.5500),
 }
 FILE_OF = {"jp": "jp", "tpe": "tw", "tw": "tw", "ch": "ch", "wien": "wien", "berlin": "berlin", "nrw": "nrw", "ruhr": "nrw",
-           "vl": "vl", "fr": "fr", "es": "es", "cat": "es", "eus": "es"}
+           "vl": "vl", "fr": "fr", "es": "es", "cat": "es", "eus": "es", "us_de": "us", "us_nj": "us", "us_ct": "us"}
 SPORTPALAST = "Q686156"   # ベルリン・スポーツ宮殿（1910〜1973年）
 KORAKUEN = "Q473519"      # 後楽園球場（1937〜1987年）
 CHECKPOINT = "Q68689"     # チェックポイント・チャーリー（1961〜1990年）
@@ -61,7 +61,7 @@ def lo(page):
 
 
 def open_page(browser, url=URL_JA, w=1366, h=800, init=None, hash_="", on=True):
-    page = browser.new_page(viewport={"width": w, "height": h}, locale="ja-JP")
+    page = browser.new_page(service_workers="block", viewport={"width": w, "height": h}, locale="ja-JP")
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     if init:
@@ -162,7 +162,7 @@ with sync_playwright() as p:
     check("O3 qid が重ならない", len({i["qid"] for i in items}) == len(items))
     check("O3 なくなった年はその地域のいちばん古い写真より後",
           # 日本は /map/ と同じデータ（/map/ の決まりで 1900年より後になくなったもの）。2026-12-08 日本を足した
-          all(i["end"] > {"jp": 1900, "tw": 1944, "ch": 1926, "wien": 1938, "berlin": 1953, "nrw": 1926, "vl": 1971, "fr": 1950, "es": 1945}[FILE_OF[i["region"]]]
+          all(i["end"] > {"jp": 1900, "tw": 1944, "ch": 1926, "wien": 1938, "berlin": 1953, "nrw": 1926, "vl": 1971, "fr": 1950, "es": 1945, "us": 1920}[FILE_OF[i["region"]]]
               for i in items))
     sizes = {f.name: f.stat().st_size // 1024 for f in (ROOT / "overseas" / "lost_places").glob("*.js")}
     # 日本だけは /map/ と同じ件数なので 700KB まで（2026-12-08 オーナー承認。仕様の非機能要件）
@@ -409,9 +409,8 @@ with sync_playwright() as p:
     check("O14 英語のページでも画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
     page.close()
 
-    # ---- O15 アメリカ（2026-12-10・確認用ページ overseas/test.html だけ）----
-    URL_TEST = BASE + "overseas/test.html"
-    page = open_page(browser, url=URL_TEST)
+    # ---- O15 アメリカ（2026-12-10 確認用ページで試し、同日オーナー確認で本番へ）----
+    page = open_page(browser)
     goto_view(page, 39.7400, -75.5500, 13)   # ウィルミントン（デラウェア州）
     st_ = wait_file(page, "us")
     us_items = [i for i in page.evaluate("window.__lostOv().items()") if i["region"].startswith("us_")]
@@ -426,8 +425,6 @@ with sync_playwright() as p:
     check("O15 3州ともに点がある", {"us_de", "us_nj", "us_ct"} <= {i["region"] for i in us_items},
           str(sorted({i["region"] for i in us_items})))
     check("O15 なくなった年は 1920年より後（いちばん古い写真）", all(i["end"] > 1920 for i in us_items))
-    check("O15 本番のページではアメリカのファイルを読まない（O1〜O14 の本番のページで us を読んでいない）",
-          "us" not in FILE_OF.values())
     for name, lat, lng in [("ウィルミントン", 39.7400, -75.5500), ("ジャージーシティ", 40.7178, -74.0350), ("ハートフォード", 41.7640, -72.6830)]:
         goto_view(page, lat, lng, 12)
         out = page.evaluate(f"""(async () => {{
