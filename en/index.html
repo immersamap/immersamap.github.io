@@ -285,7 +285,7 @@
   @media (max-width:760px){
     /* ヘッダーに入りきらないので「地図をひらく」は外す（本文のすぐ下に同じボタンがある） */
     nav .cta.hdr{display:none}
-    #to-overseas{letter-spacing:.06em;padding:10px 16px;max-width:100%}   /* 「Japan, Taiwan & Europe」が 320px でもはみ出さない */
+    #to-overseas{letter-spacing:.06em;padding:10px 16px;max-width:100%}   /* 「Around the world」が 320px でもはみ出さない */
     nav{gap:10px}   /* 360px の英語（Support と 日本語）でも入りきるように */
     /* パネルは画面いっぱいにし、タブは2行目に1行まるごと使う（言葉ボタンと閉じるは上の行） */
     dialog.panel{max-width:none}
@@ -331,10 +331,10 @@
 <p class="lead">ImmersaMap is a free web map that lays old maps and historical aerial photos over today's map. Open any place in Japan and see what it looked like decades ago.</p>
 <div class="actions">
 <a class="cta solid" href="../map/">Open the map of Japan　→</a>
-<a class="cta" href="overseas/" id="to-overseas">Japan, Taiwan &amp; Europe<span class="proto">prototype</span></a>
+<a class="cta" href="overseas/" id="to-overseas">Around the world<span class="proto">prototype</span></a>
 <a class="cta" data-open="data" href="#data">See the data</a>
 </div>
-<p class="map-note">The map of Japan has a Japanese interface for now.</p>
+<p class="map-note">The map of Japan has a Japanese interface for now. <span id="world-areas">Around the world covers Japan, Taiwan, three US states (Delaware, New Jersey, Connecticut) and parts of Europe.</span></p>
 <a class="support-line" data-open="support" href="#support"><svg aria-hidden="true" class="heart" fill="currentColor" viewbox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.1 4.4 2.5h2C13.8 6.1 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"></path></svg>Independent and ad-free ─ support us</a>
 </main>
 <div class="base">
