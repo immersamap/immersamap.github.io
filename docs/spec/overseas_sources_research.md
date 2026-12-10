@@ -256,21 +256,21 @@ WMS（地図を範囲指定で切り出して返す方式）は、Leaflet の `L
 ## 9. アメリカ（2026-12-10・オーナーの依頼「アメリカからの閲覧が増えている」）
 
 8章では「国全体の配信は無い」で止めていた。州ごとに探し直し、実際にタイルを取って中身・CORS・範囲外の返事を確かめた。
-重ねられたのは東海岸の3州。確認用ページ（`overseas/test.html`・`en/overseas/test.html`、noindex・リンクなし）だけで出し、オーナーが確かめてから本番へ入れる。
+重ねられたのは東海岸の3州。確認用ページ（`overseas/test.html`・`en/overseas/test.html`、noindex・リンクなし）で試し、2026-12-10 にオーナーが確かめて本番へ入れた（確認用ページは消した）。
 
 ```mermaid
 flowchart LR
   DE[デラウェア州 FirstMap<br>ArcGIS ImageServer の WMS] --> P[確認用ページ<br>window.IMMERSA_TEST]
   NJ[ニュージャージー州 NJOGIS<br>WMS（Imperva の CDN の奥）] --> P
   CT[コネチカット州 CT ECO・UConn MAGIC<br>ArcGIS ImageServer の WMS] --> P
-  P -->|オーナー確認のあと| R[本番 /overseas/・/en/overseas/]
+  P -->|2026-12-10 オーナー確認| R[本番 /overseas/・/en/overseas/]
 ```
 
 | 州 | 使う年 | 配信 | 利用条件 |
 |---|---|---|---|
 | デラウェア | 1926（一部）・1937・1954・1961・1968・1992・1997・2002・2007・2012・2017・2022・最新（2024） | `imagery.firstmap.delaware.gov/imagery/services/DE_Imagery/DE_Imagery_<年>/ImageServer/WMSServer`。CORS は頼んだ元を返す（`null` も可） | 1937・1961・1992年は「Public Domain Information」（1937年は Delaware Archives・National Archives・USDA ASCS を書く）。2024年は制限なし。1926・1954年は記載なし（同じ連作） |
 | ニュージャージー | 1920（海岸だけ）・1930・1970（湿地だけ）・1977（海辺だけ）・1995（赤外線）・2006〜2019年・最新（2020） | `img.nj.gov/imagerywms/<名前>`（`BlackWhite1930`・`Natural2020` など）。GetCapabilities の AccessConstraints は none | 2020年のサービスに「NJ Office of Information Technology, Office of GIS を出典に書いてほしい」 |
-| コネチカット | 1934・1990・2004・2012・2016・2019・最新（2023） | `cteco.uconn.edu/ctraster/services/images/<名前>/ImageServer/WMSServer` | **利用条件の記載が無い。** 1934年は Fairchild Aerial Survey の撮影、原本は CT State Library、スキャンと位置合わせは UConn MAGIC。本番へ入れる前に MAGIC（magic@uconn.edu）へ確かめるのが安全 |
+| コネチカット | 1934・1990・2004・2012・2016・2019・最新（2023） | `cteco.uconn.edu/ctraster/services/images/<名前>/ImageServer/WMSServer` | **利用条件の記載が無い。** 1934年は Fairchild Aerial Survey の撮影、原本は CT State Library、スキャンと位置合わせは UConn MAGIC。出典を書いて出す（2026-12-10 オーナーが本番へ入れると決めた）。問われたら MAGIC（magic@uconn.edu）へ確かめる |
 
 - 使わないもの：ニュージャージーの `Infrared2002`・`Infrared2007`（色が実際と大きく違う。同じ年のカラーがある）、デラウェアの 2021・2022_Parks_HR（2022年と重なる）
 - **ニュージャージーは fetch で読めない。** 配信元は一度作ったタイルをファイルで持ち、2回目から `Access-Control-Allow-Origin` を付けずに返す（アドレスに目印を足しても同じファイルが返る）。ふつうの画像として読むので、「この年の写真はありません」のお知らせはニュージャージーでは出ない
@@ -307,4 +307,6 @@ WMS は1枚ごとに配信元が絵を作る（日本から1枚 1〜3秒、遅�
 | ニュージャージー 1930年（WMS） | 6.6秒 | 4.5秒 |
 
 WMS のまま残る年を速くするには、(1) Service Worker で見た写真をブラウザに残す（2回目からだけ速い）、
-(2) 自分でタイルを作って置く（州全体ではズーム16だけで数 GB になり、GitHub Pages の上限 1GB を超える。主な街だけなら可）がある。どちらも未着手（オーナーの判断待ち）。
+(2) 自分でタイルを作って置く（州全体ではズーム16だけで数 GB になり、GitHub Pages の上限 1GB を超える。主な街だけなら可）がある。
+**2026-12-10 オーナーが (1) を選んだ。** 設計は [`docs/design/overseas_photo_cache.md`](../design/overseas_photo_cache.md)。
+コネチカット 1934年で 1回目 11.6秒 → 2回目 0.3秒（配信元を止めても出る）。ニュージャージーの WMS は CORS が抜けるので対象外（2回目も速くならない）。
