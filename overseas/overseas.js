@@ -427,6 +427,7 @@
       areas:'アメリカ（デラウェア州・ニュージャージー州・コネチカット州）・台湾・日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
       msg:{
         outside:(a) => `この試作の対象は${a}だけです。「場所を変える」から移動してください。`,
+        outsideBar:(a) => `この試作の対象は${a}だけです。上の国旗から移動してください。`,
         failed:'読み込めませんでした。配信元が混んでいるか、止まっている可能性があります。',
         blank:'この場所には、この年の写真がありません。別の年を選ぶか、ズームを変えてみてください。',
         blankMap:'この場所には、この年の地図がありません。別の年を選ぶか、ズームを変えてみてください。',
@@ -444,6 +445,7 @@
       areas:'the US states of Delaware, New Jersey and Connecticut, Taiwan, Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
       msg:{
         outside:(a) => `This prototype covers only ${a}. Use "Change place" to move.`,
+        outsideBar:(a) => `This prototype covers only ${a}. Use the flags at the top to move.`,
         failed:'Could not load the images. The provider may be busy or down.',
         blank:'There is no photo for this year here. Try another year or zoom level.',
         blankMap:'There is no map for this year here. Try another year or zoom level.',
@@ -578,11 +580,17 @@
 
   // スマホ（縦は幅600px以下・横は高さ500px以下）では操作板を畳めるシートにする
   const compactQuery = matchMedia('(max-width:600px), (max-height:500px) and (orientation:landscape)');
+  // 広い画面（幅 900px 以上）では、場所は上のバーの国旗で選ぶ（2026-12-11 オーナー確認）。狭い画面は「場所を変える」のボタン
+  const wideQuery = matchMedia('(min-width:900px)');
   function applyCompact() {
     document.body.classList.toggle('compact', compactQuery.matches);
+    document.body.classList.toggle('flagbar', wideQuery.matches && !compactQuery.matches);
+    $('flagbar').hidden = !document.body.classList.contains('flagbar');
     map.invalidateSize();
+    if (typeof renderMessage === 'function' && state) { setPlaceList(false); setFlagPop(null); renderMessage(); fitFlagbar(); }
   }
   compactQuery.addEventListener('change', applyCompact);
+  wideQuery.addEventListener('change', applyCompact);
   applyCompact();
 
   // 点が多角形の中か（横に線を引いて、辺を何回またぐかで判定）
@@ -625,6 +633,10 @@
     $('where-flag').innerHTML = state.country ? FLAGS[state.country.flag] : GLOBE;
     $('where-name').textContent = state.country ? tr(state.country.name) : t().outside;
     fitWhere();
+    $('flagbar').querySelectorAll('button').forEach(b => {
+      if (state.country && b.dataset.flag === state.country.flag) b.setAttribute('aria-current', 'true');
+      else b.removeAttribute('aria-current');
+    });
   }
 
   // 国名は縮められる（…で切れる）ので、国名が切れていたら「場所を変える」を隠して国名に場所を譲る
@@ -665,7 +677,8 @@
     renderMessage();
   }
   function renderMessage() {
-    const m = state.msg && t().msg[state.msg];
+    const key = state.msg === 'outside' && document.body.classList.contains('flagbar') ? 'outsideBar' : state.msg;
+    const m = key && t().msg[key];
     $('msg').hidden = !m;
     $('msg').textContent = !m ? '' : typeof m === 'function' ? m(state.msgArg ?? t().areas) : m;
   }
@@ -810,10 +823,84 @@
     });
   }
 
+  // 上のバーの国旗（広い画面）。街が1つの国は押すとすぐ移る。2つ以上なら、旗の下に街の一覧を重ねて出す
+  function cityButton(p, close) {
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = tr(p.name);
+    b.setAttribute('role', 'menuitem');
+    b.addEventListener('click', () => { close(); map.setView(p.center, 15); });
+    return b;
+  }
+  function renderFlagbar() {
+    $('flagbar').innerHTML = '';
+    $('flagbar').setAttribute('aria-label', t().place);
+    PLACE_GROUPS.forEach(g => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.flag = g.flag;
+      b.dataset.cities = g.places.map(p => tr(p.name)).join('|');   // 自動テストが街から国旗を探すため
+      b.title = tr(g.name) + ' — ' + g.places.map(p => tr(p.name)).join(' · ');
+      b.setAttribute('aria-label', tr(g.name));
+      if (g.places.length > 1) { b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); }
+      b.innerHTML = FLAGS[g.flag] + '<span class="fb-name"></span>';
+      b.lastChild.textContent = tr(g.name);
+      b.addEventListener('click', () => {
+        if (g.places.length === 1) { setFlagPop(null); map.setView(g.places[0].center, 15); return; }
+        setFlagPop($('flag-pop').hidden || $('flag-pop').dataset.flag !== g.flag ? b : null);
+      });
+      $('flagbar').appendChild(b);
+    });
+    fitFlagbar();
+  }
+  // 国名まで入りきらない幅では、旗だけにする（国名は押す前の説明札と読み上げに残す）
+  function fitFlagbar() {
+    const bar = $('flagbar');
+    bar.classList.remove('icons');
+    if (!bar.hidden && bar.scrollWidth > bar.clientWidth) bar.classList.add('icons');
+  }
+  addEventListener('resize', fitFlagbar);
+  document.fonts?.ready.then(fitFlagbar);   // 字の形が読み込まれると幅が変わる
+  // 右の「今はない場所」は後から入る（lost.js）。国旗の欄の幅が変わったら測り直す
+  if (window.ResizeObserver) new ResizeObserver(fitFlagbar).observe($('flagbar'));
+  function setFlagPop(btn) {
+    const pop = $('flag-pop');
+    $('flagbar').querySelectorAll('[aria-expanded]').forEach(b => b.setAttribute('aria-expanded', String(b === btn)));
+    pop.hidden = !btn;
+    if (!btn) { pop.dataset.flag = ''; return; }
+    const g = PLACE_GROUPS.find(x => x.flag === btn.dataset.flag);
+    pop.dataset.flag = g.flag;
+    pop.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'fp-head';
+    head.innerHTML = FLAGS[g.flag] + '<span></span>';
+    head.lastChild.textContent = tr(g.name);
+    const row = document.createElement('div');
+    row.className = 'pl-cities';
+    g.places.forEach(p => row.appendChild(cityButton(p, () => setFlagPop(null))));
+    pop.append(head, row);
+    const r = btn.getBoundingClientRect();
+    pop.style.top = (r.bottom + 6) + 'px';
+    pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px';
+    pop.querySelector('button').focus({ preventScroll:true });
+  }
+  document.addEventListener('pointerdown', (ev) => {
+    if (!$('flag-pop').hidden && !$('flag-pop').contains(ev.target) && !ev.target.closest?.('#flagbar')) setFlagPop(null);
+  }, true);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') setFlagPop(null); });
+
   function setPlaceList(open) {
     $('place-list').hidden = !open;
     $('where').setAttribute('aria-expanded', String(open));
     if (!open) return;
+    // 広い画面の狭い版（601〜899px）では、一覧を操作板の中に広げず地図の上に重ねる（年のバーを押し下げない。2026-12-11）
+    if (!document.body.classList.contains('compact')) {
+      const r = $('where').getBoundingClientRect();
+      $('place-list').style.top = (r.bottom + 6) + 'px';
+      $('place-list').style.left = r.left + 'px';
+    } else {
+      $('place-list').style.top = $('place-list').style.left = '';
+    }
     // 今いる国の行に印を付け、そこまで送る（国が増えても探さずに済むように）
     let here = null;
     $('place-list').querySelectorAll('.pl-group').forEach(g => {
@@ -886,6 +973,7 @@
     $('base-label').textContent = x.base;
     renderSheetToggle();
     renderPlaceList();
+    renderFlagbar();
     renderEras();
     updateLabel();
     renderMessage();

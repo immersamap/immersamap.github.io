@@ -43,10 +43,24 @@ def st(page):
 
 
 def go(page, place):
-    """「場所を変える」を開いて、一覧から都市を選ぶ。"""
-    page.click("#where")
-    page.locator("#place-list").get_by_role("menuitem", name=place, exact=True).click()
+    """都市を選ぶ。広い画面（幅 900px 以上）は上のバーの国旗から、狭い画面は「場所を変える」の一覧から。"""
+    if page.is_visible("#flagbar"):
+        q = place.replace("'", "\\'")
+        page.locator(f"#flagbar button:is([data-cities='{q}'], [data-cities^='{q}|'], [data-cities$='|{q}'], [data-cities*='|{q}|'])").click()
+        if page.is_visible("#flag-pop"):
+            page.locator("#flag-pop").get_by_role("menuitem", name=place, exact=True).click()
+    else:
+        page.click("#where")
+        page.locator("#place-list").get_by_role("menuitem", name=place, exact=True).click()
     page.wait_for_timeout(500)
+
+
+def where_text(page):
+    """今の場所として画面に見えている文字。広い画面は印の付いた国旗の国名と操作板の見出し、狭い画面は場所のボタン。"""
+    if page.is_visible("#flagbar"):
+        cur = page.locator("#flagbar button[aria-current=true]")
+        return (cur.get_attribute("aria-label") if cur.count() else "") + " " + page.inner_text("#country-label")
+    return page.inner_text("#where")
 
 
 def pick(page, layer_id):
@@ -370,7 +384,9 @@ with sync_playwright() as p:
     check("E1 対象外の国ではお知らせを出す",
           page.is_visible("#msg") and "日本・スイス・フランス" in page.inner_text("#msg"))
     check("E1 対象外の国ではスライダーを止める", page.is_disabled("#era"))
-    check("E1 対象外では場所のボタンに「対象外の場所」と出す", "対象外" in page.inner_text("#where"))
+    # 広い画面は場所のボタンが無いので、どの国旗にも印が無いこと・お知らせが国旗を指すことを見る（2026-12-11 国旗をバーへ）
+    check("E1 対象外では、どの国旗にも印が付かず、お知らせは上の国旗を指す",
+          page.locator("#flagbar button[aria-current=true]").count() == 0 and "上の国旗から" in page.inner_text("#msg"), page.inner_text("#msg"))
     shot(page, "out_of_area_newyork")
     go(page, "パリ")
     check("E1 対象の国へ戻ると写真が出る", st(page)["layer"] == "fr_current", str(st(page)))
@@ -541,8 +557,8 @@ with sync_playwright() as p:
 
     page = new_page(browser, en=True, locale="en-US")
     s = st(page)
-    check("L1 場所・年・題名が英語", "Japan" in page.inner_text("#where") and page.inner_text("#era-name") == "Latest"
-          and "Historical aerial photos" in page.title(), page.inner_text("#where"))
+    check("L1 場所・年・題名が英語", "Japan" in where_text(page) and page.inner_text("#era-name") == "Latest"
+          and "Historical aerial photos" in page.title(), where_text(page))
     check("L1 画面に日本語が残っていない", not japanese_left(page), "".join(japanese_left(page)))
     check("L1 言葉のボタンは「日本語」で、日本語のページへのリンク",
           page.inner_text("#lang") == "日本語" and page.get_attribute("#lang", "hreflang") == "ja", page.get_attribute("#lang", "href"))
@@ -552,7 +568,7 @@ with sync_playwright() as p:
     check("L1 濃さの見出し（Opacity）が枠からはみ出さない", eye[0] >= eye[2] and eye[1] <= eye[3], str(eye))
     shot(page, "en_tokyo")
     go(page, "Zurich")
-    check("L2 一覧の都市も英語（Zurich でスイスへ）", st(page)["country"] == "ch" and "Switzerland" in page.inner_text("#where"))
+    check("L2 一覧の都市も英語（Zurich でスイスへ）", st(page)["country"] == "ch" and "Switzerland" in where_text(page))
     pick(page, "ch_1926")
     wait_tiles(page)
     check("L2 写真が無いお知らせも英語", "There is no photo" in page.inner_text("#msg"), page.inner_text("#msg"))
@@ -572,7 +588,7 @@ with sync_playwright() as p:
     page.click("[data-kind=photo]")
     go_to(page, 40.7128, -74.006, 14)
     check("L3 対象外のお知らせも英語", "This prototype covers only" in page.inner_text("#msg")
-          and "Outside coverage" in page.inner_text("#where"), page.inner_text("#msg"))
+          and "flags at the top" in page.inner_text("#msg"), page.inner_text("#msg"))
     check("L 英語の画面でスクリプトエラーが無い", not page.errors, "; ".join(page.errors))
 
     # L4 動かしてから切り替える: 場所・種類・年を引き継いで、もう一方の言葉のページが開く（仕様 R6）
@@ -697,10 +713,112 @@ with sync_playwright() as p:
     page.wait_for_function("typeof window.__overseas === 'function'")
     page.evaluate("window.__overseasMap.setView([25.0478, 121.5170], 13)")
     page.wait_for_timeout(300)
-    check("T6 英語のページでも台北は tpe・名前は英語", st(page)["country"] == "tpe" and "Taipei" in page.inner_text("#where-name"),
-          f'{st(page)["country"]} {page.inner_text("#where-name")}')
+    check("T6 英語のページでも台北は tpe・名前は英語", st(page)["country"] == "tpe" and "Taipei" in page.inner_text("#country-label"),
+          f'{st(page)["country"]} {page.inner_text("#country-label")}')
     ok, d = brand_ok(page, BASE + "en/")
     check("N13 英語のページのロゴは英語のトップ（/en/）へ", ok, d)
+    page.close()
+
+    # ---- F 上のバーの国旗（幅 900px 以上。2026-12-11 オーナー確認）----
+    for en in (False, True):
+        tag = "英語" if en else "日本語"
+        for w in (1366, 1000, 900):
+            page = new_page(browser, en=en, locale="en-US" if en else "ja-JP", viewport={"width": w, "height": 800})
+            n = page.locator("#flagbar button").count()
+            lay = page.evaluate("""(() => { const r = s => document.querySelector(s).getBoundingClientRect();
+              const bs = [...document.querySelectorAll('#flagbar button')].map(b => b.getBoundingClientRect());
+              return { brand: r('#brand').right, right: r('#bar-right').left, first: bs[0].left, last: bs[bs.length - 1].right,
+                       bottom: Math.max(...bs.map(b => b.bottom)), barH: r('#bar').bottom,
+                       scroll: document.getElementById('flagbar').scrollWidth - document.getElementById('flagbar').clientWidth,
+                       names: [...document.querySelectorAll('#flagbar .fb-name')].some(e => e.checkVisibility()) }; })()""")
+            check(f"F1 {tag} {w}px: 上のバーに国旗が9つ並び、ロゴ・右の操作と重ならず、バーの中に収まる",
+                  n == 9 and lay["first"] >= lay["brand"] and lay["last"] <= lay["right"] and lay["scroll"] <= 0 and lay["bottom"] <= lay["barH"]
+                  and page.evaluate("document.documentElement.scrollWidth") <= w, f"{n} {lay}")
+            check(f"F1 {tag} {w}px: 操作板には場所のボタンを出さない（国旗と二重にしない）",
+                  page.is_hidden("#places-group") and page.is_visible("#era"))
+            labels = page.evaluate("[...document.querySelectorAll('#flagbar button')].map(b => b.getAttribute('aria-label'))")
+            check(f"F1 {tag} {w}px: 国旗ごとに国名を読み上げられる", all(labels) and ("Japan" if en else "日本") in labels, str(labels))
+            if w == 1366:
+                check(f"F1 {tag} 1366px: 国名を旗の下に出す", lay["names"])
+                cur = page.locator("#flagbar button[aria-current=true]")
+                check(f"F2 {tag}: 今いる国（日本）の旗に印", cur.count() == 1 and cur.get_attribute("data-flag") == "jp")
+                # 街が1つの国は押すとすぐ移る
+                page.click("#flagbar [data-flag=ch]")
+                page.wait_for_timeout(500)
+                check(f"F2 {tag}: 街が1つの国（スイス）は旗を押すとすぐ移り、印も移る",
+                      st(page)["country"] == "ch" and page.is_hidden("#flag-pop")
+                      and page.get_attribute("#flagbar button[aria-current=true]", "data-flag") == "ch", str(st(page)["country"]))
+                # 街が2つ以上の国は、旗の下に街の一覧を重ねる
+                era_before = page.locator("#era").bounding_box()
+                page.click("#flagbar [data-flag=us]")
+                pop = page.locator("#flag-pop").bounding_box()
+                ub = page.locator("#flagbar [data-flag=us]").bounding_box()
+                items = page.locator("#flag-pop").get_by_role("menuitem").count()
+                check(f"F3 {tag}: アメリカの旗で街の一覧（4つ）が旗の下に出て、画面に収まる",
+                      page.is_visible("#flag-pop") and items == 4 and pop["y"] >= ub["y"] + ub["height"] and pop["x"] >= 0
+                      and pop["x"] + pop["width"] <= w and page.get_attribute("#flagbar [data-flag=us]", "aria-expanded") == "true", f"{items} {pop} {ub}")
+                check(f"F3 {tag}: 一覧を開いても年のバーは動かない（重ねて出す）", page.locator("#era").bounding_box() == era_before)
+                shot(page, f"flagbar_{'en' if en else 'ja'}_us")
+                page.locator("#flag-pop").get_by_role("menuitem", name="Hartford, CT" if en else "ハートフォード", exact=True).click()
+                page.wait_for_timeout(500)
+                check(f"F3 {tag}: 街を選ぶと移って一覧が閉じる", st(page)["country"] == "us_ct" and page.is_hidden("#flag-pop")
+                      and page.get_attribute("#flagbar [data-flag=us]", "aria-expanded") == "false", str(st(page)["country"]))
+                page.click("#flagbar [data-flag=de]")
+                page.mouse.click(700, 600)
+                check(f"F4 {tag}: 一覧の外（地図）を触ると閉じる", page.is_hidden("#flag-pop"))
+                page.click("#flagbar [data-flag=de]")
+                page.keyboard.press("Escape")
+                check(f"F4 {tag}: Esc で閉じる", page.is_hidden("#flag-pop"))
+                page.click("#flagbar [data-flag=de]")
+                page.click("#flagbar [data-flag=be]")
+                check(f"F4 {tag}: 別の旗を押すと一覧がその国に替わる",
+                      page.is_visible("#flag-pop") and page.locator("#flag-pop").get_by_role("menuitem").count() == 2)
+                page.click("#flagbar [data-flag=be]")
+                check(f"F4 {tag}: 同じ旗をもう一度押すと閉じる", page.is_hidden("#flag-pop"))
+                # キーボードだけでも選べる
+                page.focus("#flagbar [data-flag=tw]")
+                page.keyboard.press("Enter")
+                page.wait_for_timeout(200)
+                page.keyboard.press("Enter")   # 開いたら1つ目の街に焦点が移っている
+                page.wait_for_timeout(500)
+                check(f"F4 {tag}: キーボード（Enter 2回）で台湾の1つ目の街へ移れる", st(page)["country"] == "tpe", str(st(page)["country"]))
+            if w == 900:
+                shot(page, f"flagbar_{'en' if en else 'ja'}_900")
+            check(f"F {tag} {w}px: スクリプトエラーが無い", not page.errors, "; ".join(page.errors[:3]))
+            page.close()
+
+    # 幅 760px（タブレット・狭い窓）は「場所を変える」のまま。一覧は操作板の中に広げず、地図の上に重ねる
+    page = new_page(browser, viewport={"width": 760, "height": 800})
+    era_before = page.locator("#era").bounding_box()
+    check("F5 幅 760px では国旗を並べず、場所のボタンを出す", page.is_hidden("#flagbar") and page.is_visible("#where"))
+    page.click("#where")
+    lb = page.locator("#place-list").bounding_box()
+    wb = page.locator("#where").bounding_box()
+    check("F5 一覧を開いても年のバーは動かず、一覧は場所のボタンの下に重なり、画面に収まる",
+          page.locator("#era").bounding_box() == era_before and lb["y"] >= wb["y"] + wb["height"] and lb["y"] + lb["height"] <= 800
+          and lb["x"] + lb["width"] <= 760, f"{lb} {wb}")
+    shot(page, "place_list_760")
+    page.locator("#place-list").get_by_role("menuitem", name="パリ", exact=True).click()
+    page.wait_for_timeout(500)
+    check("F5 都市を選ぶと移って閉じる", st(page)["country"] == "fr" and page.is_hidden("#place-list"), str(st(page)["country"]))
+    # 窓を広げると国旗に、狭めると場所のボタンに戻る（開いていた一覧は閉じる）
+    page.click("#where")
+    page.set_viewport_size({"width": 1200, "height": 800})
+    page.wait_for_timeout(300)
+    check("F6 窓を広げると国旗に切り替わり、開いていた一覧は閉じる",
+          page.is_visible("#flagbar") and page.is_hidden("#places-group") and page.is_hidden("#place-list")
+          and page.get_attribute("#flagbar button[aria-current=true]", "data-flag") == "fr")
+    page.click("#flagbar [data-flag=es]")
+    page.set_viewport_size({"width": 760, "height": 800})
+    page.wait_for_timeout(300)
+    check("F6 窓を狭めると場所のボタンに戻り、国旗の一覧は閉じる",
+          page.is_hidden("#flagbar") and page.is_visible("#where") and page.is_hidden("#flag-pop") and "フランス" in page.inner_text("#where"))
+    go_to(page, 40.7128, -74.006, 14)
+    check("F7 狭い画面の対象外のお知らせは「場所を変える」を指す", "「場所を変える」から" in page.inner_text("#msg"), page.inner_text("#msg"))
+    page.set_viewport_size({"width": 1200, "height": 800})
+    page.wait_for_timeout(300)
+    check("F7 広げるとお知らせが「上の国旗から」に替わる", "上の国旗から" in page.inner_text("#msg"), page.inner_text("#msg"))
+    check("F スクリプトエラーが無い（760px）", not page.errors, "; ".join(page.errors[:3]))
     page.close()
 
     # ---- U アメリカ（2026-12-10 確認用ページで試し、同日オーナー確認で本番へ。確認用ページは消した）----
