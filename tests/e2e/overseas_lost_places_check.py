@@ -347,7 +347,14 @@ with sync_playwright() as p:
               not overlap(boxes["#brand"], boxes[".lost-chip"]) and not overlap(boxes[".lost-chip"], boxes["#lang"]), str(boxes))
         href = page.eval_on_selector("#brand", "el => el.href")
         check(f"O12 {label}：バーのロゴでトップページへ", href == BASE and page.is_visible("#brand span"), href)
-        under = {sel: page.locator(sel).bounding_box() for sel in ["#map", "#where", ".leaflet-control-zoom", "#opacity-control"]}
+        # 2026-12-11 幅 900px 以上は場所のボタンの代わりに、バーの中に国旗が並ぶ。国旗もロゴ・スイッチと重ならないこと
+        if page.is_visible("#flagbar"):
+            fb = page.locator("#flagbar").bounding_box()
+            check(f"O12 {label}：国旗はバーの中で、ロゴ・スイッチ・言葉のボタンと重ならない",
+                  fb["y"] >= bar["y"] and fb["y"] + fb["height"] <= bar["y"] + bar["height"]
+                  and not any(overlap(fb, x) for x in boxes.values()), f"{fb} {boxes}")
+        under = {sel: page.locator(sel).bounding_box() for sel in ["#map", "#where", ".leaflet-control-zoom", "#opacity-control"]
+                 if page.is_visible(sel)}
         low = [k for k, b in under.items() if b["y"] < bar["y"] + bar["height"] - 1]
         check(f"O12 {label}：地図・場所のボタン・ズーム・濃さはバーの下", not low, str(under))
         pb = page.locator("#panel").bounding_box()
