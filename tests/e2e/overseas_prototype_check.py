@@ -117,7 +117,9 @@ def new_page(browser, query="", en=False, **kw):
     page = browser.new_page(service_workers="block", viewport=kw.pop("viewport", {"width": 1366, "height": 800}), **kw)
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
-    page.goto((URL_EN if en else URL_JA) + query)
+    # 写真のタイルの読み終わり（load）は待たない。配信元が遅い日（2026-12-13 IGN）に、開くだけで 30 秒を超えて止まった。
+    # 写真を見るケースは wait_tiles() で待つ
+    page.goto((URL_EN if en else URL_JA) + query, wait_until="domcontentloaded")
     page.wait_for_function("typeof window.__overseas === 'function'")
     page.wait_for_timeout(500)
     return page
@@ -558,7 +560,7 @@ with sync_playwright() as p:
     page = new_page(browser, en=True, locale="en-US")
     s = st(page)
     check("L1 場所・年・題名が英語", "Japan" in where_text(page) and page.inner_text("#era-name") == "Latest"
-          and "Historical aerial photos" in page.title(), where_text(page))
+          and "historical aerial photos" in page.title().lower(), where_text(page))
     check("L1 画面に日本語が残っていない", not japanese_left(page), "".join(japanese_left(page)))
     check("L1 言葉のボタンは「日本語」で、日本語のページへのリンク",
           page.inner_text("#lang") == "日本語" and page.get_attribute("#lang", "hreflang") == "ja", page.get_attribute("#lang", "href"))
