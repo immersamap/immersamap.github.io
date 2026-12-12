@@ -50,10 +50,32 @@ flowchart LR
 |---|---|
 | `robots` | `index,follow`（試作の `noindex` を外す） |
 | canonical | 自分の URL |
-| hreflang | `ja`・`en`・`x-default`（日本語）を、日英の組で互いに書く |
-| title・description・OGP | 言葉ごとに書く。英語トップは `og:locale=en_US` |
-| 構造化データ | 英語トップに英語の WebSite・WebApplication・FAQPage（画面の英語の質問と一致させる）。日本語トップは今のまま |
-| `sitemap.xml` | `/overseas/`・`/en/`・`/en/overseas/` を足す |
+| hreflang | `ja`・`en`・`x-default` を、日英の組で互いに書く。`x-default` は**英語**（日本語でも英語でもない人には英語の方が読める。2026-12-13 に日本語から変えた） |
+| title・description・OGP | 言葉ごとに書く。英語は `og:locale=en_US`・共有画像は英語の `ogp_en.png`（`tools/make_ogp_en.py` で作る。2026-12-13）。英語の地図のタイトルは検索される言葉を先に「Historical Aerial Photos & Old Maps: US, Europe, Taiwan, Japan \| ImmersaMap」 |
+| 構造化データ | 英語トップに英語の WebSite・WebApplication・FAQPage（画面の英語の質問と一致させる）。日本語トップは今のまま。海外の地図（日英）に WebApplication（2026-12-13） |
+| `sitemap.xml` | `/overseas/`・`/en/`・`/en/overseas/` を足す。2026-12-13 に州の紹介ページ3つを足した |
+
+### 州の紹介ページ（2026-12-13 オーナー確認）
+
+地図（`/en/overseas/`）は JavaScript で中身を作るので、検索エンジンが読める文章がほとんど無い。アメリカの人が探す言葉
+（「1930 aerial photos New Jersey」「historical aerial photos Hartford」）で見つけてもらうため、州ごとに英語の紹介ページを置く。
+
+```mermaid
+flowchart LR
+  G[Google 検索] --> S["/en/overseas/new-jersey/ など（文章のページ）"]
+  T["/en/ の注記"] --> S
+  O["/en/overseas/ の操作板"] --> S
+  S -->|年の表・街のボタン| M["/en/overseas/#15/緯度/経度/photo/年"]
+```
+
+| 項目 | 内容 |
+|---|---|
+| URL | `/en/overseas/delaware/`・`/en/overseas/new-jersey/`・`/en/overseas/connecticut/`（英語だけ。hreflang は書かない） |
+| 作り方 | `tools/build_state_pages.py` で作る（手で直さない）。年・範囲は `overseas/overseas.js` の USA と合わせる。見た目は `en/overseas/state.css` |
+| 中身 | 見出し・説明・地図を開くボタン・街のボタン（いちばん古い州全体の年で開く）・年の表（種類・範囲。年ごとに地図を開く）・使い方・出典・よくある質問・ほかの州 |
+| 地図へのリンク | 地図の `#ズーム/緯度/経度/photo/年`。範囲が一部だけの年（ニュージャージー 1920・1970・1977年）は、写っている街（アトランティックシティ）で開く。「最新」の行は 2026 で開く（実際の年だと 1つ前の年と同じ近さで古い方が選ばれる州がある） |
+| 構造化データ | WebPage（about: State）・BreadcrumbList・FAQPage（画面の質問と同じ） |
+| 写真の画像は載せない | 配信元の写真をページに画像として置くと、使い方の条件（ニュージャージー・コネチカット）を確かめ直す必要がある。共有画像は文字だけの `ogp_en.png` |
 
 ### フランスの古地図
 

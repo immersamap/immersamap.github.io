@@ -10,6 +10,7 @@
 | 物語追体験 | `/okunohosomichi/`, `/ryoma/` |
 | 海外の空中写真・古地図（試作の表示のまま公開） | `/overseas/`, `/en/overseas/`（JS・CSS は `overseas/` に1つ。写真を残す Service Worker `overseas/sw.js`・`en/overseas/sw.js`） |
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
+| アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`（`tools/build_state_pages.py` で作る。手で直さない） |
 
 - 公開URL: https://immersamap.github.io/
 - リポジトリ: https://github.com/immersamap/immersamap.github.io （Organization `immersamap`／**Public**）
@@ -29,6 +30,7 @@
 - **ローカルで Web サーバーは立てない**（2026-10-27）。自動テストは HTML を `file://` で直接開いて流す（`tests/e2e/*.py`）。
   ユーザーが画面で確かめるものは、**どこからもリンクしないページ（`noindex`）として公開サイトに置き、直アドレスで見てもらう**。置く前に、既存ページ・`sitemap.xml` を変えていないことを確かめる
 - **英語版は `/en/` に置き、言葉はページ（URL）で決める**（2026-10-27）。ブラウザの言葉で自動に切り替え・転送しない（日本語の検索順位が落ちる）。日英のページには canonical と hreflang（ja・en・x-default）を互いに書く
+- 日英の組の `x-default` は英語のページ（2026-12-13。日本語でも英語でもない人向け）。アメリカの年を足したら `tools/build_state_pages.py` も直して流し直す
 - `/en/` 配下は1階層深い。画像・リンクは相対パスで書き、`tests/e2e/release_pages_check.py` の R1 で確かめる
 - フランスの古地図（カッシーニ図・参謀本部図）は、利用条件を IGN に確認できるまで載せない（2026-10-27）
 

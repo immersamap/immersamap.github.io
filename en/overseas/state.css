@@ -1,0 +1,26 @@
+/* アメリカの州の紹介ページ（/en/overseas/<州>/。tools/build_state_pages.py で作る） */
+[hidden]{display:none !important;}
+:root{--text:#1a1a1a;--muted:#5c5c5c;--border:#e5e5e5;--bg-alt:#f6f6f4;--accent:#1a1a1a;}
+*{box-sizing:border-box;}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);line-height:1.7;background:#fff;}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:14px 20px;border-bottom:1px solid var(--border);}
+header .brand{font-weight:600;color:var(--text);text-decoration:none;}
+header nav{font-size:13px;color:var(--muted);}
+header nav a{color:inherit;}
+main{max-width:760px;margin:0 auto;padding:24px 20px 40px;}
+h1{font-size:clamp(26px,5vw,36px);line-height:1.25;margin:8px 0 12px;}
+h2{font-size:20px;margin:36px 0 10px;}
+h3{font-size:16px;margin:18px 0 4px;}
+.lead{font-size:17px;color:#333;}
+a{color:#0b57d0;}
+a.cta{display:inline-block;margin:8px 0;padding:12px 20px;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;}
+a.cta:hover{background:#333;}
+.towns{display:flex;flex-wrap:wrap;gap:8px;padding:0;list-style:none;}
+.towns a{display:inline-block;padding:8px 12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-alt);color:var(--text);text-decoration:none;}
+.towns a:hover{border-color:#999;}
+.note{font-size:14px;color:var(--muted);}
+table{width:100%;border-collapse:collapse;font-size:15px;}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);}
+thead th{font-size:13px;color:var(--muted);font-weight:500;}
+footer{border-top:1px solid var(--border);padding:16px 20px;font-size:13px;color:var(--muted);text-align:center;}
+footer a{color:inherit;}
