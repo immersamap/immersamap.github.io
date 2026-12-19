@@ -1,6 +1,6 @@
 # 日本の歴史地図（設計）
 
-仕様は `docs/spec/history_map.md` にある。
+仕様は `docs/spec/history_map.md` にある。2026-12-19 の3回目で、見た目（ImmersaMap のトップと同じ）・年表のつまみ・すべての城・OpenStreetMap に変えた。
 
 ## 構成
 
@@ -9,39 +9,50 @@ flowchart LR
   TSV[tools/history_points.tsv<br>手で書く] --> B[tools/build_history_points.py]
   WP[(日本語版 Wikipedia API<br>記事名→Wikidata の id)] --> B
   WD[(Wikidata API<br>座標 P625)] --> B
+  SQ[(Wikidata SPARQL<br>日本の城 6 種類)] --> C[tools/build_history_castles.py]
+  WP2[(日本語版 Wikipedia<br>概要欄・100名城の表)] --> C
+  C --> CTSV[tools/history_castles.tsv<br>リポジトリに残す]
+  C --> CACHE[tools/.cache/castle_infobox.json<br>概要欄の控え]
+  CTSV --> B
   B -->|検査に通ったら| PJ[history/points.js<br>window.HISTORY]
-  B --> DIFF[tools/.cache/history_coord_diff.tsv<br>座標の離れ方]
+  B -->|検査に通ったら| CJ[history/castles.js<br>window.HISTORY_CASTLES]
   subgraph トップ /history/
-    T[index.html] --> PJ
-    T --> TJ[top.js<br>件数・時代の一覧]
+    T[index.html] --> PJ & CJ
+    T --> TJ[top.js<br>下帯の数]
+    T --> IMG[images/sekiryu_map*.jpg<br>古い日本地図]
   end
   subgraph 地図 /history/map/
-    H[index.html] --> PJ
+    H[index.html] --> PJ & CJ
     H --> JS[history.js]
     H --> CSS[history.css]
-    H --> LF[Leaflet 1.9.4<br>cdnjs]
-    JS --> GSI[(国土地理院 淡色地図)]
+    H --> LF[Leaflet 1.9.4・markercluster 1.5.3<br>cdnjs]
+    JS --> OSM[(OpenStreetMap の絵<br>tile.openstreetmap.org)]
     JS --> GEO[(端末の位置情報<br>navigator.geolocation)]
   end
-  T -->|地図を開く / ?cat= / ?era= / #p=| H
+  T -->|地図をひらく / 前の #p=| H
 ```
 
 | ファイル | 役目 |
 |---|---|
-| `history/index.html`・`top.css`・`top.js` | トップ。`noindex`。前のアドレス `#p=` を地図へ送る |
+| `history/index.html`・`top.css`・`top.js` | トップ（1画面。ImmersaMap のトップと同じ色・書体・並び）。`noindex`。前のアドレス `#p=` を地図へ送る |
+| `history/images/sekiryu_map.jpg`（2000px）・`_1280.jpg` | トップの背景。`srcset` で幅に合わせて選ぶ。出どころは `tools/history_image_sources.md` |
 | `history/map/index.html` | 地図の骨組み。`noindex` |
-| `history/map/history.css` | 見た目。760px 以下で地図を上・一覧を下にし、種類・時代のボタンを横に送る |
-| `history/map/history.js` | 地図・一覧・絞り込み（種類・時代・言葉）・説明・アドレス・現在地 |
-| `history/points.js` | データ（トップと地図で共有）。作る道具で作り、手で直さない |
-| `tools/history_points.tsv` | データの元 |
-| `tools/build_history_points.py` | 検査してデータを作る |
+| `history/map/history.css` | 見た目（黒地・金・明朝）。760px 以下で地図を上・一覧を下にし、種類のボタンを横に送る |
+| `history/map/history.js` | 地図・一覧・絞り込み（種類・年代・言葉）・説明・アドレス・現在地 |
+| `history/points.js` | 出来事などのデータ（トップと地図で共有）。作る道具で作り、手で直さない |
+| `history/castles.js` | 城のデータ。作る道具で作り、手で直さない |
+| `tools/history_points.tsv` | 出来事のデータの元（手で書く） |
+| `tools/history_castles.tsv` | 城のデータの元（`build_history_castles.py` が書く） |
+| `tools/build_history_castles.py` | Wikidata・Wikipedia から城を集める |
+| `tools/build_history_points.py` | 両方の表を検査してデータを作る |
 
-## データの形（points.js）
+## データの形
 
 ```mermaid
 classDiagram
   class HISTORY {
     eras: Era[]
+    cats: Cat[]
     points: Point[]
   }
   class Era {
@@ -68,16 +79,57 @@ classDiagram
     wiki: string
     desc: string
   }
+  class CastleRow {
+    0 qid: string
+    1 year: int|null
+    2 approx: bool
+    3 title: string
+    4 place: string
+    5 lat: float
+    6 lng: float
+    7 wiki: string
+    8 desc: string
+    9 rank: ""|日本100名城|続日本100名城
+  }
   HISTORY "1" o-- "*" Era
   HISTORY "1" o-- "*" Cat
   Point --> Cat : cats ⊂ Cat.id
   HISTORY "1" o-- "*" Point
   Point --> Era : era = Era.id
+  CastleRow ..> Point : 読み込むとき Point の形にする（cats=[castle]、era は年から）
 ```
 
-- 点は年の順に並べる。同じ年の点は id の順
+- 城は名前つきの形より小さい「配列の配列」で書く（1,832 件で約 480 KB）
+- 読み込むと、出来事と城を1つの並び（`POINTS`）にまとめる
+  - 年の順に並べる。同じ年は id の順。年の分からない城は最後
+  - 城の時代は年から決める（境目の年は前の時代。例 1600年は安土桃山）。年が無ければ「年代不明」（灰色）
 - 時代の色は、ほぼ時代の順に土色→緑→青→紫→赤→橙と移る
-  - 15色を見分けるのは難しい。そのため色は目安にとどめ、時代はボタン・一覧・説明の文字で示す
+  - 15色を見分けるのは難しい。そのため色は目安にとどめ、時代は年表・一覧・説明の文字で示す
+
+## 城を集める（tools/build_history_castles.py）
+
+```mermaid
+sequenceDiagram
+  participant T as 道具
+  participant Q as Wikidata SPARQL
+  participant W as 日本語版 Wikipedia
+  participant F as ファイル
+  T->>Q: 種類が6つのどれかで位置のあるもの（120秒で打ち切り）
+  Q-->>T: qid・座標・記事名（1,919 件）
+  T->>T: 1,000 件未満なら取り損ねとみなして止める
+  T->>F: 概要欄の控えを読む（--refresh で取り直す）
+  T->>W: 控えに無い記事の本文（50件ずつ・2秒あける）
+  T->>F: 控えを .part に書いてから入れ替える
+  T->>W: 「日本100名城」「続日本100名城」の表
+  T->>T: 概要欄から年・説明・場所。出来事の表と同じ記事は外す
+  T->>F: tools/history_castles.tsv
+```
+
+- 種類：日本の城 Q92026・日本の城跡 Q66361052・山城 Q15710038・グスク Q1044204・陣屋 Q908908・チャシ Q5087265
+- 日本語版 Wikipedia の記事が無いものは入れない（説明が作れない）
+- 概要欄は「日本の城郭概要表」で、項目名が英語（`build_y`・`builders` など。2026-12-19 に確かめた）。日本語の項目名の概要欄も読む
+- 所在地の欄は無いことが多い。そのときは書き出しの「〜は、宮城県仙台市…」から都道府県＋市町村を拾う
+- 年の読み方・名城の印・説明の作り方は仕様の「城のデータ」のとおり
 
 ## 画面の状態
 
@@ -85,21 +137,34 @@ classDiagram
 stateDiagram-v2
   [*] --> 全件: #p 無し
   [*] --> 選択中: #p=実在する id
-  全件 --> 絞り込み中: 時代 / 言葉
-  絞り込み中 --> 全件: すべて / 言葉を消す
+  全件 --> 絞り込み中: 種類 / 年表 / 言葉
+  絞り込み中 --> 全件: すべて / 両端 / 言葉を消す
   全件 --> 選択中: 一覧・点を押す
   絞り込み中 --> 選択中: 一覧・点を押す
   選択中 --> 選択中: 前・次 / 別の点
   選択中 --> 絞り込み中: 絞り込みで選んだ点が消えた（説明を閉じ、#p を消す）
 ```
 
-状態は `state = { era, cats, q, sel, here, moved }`。
+状態は `state = { cats, from, to, q, sel, here, moved }`。
 - `cats` は選んだ種類の集合。最初は全部
+- `from`・`to` は年表のつまみの位置（0〜1000）。0 と 1000 なら「すべて」で、年の分からない場所も出す
+  - 位置と西暦は、折れ線（`KNOTS`）で行き来する。昔ほど詰める
+
+    | 位置 | 0 | 80 | 170 | 270 | 400 | 610 | 830 | 1000 |
+    |---|---|---|---|---|---|---|---|---|
+    | 西暦 | 前40000 | 前1000 | 250 | 710 | 1185 | 1573 | 1868 | 2030 |
+
+  - 出す年は丸める（前1000より前は1000年、紀元前は100年、紀元後は10年単位）
 - `here` は分かった現在地
 - `moved` は人が地図に触ったか。pointerdown・wheel・keydown・touchstart で立てる
   - Leaflet の zoomstart は、プログラムで動かしたときも遅れて来るので使わない
-- 絞り込みを変えると、アドレスの `?cat=`・`?era=` も書き換える（replaceState）
-- 絞り込むと `apply()` が見える点（`visible`）を計算し直し、一覧を描き直して、地図の点を出したり消したりする
+- 絞り込みを変えると、アドレスの `?cat=`・`?from=`・`?to=` も書き換える（replaceState）
+- 絞り込むと `apply()` が見える点（`visible`）を計算し直し、まとめの層（markercluster）に入れ直し、一覧を描き直す
+  - **地図の位置・縮尺は変えない**（fitBounds を呼ばない。2026-12-19 オーナー要望。テスト F1）
+  - つまみを動かしている間は 80 ms 待ってまとめて `apply()` する
+- 一覧（`renderList()`）は `visible` のうち地図に見えている範囲（2% 広げる）の最初の 150 件
+  - 地図を動かし終えた（moveend）ら 120 ms 待って描き直す
+  - 言葉で探しているときは範囲で切らない
 - 何かを選ぶと `select()` が説明を出し、点を大きくし、アドレスを `#p=` にする
 
 ## 選んだときの流れ
@@ -111,19 +176,20 @@ sequenceDiagram
   participant S as select()
   participant M as 地図
   participant A as アドレス
-  U->>L: 出来事を押す
+  U->>L: 場所を押す
   L->>S: select(id, from=list)
   S->>S: 説明に文字を入れる（textContent）
   S->>M: 前の点を戻し、この点を大きく・前へ
-  S->>M: flyTo（ズーム 9 以上）
+  S->>M: flyTo（ズーム 12 以上。まとめがばらける）
   S->>A: replaceState #p=id（履歴を増やさない）
   S->>L: 印（aria-current）を付ける・説明が見えるよう送る
 ```
 
-`#p=` で開いたとき（`instant`）は、次のように動く。
-- 地図は `setView` でアニメーション無しで置く
-  - `flyTo` の duration 0 は、拡大の途中のまま止まった（2026-12-19。テスト H8・H9）
-- 一覧はスクロールさせない。上の時代のボタンが隠れるため
+- 地図の点を押したとき（`from=map`）は地図を動かさない
+- `#p=` で開いたとき（`instant`）は、次のように動く
+  - 地図は `setView` でアニメーション無しで置く
+    - `flyTo` の duration 0 は、拡大の途中のまま止まった（2026-12-19。テスト H8・H9）
+  - 一覧はスクロールさせない。上の種類のボタンと年表が隠れるため
 
 ## 現在地
 
@@ -132,12 +198,12 @@ sequenceDiagram
   participant P as ページ
   participant G as 位置情報
   participant M as 地図
-  P->>M: 見える点が全部入るように合わせる（アニメーション無し）
+  P->>M: 日本の本土に合わせる（アニメーション無し）
   P->>G: getCurrentPosition（10秒で打ち切り・1分以内の値で可）
   alt 分かった・日本の中
     G-->>P: 緯度経度・誤差
     P->>M: 青い点・誤差の輪（3 km まで）
-    opt #p 無し・絞り込みで来ていない・人が触っていない
+    opt #p 無し・人が触っていない
       P->>M: setView（ズーム10）
     end
   else 日本の外
@@ -148,7 +214,8 @@ sequenceDiagram
   end
 ```
 
-- 開いたときに点へ合わせる fitBounds は、アニメーションを付けない
+- 絞り込みのアドレスで来たときも寄る（絞り込みが地図を動かさなくなったため。テスト G3）
+- 開いたときの合わせは、アニメーションを付けない
   - スマホでは合わせる途中に現在地が届き、寄せた位置がアニメーションの終わりに上書きされた（2026-12-19。テスト G1）
 - 現在地ボタンは Leaflet の操作部品（`L.Control`）で、拡大・縮小の下に置く
   - `role="button"`・`aria-label="現在地を表示"` を付ける
@@ -156,23 +223,47 @@ sequenceDiagram
 
 ## 画面の配置
 
+```mermaid
+flowchart TB
+  subgraph PC[761px 以上]
+    direction LR
+    M1[地図<br>数字の丸・点] --- P1[右 390px<br>種類 / 年表 / 言葉<br>説明（上に貼り付く）<br>一覧]
+  end
+  subgraph SP[760px 以下]
+    direction TB
+    M2[地図 46%] --- P2[種類（横に送る）<br>年表<br>言葉<br>説明<br>一覧]
+  end
+```
+
 | 幅 | 配置 |
 |---|---|
-| 761px 以上 | 地図（左）＋一覧（右 380px）。説明は一覧の上に貼り付く（sticky） |
-| 760px 以下 | 地図（上・画面の 46%、最低 220px）＋一覧（下）。時代のボタンは1列で横に送る。選ぶと説明まで送る |
+| 761px 以上 | 上の帯（題）＋地図（左）＋右 390px（種類・年表・言葉・説明・一覧）。説明は貼り付く（sticky） |
+| 760px 以下 | 地図（上・画面の 46%、最低 220px）＋下。種類のボタンは1列で横に送る。選ぶと説明まで送る |
+
+トップは1画面（`100svh`）。背景の古地図に、左から黒の濃淡を重ねて文字を読みやすくする。スマホでは下から重ね、地図の絵が上に見える。
 
 ## 異常系の対処
 
 | 起きること | 対処 | テスト |
 |---|---|---|
-| 背景の地図（国土地理院）が来ない（5xx・つながらない） | 1枚も来ないまま 6 枚失敗したら「背景の地図を読み込めません。点と一覧はそのまま使えます」と出す。点・一覧・説明は動く | H10 |
-| Leaflet（CDN）が来ない | `window.L` が無ければ地図を作らず、「地図を読み込めませんでした」と出す。一覧・絞り込み・説明・前後は動く | H11 |
-| データ（points.js）が来ない・壊れている | 「データを読み込めませんでした」と出して、そこで止める。エラーで落ちない | H12 |
+| 背景の地図（OpenStreetMap）が来ない（5xx・つながらない） | 1枚も来ないまま 6 枚失敗したら「背景の地図を読み込めません。点と一覧はそのまま使えます」と出す。点・一覧・説明は動く | H10 |
+| Leaflet・markercluster（CDN）が来ない | `window.L` が無ければ地図を作らず、「地図を読み込めませんでした」と出す。一覧（全体から 150 件）・絞り込み・説明・前後は動く。markercluster だけ無ければ、まとめずに普通の層で出す | H11 |
+| 出来事のデータ（points.js）が来ない・壊れている | 「データを読み込めませんでした」と出して、そこで止める。エラーで落ちない | H12 |
+| 城のデータ（castles.js）だけ来ない | 出来事だけで動く | H12 |
 | アドレスの `#p=` がおかしい | 形（`[\w-]+`）と実在する id の両方に合うときだけ使う。合わなければ無視して普通に開く | H8 |
+| アドレスの `?cat=`・`?era=`・`?from=`・`?to=` がおかしい | 実在する種類・時代、整数の年だけ使う。無ければ全部で開く | C4 |
 | 絞り込みで選んだ点が消えた | 説明を閉じ、`#p` を消す | H6 |
+| 年代で絞ると年の分からない城が消える | 隠れた数を年表の下に出す | Y1 |
+| つまみを入れ替わる向きに動かした | 動かした側がもう一方を押す | Y2 |
+| トップで points.js・castles.js が来ない | 数は HTML に書いた値のまま。地図へのリンクは使える | T4 |
+| トップの背景の画像が来ない | 黒地のまま、文字とリンクは読める | T4 |
 | 作る道具：Wikipedia・Wikidata が 429・5xx | 3回（5・15・45秒あける。`Retry-After` があればそれに従う）やり直す。だめなら例外で止め、書き出さない | D6 |
+| 城を集める道具：SPARQL が 429・5xx・つながらない | 3回（10・30・60秒。`Retry-After` があればそれ）やり直す。1回は 120 秒で打ち切る。だめなら止める | K4 |
+| 城を集める道具：返事が少なすぎる（1,000 件未満） | 取り損ねとみなし、表を書かずに止める | K4 |
+| 城を集める道具：途中で止まった | 概要欄の控えは `.part` に書いてから入れ替える。次に動かすと控えの分は問い合わせない | — |
 | 作る道具：つながらない・遅い | 1回の問い合わせは 30 秒で打ち切る。やり直しは上と同じ | D6 |
 | 作る道具：表の間違い（時代・年・座標・重複・空・長すぎ） | 全部の行を検査して一覧で出し、1つでもあれば書き出さない | D4 |
+| 作る道具：城の表の間違い（qid の重複・座標・年 600〜1900 の外・空・名城の印・出来事との重なり・1,000 件未満） | 同じく、1つでもあれば書き出さない | K2 |
 | 作る道具：記事が無い・座標が 20 km を超えて離れる | 止める。2〜20 km は警告にして、人が確かめる | D5 |
 | 作る道具：城の年が Wikidata の創設と 15 年より離れる | 警告（説明に書いた出来事の年か、人が確かめる） | D5 |
 | 作る道具：`--fill` で埋められない（記事が無い・座標が無い・coord_article が空） | 埋められた分は表に書き、埋められない行を挙げて止める | D7 |
@@ -180,8 +271,6 @@ sequenceDiagram
 | 位置情報の仕組みが無い端末 | 開ける。ボタンで「使えません」と出す | G6 |
 | 現在地が日本の外 | 点だけ出し、地図は動かさず知らせる | G4 |
 | 現在地が届く前に人が地図を動かした | 寄らない | G7 |
-| アドレスの `?cat=`・`?era=` がおかしい | 実在するものだけ使う。無ければ全部で開く | C4 |
-| トップで points.js が来ない | 件数は「–」のまま。カードと地図へのリンクは使える | T4 |
 
 - 作る道具は手で動かすものなので、cron・常駐は無い
-- 問い合わせは 40 件ずつまとめ、2 秒あけて送る（Wikimedia の決まり）
+- 問い合わせは 40〜50 件ずつまとめ、2 秒あけて送る（Wikimedia の決まり）。User-Agent に連絡先（サイトの URL）を書く
