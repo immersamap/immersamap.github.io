@@ -37,6 +37,8 @@ TOKYO = {"latitude": 35.6812, "longitude": 139.7671}  # 東京駅
 TILES = "**/tile.openstreetmap.org/**"
 TAGS = re.compile(r"<[a-z/!]", re.I)
 PICK_ZOOM = 12
+WIKI_API = re.compile(r"https://(ja\.wikipedia|commons\.wikimedia)\.org/w/api\.php")
+NO_IMAGE = json.dumps({"query": {"pages": [{"title": "x"}]}})
 BLANK_TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4eO8aAAU5ApbVcqvQAAAAAElFTkSuQmCC")  # 1x1 の薄い灰色
 
 results = []
@@ -74,6 +76,8 @@ def open_page(browser, hash_="", viewport=(1280, 800), route=None, wait=2000, ge
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     if not real_tiles:
         page.route(TILES, lambda r: r.fulfill(status=200, body=BLANK_TILE, content_type="image/png"))
+    # 説明の画像の問い合わせ（Wikipedia・コモンズ）は、どのテストでも本物に投げない（既定は「画像なし」）
+    page.route(WIKI_API, lambda r: r.fulfill(status=200, body=NO_IMAGE, content_type="application/json"))
     for pattern, handler in route or []:  # あとから付けた route が先に効く
         page.route(pattern, handler)
     page.goto((url or URL) + hash_, wait_until="domcontentloaded")
@@ -188,8 +192,16 @@ def year_text(p):
 
 def hay(p):
     era_name = "年代不明" if p["era"] == "unknown" else ERA[p["era"]]["name"]
-    s = " ".join([p["title"], p["place"], p["desc"], era_name, year_text(p), " ".join(CAT_NAME[c] for c in p["cats"]), p.get("rank") or ""])
+    s = " ".join([p["title"], p["place"], p["desc"], era_name, year_text(p), " ".join(CAT_NAME[c] for c in p["cats"]), p.get("rank") or "",
+                  " ".join(p.get("people") or [])])
     return unicodedata.normalize("NFKC", s).lower()
+
+
+PEOPLE = {x["name"]: [unicodedata.normalize("NFKC", k).lower() for k in [x["name"]] + x["aliases"]] for x in DATA["people"]}
+
+
+def person_hit(p, name):  # history.js の matches（人物のとき）と同じ
+    return name in (p.get("people") or []) or any(len(k) >= 2 and k in hay(p) for k in PEOPLE[name])
 
 
 def ids_where(fn):
@@ -224,6 +236,10 @@ check("D4 異常: 空の題を止める", any("title が空" in e for e in bad(t
 check("D4 異常: 無い種類を止める", any("種類" in e for e in bad(cats="castle,zoo")))
 check("D4 異常: 種類が空・重複なら止める", any("種類" in e for e in bad(cats="")) and any("種類" in e for e in bad(cats="castle,castle")))
 check("D4 どの点にも種類がある・種類はどれも点を持つ", all(p["cats"] for p in POINTS) and all(any(c in p["cats"] for p in POINTS) for c in CATS))
+check("D5 異常: 一覧に無い人物を止める", any("人物" in e for e in bad(people="坂本龍馬,無名の人")))
+check("D5 人物はどれもゆかりの場所を持つ・坂本龍馬は 7 か所以上", all(any(n in (p.get("people") or []) for p in POINTS) for n in PEOPLE)
+      and sum("坂本龍馬" in p["people"] for p in POINTS) >= 7)
+check("D5 弥生・古墳（570年まで）に寺社がある（寺社で絞ると 0 件だった）", any("temple" in p["cats"] and p["year"] <= 570 for p in POINTS))
 check("D4 異常: id の重複を止める", any("重複" in e for e in bhp.check_shape([rows[0], dict(rows[0])])))
 
 # Wikipedia の返事を差し替えて、作る道具の異常系を確かめる（通信しない）
@@ -508,6 +524,190 @@ with sync_playwright() as p:
     page.fill("#q", "")
     page.wait_for_timeout(600)
     check("H3 消すと全部に戻る", vis(page) == ALL_IDS)
+
+    # ---- P 人物で探す（坂本龍馬と探すと、事件やゆかりの場所が地図に出る。2026-12-19 オーナー要望）----
+    page = open_page(browser)
+    ryoma = ids_where(lambda p: person_hit(p, "坂本龍馬"))
+    tagged = [p for p in ALL if "坂本龍馬" in (p.get("people") or [])]
+    page.fill("#q", "龍馬")
+    page.wait_for_timeout(800)
+    check("P1 別名「龍馬」で坂本龍馬に関わる場所だけ（年の順）", vis(page) == ryoma and len(ryoma) >= 7, f"{len(vis(page))}/{len(ryoma)}")
+    check("P1 近江屋・寺田屋・亀山社中・誕生地が入る", all(i in vis(page) for i in ("omiya", "teradaya", "kameyama", "ryoma_birth")))
+    check("P1 「坂本龍馬に関わる場所 N か所」と出る", page.locator("#person").is_visible()
+          and page.inner_text("#person-title").startswith(f"坂本龍馬に関わる場所 {len(ryoma)} か所"), page.inner_text("#person-title"))
+    check("P1 ゆかりの場所を年の順に線で結ぶ", page.evaluate("HISTORY_MAP.personLine()") == len(tagged)
+          and page.locator("#map path.person-line").count() == 1)
+    check("P1 人物のときは点を数字の丸にまとめない（線の先が見える）", page.evaluate("HISTORY_MAP.looseMarkers()") == len(ryoma)
+          and shown(page) == len(ryoma) and page.locator("#map .hist-cluster").count() == 0)
+    b = page.evaluate("(() => { const b = HISTORY_MAP.map.getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; })()")
+    check("P1 ゆかりの場所が全部見えるように地図を合わせる", all(b[0] <= p["lat"] <= b[2] and b[1] <= p["lng"] <= b[3] for p in tagged), str(b))
+    check("P1 一覧は人物のとき年の順", items(page) == ryoma[:150])
+    check("P1 アドレスに ?q= が残る（共有できる）", "q=%E9%BE%8D%E9%A6%AC" in page.url, page.url)
+    shot(page, "person")
+    page.fill("#q", "")
+    page.wait_for_timeout(600)
+    check("P2 消すと線と見出しが消えて全部に戻る（まとめる表示にも戻る）", vis(page) == ALL_IDS and page.locator("#person").is_hidden()
+          and page.evaluate("HISTORY_MAP.looseMarkers()") == 0 and shown(page) == len(ALL)
+          and page.evaluate("HISTORY_MAP.personLine()") == 0 and page.locator("#map path.person-line").count() == 0)
+    page.fill("#q", "坂本")
+    page.wait_for_timeout(300)
+    sug = page.locator("#suggest button")
+    check("P3 打っている途中で人物の候補が出る（「坂本」→ 坂本龍馬）", page.locator("#suggest").is_visible()
+          and sug.count() >= 1 and "坂本龍馬" in sug.first.inner_text())
+    sug.first.click()
+    page.wait_for_timeout(600)
+    check("P3 候補を押すとその人物で探す・候補は消える", page.input_value("#q") == "坂本龍馬" and vis(page) == ryoma
+          and page.locator("#suggest").is_hidden())
+    # 人物を選んでいても、種類・年代の絞り込みは効く
+    page.evaluate("HISTORY_MAP.setYears(1866, 1867)")
+    page.wait_for_timeout(500)
+    want = [i for i in ryoma if in_years(BY_ID[i], 1866, 1867)]
+    check("P4 人物＋年代で絞れる（線も絞った場所だけ）", vis(page) == want
+          and page.evaluate("HISTORY_MAP.personLine()") == sum(1 for p in tagged if in_years(p, 1866, 1867)), str(vis(page)))
+    page.evaluate("HISTORY_MAP.setYears(null, null)")
+    page.fill("#q", "信長")
+    page.wait_for_timeout(800)
+    want = ids_where(lambda p: person_hit(p, "織田信長"))
+    check("P5 「信長」で織田信長（説明に名前が出る城も入る）", vis(page) == want
+          and page.inner_text("#person-title").startswith(f"織田信長に関わる場所 {len(want)} か所"), page.inner_text("#person-title"))
+    check("P5 ページのエラーが無い", not page.errors, str(page.errors))
+    page.close()
+    page = open_page(browser, url=URL + "?q=" + "%E5%9D%82%E6%9C%AC%E9%BE%8D%E9%A6%AC", real_tiles=True, wait=3000)  # ?q=坂本龍馬
+    b = page.evaluate("(() => { const b = HISTORY_MAP.map.getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; })()")
+    check("P6 ?q=坂本龍馬 で開くと、ゆかりの場所が全部見える", page.input_value("#q") == "坂本龍馬" and vis(page) == ryoma
+          and all(b[0] <= p["lat"] <= b[2] and b[1] <= p["lng"] <= b[3] for p in tagged))
+    shot(page, "person_map")
+    page.close()
+    # 人物でない言葉：Enter で見つかった場所に地図を合わせる・「地図で全部見る」
+    page = open_page(browser)
+    page.evaluate("HISTORY_MAP.map.setView([43.06, 141.35], 11, {animate: false})")  # 札幌
+    page.fill("#q", "出島")
+    page.wait_for_timeout(500)
+    zc = zoom_center(page)
+    check("P7 打つだけでは地図を動かさない・「地図で全部見る」が出る", near(zc, 43.06, 141.35) and page.locator("#fit").is_visible())
+    page.press("#q", "Enter")
+    page.wait_for_timeout(500)
+    dj = BY_ID["dejima"]
+    check("P7 Enter で見つかった場所に地図を合わせる", page.evaluate(f"HISTORY_MAP.map.getBounds().contains([{dj['lat']}, {dj['lng']}])"))
+    page.close()
+
+    # ---- Z 当てはまる場所が無いとき、理由と戻し方を出す（弥生〜古墳で寺社が 0 件だった。2026-12-19）----
+    page = open_page(browser, url=URL + "?cat=temple&to=570")
+    want = ids_where(lambda p: "temple" in p["cats"] and in_years(p, None, 570))
+    check("Z1 寺社・570年まで（ご指摘の画面）で、古い神社が出る", vis(page) == want and "atsuta" in want and items(page), str(want))
+    page.close()
+    page = open_page(browser, url=URL + "?cat=castle&to=500")
+    pre = ids_where(lambda p: "castle" in p["cats"] and in_years(p, None, 500))
+    allc = ids_where(lambda p: in_years(p, None, 500))
+    check("Z2 （前提）城・500年までは 0 件", not pre and allc)
+    msg = page.inner_text("#empty-msg")
+    check("Z2 なぜ 0 件か（城に絞っている・すべてなら N か所）を書く", page.locator("#empty").is_visible()
+          and "「城・城跡」に絞っています" in msg and f"種類をすべてにすると {len(allc)} か所" in msg, msg)
+    acts = page.eval_on_selector_all("#empty-acts button", "bs => bs.map(b => b.textContent)")
+    check("Z2 戻すボタン（種類・年代）が出る", "種類をすべてに戻す" in acts and "年代をすべてに戻す" in acts, str(acts))
+    shot(page, "empty_reason")
+    page.click("#empty-acts button:text('種類をすべてに戻す')")
+    page.wait_for_timeout(600)
+    check("Z2 押すと種類がすべてに戻り、場所が出る", vis(page) == allc and page.locator("#empty").is_hidden() if items(page) else vis(page) == allc)
+    page.close()
+    page = open_page(browser)
+    page.fill("#q", "ｚｚｚ存在しない")
+    page.wait_for_timeout(600)
+    msg = page.inner_text("#empty-msg")
+    check("Z3 言葉で 0 件なら「言葉を消す」", "「ｚｚｚ存在しない」で探しています" in msg
+          and page.locator("#empty-acts button:text('言葉を消す')").count() == 1, msg)
+    page.click("#empty-acts button:text('言葉を消す')")
+    page.wait_for_timeout(600)
+    check("Z3 押すと言葉が消えて全部に戻る", page.input_value("#q") == "" and vis(page) == ALL_IDS)
+    page.evaluate("HISTORY_MAP.map.setView([30.0, 150.0], 9, {animate: false})")  # 海の上
+    page.wait_for_timeout(600)
+    msg = page.inner_text("#empty-msg")
+    check("Z4 見えている範囲に無いだけなら、そう書いて「地図で全部見る」", "地図に見えている範囲にはありません" in msg
+          and f"全体では {len(ALL):,} か所" in msg, msg)
+    page.click("#empty-acts button:text('地図で全部見る')")
+    page.wait_for_timeout(600)
+    check("Z4 押すと場所が見える所へ地図を合わせる", len(items(page)) > 0 and page.locator("#empty").is_hidden())
+    check("Z ページのエラーが無い", not page.errors, str(page.errors))
+    page.close()
+
+    # ---- I 説明の画像（Wikipedia の代表画像をコモンズから。作者・ライセンスつき）----
+    calls = {"wiki": 0, "commons": 0}
+    PNG = BLANK_TILE
+
+    def wiki_ok(route):
+        u = route.request.url
+        if "ja.wikipedia" in u:
+            calls["wiki"] += 1
+            name = ("Map.svg" if "%E5%AF%BA%E7%94%B0%E5%B1%8B" in u  # 寺田屋事件は図（svg）
+                    else "Seki.jpg" if "%E9%96%A2%E3%83%B6%E5%8E%9F" in u else "Honnoji.jpg")  # 関ヶ原は作者不明の写真
+            route.fulfill(status=200, content_type="application/json",
+                          body=json.dumps({"query": {"pages": [{"title": "x", "pageimage": name}]}}))
+        else:
+            calls["commons"] += 1
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"query": {"pages": [{"title": "File:Honnoji.jpg", "imageinfo": [{
+                "thumburl": "https://thumb.wikimedia.org/test/honnoji.jpg?utm_source=x", "thumbwidth": 480, "thumbheight": 320,
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:Honnoji.jpg",
+                "extmetadata": {"Artist": {"value": '<a href="https://example.com/">山田 太郎</a><img src=x onerror="window.__xss=1">' if "Seki" not in route.request.url else "Unknown authorUnknown author"},
+                                "LicenseShortName": {"value": "CC BY-SA 4.0"}}}]}]}}))
+    page = open_page(browser, route=[(WIKI_API, wiki_ok),
+                                     ("https://thumb.wikimedia.org/**", lambda r: r.fulfill(status=200, body=PNG, content_type="image/png"))])
+    search_pick(page, "本能寺の変", "honnoji")
+    page.wait_for_timeout(800)
+    check("I1 選ぶと説明に画像が出る", page.locator("#d-fig").is_visible()
+          and page.get_attribute("#d-img", "src") == "https://thumb.wikimedia.org/test/honnoji.jpg?utm_source=x", str(calls))
+    cr = page.inner_text("#d-credit")
+    check("I1 作者・ライセンス・コモンズへのリンクを添える", cr == "画像: 山田 太郎／CC BY-SA 4.0（ウィキメディア・コモンズ）"
+          and page.get_attribute("#d-credit a", "href") == "https://commons.wikimedia.org/wiki/File:Honnoji.jpg", cr)
+    check("I1 作者欄の HTML は字だけにする（中のタグを動かさない）", page.locator("#d-credit img").count() == 0
+          and not page.evaluate("window.__xss || 0"))
+    check("I1 画像の代わりの文字（alt）がある", page.get_attribute("#d-img", "alt") == "本能寺の変の写真")
+    shot(page, "image")
+    page.click("#d-close")
+    n0 = dict(calls)
+    search_pick(page, "本能寺の変", "honnoji")
+    page.wait_for_timeout(600)
+    check("I2 同じ場所をもう一度選んでも、問い合わせない（覚えておく）", calls == n0 and page.locator("#d-fig").is_visible(), str(calls))
+    search_pick(page, "寺田屋事件", "teradaya")
+    page.wait_for_timeout(800)
+    check("I3 図（svg）しか無い記事は画像を出さない", page.locator("#d-fig").is_hidden() and page.locator("#d-imgload").is_hidden())
+    search_pick(page, "関ヶ原の戦い", "sekigahara")
+    page.wait_for_timeout(800)
+    check("I8 作者欄が2度重なって来ても1つにし、「Unknown author」は作者不明と書く",
+          page.inner_text("#d-credit") == "画像: 作者不明／CC BY-SA 4.0（ウィキメディア・コモンズ）", page.inner_text("#d-credit"))
+    check("I ページのエラーが無い", not page.errors, str(page.errors))
+    page.close()
+    page = open_page(browser, route=[(WIKI_API, lambda r: r.fulfill(status=500, body="err"))])
+    search_pick(page, "本能寺の変", "honnoji")
+    page.wait_for_timeout(800)
+    check("I4 異常: Wikipedia が 500 なら画像を出さないだけ（説明は出る）", page.locator("#d-fig").is_hidden()
+          and page.locator("#d-imgload").is_hidden() and page.inner_text("#d-desc") == BY_ID["honnoji"]["desc"] and not page.errors, str(page.errors))
+    page.close()
+    page = open_page(browser, route=[(WIKI_API, lambda r: r.fulfill(status=200, body="<html>not json", content_type="text/html"))])
+    search_pick(page, "本能寺の変", "honnoji")
+    page.wait_for_timeout(800)
+    check("I5 異常: 返事が JSON でなければ画像を出さない", page.locator("#d-fig").is_hidden() and page.locator("#d-imgload").is_hidden() and not page.errors)
+    page.close()
+    held = []
+    page = open_page(browser, route=[(WIKI_API, lambda r: held.append(r))])  # 返事をしない
+    search_pick(page, "本能寺の変", "honnoji")
+    check("I6 読み込み中はそう書く", page.locator("#d-imgload").is_visible())
+    page.wait_for_timeout(8500)
+    check("I6 異常: 8 秒で返事が無ければあきらめる（説明はそのまま）", page.locator("#d-imgload").is_hidden()
+          and page.locator("#d-fig").is_hidden() and page.locator("#detail").is_visible() and len(held) >= 1)
+    page.close()
+
+    def other_host(route):
+        if "ja.wikipedia" in route.request.url:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"query": {"pages": [{"title": "x", "pageimage": "A.jpg"}]}}))
+        else:
+            route.fulfill(status=200, content_type="application/json", body=json.dumps({"query": {"pages": [{"title": "File:A.jpg", "imageinfo": [{
+                "thumburl": "https://evil.example.com/a.jpg", "descriptionurl": "https://evil.example.com/"}]}]}}))
+    page = open_page(browser, route=[(WIKI_API, other_host)])
+    search_pick(page, "本能寺の変", "honnoji")
+    page.wait_for_timeout(800)
+    check("I7 異常: コモンズ以外の画像の場所は出さない", page.locator("#d-fig").is_hidden())
+    page.close()
+    page = open_page(browser)  # 次の H4 は、何も絞っていないページで
 
     # ---- H4 一覧から選ぶ ----
     search_pick(page, "関ヶ原の戦い", "sekigahara")

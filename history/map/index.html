@@ -23,7 +23,7 @@
     <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#C9A46A" stroke-width="2.6"><path d="M14 50h36M18 50V30l14-12 14 12v20"/><path d="M26 50V38h12v12"/></g><circle cx="32" cy="27" r="3" fill="#C8483A"/></svg>
     日本の歴史地図<span class="proto">試作</span>
   </a>
-  <p id="lead"><span id="total">2,000</span> か所の歴史の場所</p>
+  <p id="lead"><span id="total">2,042</span> か所の歴史の場所</p>
 </header>
 <main id="wrap">
   <div id="mapbox">
@@ -38,6 +38,11 @@
       <h2 id="d-title"></h2>
       <p id="d-place"></p>
       <p id="d-dist" hidden></p>
+      <figure id="d-fig" hidden>
+        <a id="d-imglink" target="_blank" rel="noopener"><img id="d-img" alt=""></a>
+        <figcaption id="d-credit"></figcaption>
+      </figure>
+      <p id="d-imgload" hidden>画像を読み込んでいます…</p>
       <p id="d-desc"></p>
       <p class="links"><a id="d-wiki" target="_blank" rel="noopener">Wikipedia で詳しく読む ↗</a></p>
       <div class="step">
@@ -64,18 +69,27 @@
     </section>
     <div id="tools">
       <label for="q" class="vh">言葉で探す</label>
-      <input id="q" type="search" placeholder="言葉で探す（例：姫路、関ヶ原、古墳）" autocomplete="off">
+      <input id="q" type="search" placeholder="言葉・人物で探す（例：坂本龍馬、姫路、古墳）" autocomplete="off" enterkeyhint="search">
+      <div id="suggest" role="group" aria-label="人物の候補" hidden></div>
     </div>
+    <section id="person" hidden aria-live="polite">
+      <p id="person-title"></p>
+      <p id="person-note">ゆかりの場所を、年の順に赤い点線で結んでいます。</p>
+    </section>
     <div id="listhead">
       <p id="count" aria-live="polite"></p>
+      <button type="button" id="fit" hidden>地図で全部見る</button>
       <div id="sort" role="group" aria-label="一覧の並べ方" hidden>
         <button type="button" data-sort="near">近い順</button><button type="button" data-sort="year">年の順</button>
       </div>
     </div>
     <ol id="list"></ol>
     <p id="more" hidden></p>
-    <p id="empty" hidden>この範囲には、当てはまる場所がありません。地図を動かすか、種類・年代・言葉を変えてください。</p>
-    <p id="note">丸の色は時代、中の字は種類（城＝城・城跡、戦＝古戦場、寺＝寺社、跡＝遺跡・史跡、事＝事件・災害）。金の縁は日本100名城・続日本100名城。<br>説明は Wikipedia などをもとにまとめたものです。城の説明は Wikipedia の概要欄の項目（築城・城主・遺構など）です。場所は、跡地・記念碑・代表的な地点を示しています。城・寺社の年は、説明に書いた出来事（築城・再建・創建など）の年です。現在地は地図に出すためだけに使い、どこにも送りません。</p>
+    <div id="empty" hidden>
+      <p id="empty-msg"></p>
+      <div id="empty-acts"></div>
+    </div>
+    <p id="note">丸の色は時代、中の字は種類（城＝城・城跡、戦＝古戦場、寺＝寺社、跡＝遺跡・史跡、事＝事件・災害）。金の縁は日本100名城・続日本100名城。<br>説明は Wikipedia などをもとにまとめたものです。城の説明は Wikipedia の概要欄の項目（築城・城主・遺構など）です。場所は、跡地・記念碑・代表的な地点を示しています。城・寺社の年は、説明に書いた出来事（築城・再建・創建など）の年です。現在地は地図に出すためだけに使い、どこにも送りません。<br>説明の画像は、場所を選んだときに Wikipedia（ウィキメディア・コモンズ）から読み込みます。作者とライセンスは画像の下に出します。</p>
   </aside>
 </main>
 <script src="../points.js"></script>
