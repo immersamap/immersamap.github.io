@@ -7,6 +7,10 @@
 使い方:
   python3 tools/build_history_points.py              # 確かめて history/points.js を書く
   python3 tools/build_history_points.py --offline    # Wikipedia に問い合わせない（形の検査だけ）
+  python3 tools/build_history_points.py --fill       # 緯度経度が空の行を Wikidata の座標で埋めて表に書き戻す
+
+足すとき: 城・寺社など記事に座標がある場所は、lat・lng を空にして --fill で埋める（手で打つより間違いが少ない）。
+  埋めた座標は表に残るので、そのあとは --offline でも作れる。
 
 確かめること（1つでも引っかかったら書き出さない）:
   - 列の数・id の重複・時代のキー・年が時代の範囲に入るか・緯度経度が日本の中か・説明の長さ
@@ -61,7 +65,18 @@ ERAS = [
     ("heisei", "平成・令和", 1989, 2100, "#d06a1a"),
 ]
 ERA_RANGE = {e[0]: (e[2], e[3]) for e in ERAS}
-COLUMNS = ["id", "year", "approx", "era", "title", "place", "lat", "lng", "article", "coord_article", "desc"]
+# 種類（1つの点がいくつ持ってもよい。画面の並びはこの順）
+CATS = [
+    ("castle", "城・城跡"),
+    ("battle", "古戦場"),
+    ("temple", "寺社"),
+    ("site", "遺跡・史跡"),
+    ("incident", "事件・災害"),
+    ("modern", "近代の建物"),
+]
+CAT_IDS = {c[0] for c in CATS}
+YEAR_WARN = 15  # 城の年と Wikidata の創設（P571）がこれより離れたら警告
+COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc"]
 
 
 def read_rows():
@@ -72,7 +87,7 @@ def read_rows():
         return list(reader)
 
 
-def check_shape(rows):
+def check_shape(rows, allow_blank_coord=False):
     errors, seen = [], set()
     for n, r in enumerate(rows, start=2):
         where = f"{SRC.name}:{n} {r.get('id')}"
@@ -82,6 +97,11 @@ def check_shape(rows):
         if not r["id"] or r["id"] in seen:
             errors.append(f"{where}: id が空か重複")
         seen.add(r["id"])
+        cats = r["cats"].split(",")
+        if not r["cats"] or any(c not in CAT_IDS for c in cats) or len(set(cats)) != len(cats):
+            errors.append(f"{where}: 種類 {r['cats']} が違う（{', '.join(sorted(CAT_IDS))} をカンマで）")
+        if allow_blank_coord and not r["lat"] and not r["lng"]:
+            r = dict(r, lat="35", lng="135")  # 埋める前の形の検査だけ
         try:
             year, lat, lng = int(r["year"]), float(r["lat"]), float(r["lng"])
         except ValueError:
@@ -139,7 +159,7 @@ def lookup(titles):
 
     座標は Wikidata の位置（P625）。日本語版 Wikipedia の記事の座標（GeoData）は入っていないことが多い。
     """
-    out, qids = {}, {}
+    out, qids, years = {}, {}, {}
     titles = sorted(set(titles))
     for i in range(0, len(titles), 40):
         chunk = titles[i:i + 40]
@@ -157,9 +177,9 @@ def lookup(titles):
                 final = alias.get(final, final)
             p = pages.get(final)
             if p is None or p.get("missing") or p.get("invalid"):
-                out[t] = (False, None)
+                out[t] = (False, None, None)
                 continue
-            out[t] = (True, None)
+            out[t] = (True, None, None)
             qid = p.get("pageprops", {}).get("wikibase_item")
             if qid:
                 qids[t] = qid
@@ -169,6 +189,11 @@ def lookup(titles):
     for i in range(0, len(ids), 40):
         data = api(WIKIDATA, {"action": "wbgetentities", "props": "claims", "ids": "|".join(ids[i:i + 40])})
         for qid, ent in data.get("entities", {}).items():
+            for c in ent.get("claims", {}).get("P571", []):
+                t = c.get("mainsnak", {}).get("datavalue", {}).get("value", {}).get("time", "")
+                if t[:1] in "+-" and t[1:5].isdigit():
+                    years[qid] = int(t[:5])
+                    break
             for c in ent.get("claims", {}).get("P625", []):
                 v = c.get("mainsnak", {}).get("datavalue", {}).get("value")
                 if v and c.get("rank") != "deprecated":
@@ -176,7 +201,7 @@ def lookup(titles):
                     break
         time.sleep(PAUSE_SEC)
     for t, qid in qids.items():
-        out[t] = (True, coords.get(qid))
+        out[t] = (True, coords.get(qid), years.get(qid))
     return out
 
 
@@ -198,7 +223,7 @@ def check_wiki(rows):
         if not ca:
             diff.append((r["id"], "", "", "座標の照合なし（手で確かめた）"))
             continue
-        ok, c = found.get(ca, (False, None))
+        ok, c, wy = found.get(ca, (False, None, None))
         if not ok:
             errors.append(f"{r['id']}: 座標の記事「{ca}」が無い")
             continue
@@ -206,6 +231,8 @@ def check_wiki(rows):
             diff.append((r["id"], ca, "", "記事に座標が無い"))
             warns.append(f"{r['id']}: 記事「{ca}」に座標が無く照合できない")
             continue
+        if "castle" in r["cats"].split(",") and wy is not None and abs(wy - int(r["year"])) > YEAR_WARN:
+            warns.append(f"{r['id']}: 年 {r['year']} と Wikidata の創設 {wy} が {YEAR_WARN} 年より離れている（城は築城の年か確かめる）")
         d = km((float(r["lat"]), float(r["lng"])), c)
         diff.append((r["id"], ca, f"{d:.2f}", f"{c[0]:.5f},{c[1]:.5f}"))
         if d > ERROR_KM:
@@ -219,21 +246,59 @@ def write(rows):
     points = sorted(
         ({"id": r["id"], "year": int(r["year"]), "approx": r["approx"] == "1", "era": r["era"],
           "title": r["title"], "place": r["place"], "lat": round(float(r["lat"]), 5), "lng": round(float(r["lng"]), 5),
-          "wiki": r["article"], "desc": r["desc"]} for r in rows),
+          "cats": r["cats"].split(","), "wiki": r["article"], "desc": r["desc"]} for r in rows),
         key=lambda p: (p["year"], p["id"]))
     eras = [{"id": i, "name": n, "start": s, "end": e, "color": c} for i, n, s, e, c in ERAS]
-    body = json.dumps({"eras": eras, "points": points}, ensure_ascii=False, indent=1)
+    cats = [{"id": i, "name": n} for i, n in CATS]
+    body = json.dumps({"eras": eras, "cats": cats, "points": points}, ensure_ascii=False, indent=1)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("// tools/build_history_points.py で作る。手で直さない（元は tools/history_points.tsv）\n"
                    f"window.HISTORY = {body};\n", encoding="utf-8")
     print(f"書いた: {OUT.relative_to(ROOT)}（{len(points)} 件）")
 
 
+def fill(rows):
+    """lat・lng が空の行を、coord_article の Wikidata の座標で埋めて表に書き戻す。"""
+    blank = [r for r in rows if not r["lat"] and not r["lng"]]
+    if not blank:
+        print("埋める行は無い")
+        return rows
+    missing = [r["id"] for r in blank if not r["coord_article"]]
+    if missing:
+        raise SystemExit(f"座標を埋めるには coord_article が要る: {missing}")
+    found = lookup([r["coord_article"] for r in blank])
+    errors = []
+    for r in blank:
+        ok, c, _ = found.get(r["coord_article"], (False, None, None))
+        if not ok or c is None:
+            errors.append(f"{r['id']}: 記事「{r['coord_article']}」{'が無い' if not ok else 'に座標が無い'}（手で入れる）")
+            continue
+        r["lat"], r["lng"] = f"{c[0]:.5f}", f"{c[1]:.5f}"
+    with SRC.open("w", encoding="utf-8") as f:
+        f.write("\t".join(COLUMNS) + "\n")
+        for r in rows:
+            f.write("\t".join(r[k] for k in COLUMNS) + "\n")
+    print(f"埋めた: {len(blank) - len(errors)} 行")
+    if errors:
+        for e in errors:
+            print("エラー", e, file=sys.stderr)
+        raise SystemExit(f"{len(errors)} 行を埋められなかった（埋めた分は表に書いた）")
+    return rows
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--offline", action="store_true", help="Wikipedia に問い合わせない")
+    ap.add_argument("--fill", action="store_true", help="空の緯度経度を Wikidata の座標で埋める")
     a = ap.parse_args()
     rows = read_rows()
+    if a.fill:
+        errors = check_shape(rows, allow_blank_coord=True)
+        if errors:
+            for e in errors:
+                print("エラー", e, file=sys.stderr)
+            raise SystemExit(f"{len(errors)} 件の問題があるので埋めなかった")
+        rows = fill(rows)
     errors = check_shape(rows)
     warns = []
     if not errors and not a.offline:

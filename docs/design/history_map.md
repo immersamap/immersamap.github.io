@@ -11,21 +11,28 @@ flowchart LR
   WD[(Wikidata API<br>座標 P625)] --> B
   B -->|検査に通ったら| PJ[history/points.js<br>window.HISTORY]
   B --> DIFF[tools/.cache/history_coord_diff.tsv<br>座標の離れ方]
-  subgraph ページ /history/
+  subgraph トップ /history/
+    T[index.html] --> PJ
+    T --> TJ[top.js<br>件数・時代の一覧]
+  end
+  subgraph 地図 /history/map/
     H[index.html] --> PJ
     H --> JS[history.js]
     H --> CSS[history.css]
     H --> LF[Leaflet 1.9.4<br>cdnjs]
     JS --> GSI[(国土地理院 淡色地図)]
+    JS --> GEO[(端末の位置情報<br>navigator.geolocation)]
   end
+  T -->|地図を開く / ?cat= / ?era= / #p=| H
 ```
 
 | ファイル | 役目 |
 |---|---|
-| `history/index.html` | 画面の骨組み。`noindex` |
-| `history/history.css` | 見た目。760px 以下で地図を上・一覧を下にする |
-| `history/history.js` | 地図・一覧・絞り込み・説明・アドレス |
-| `history/points.js` | データ。作る道具で作り、手で直さない |
+| `history/index.html`・`top.css`・`top.js` | トップ。`noindex`。前のアドレス `#p=` を地図へ送る |
+| `history/map/index.html` | 地図の骨組み。`noindex` |
+| `history/map/history.css` | 見た目。760px 以下で地図を上・一覧を下にし、種類・時代のボタンを横に送る |
+| `history/map/history.js` | 地図・一覧・絞り込み（種類・時代・言葉）・説明・アドレス・現在地 |
+| `history/points.js` | データ（トップと地図で共有）。作る道具で作り、手で直さない |
 | `tools/history_points.tsv` | データの元 |
 | `tools/build_history_points.py` | 検査してデータを作る |
 
@@ -44,6 +51,10 @@ classDiagram
     end: int
     color: string
   }
+  class Cat {
+    id: string
+    name: string
+  }
   class Point {
     id: string
     year: int
@@ -53,10 +64,13 @@ classDiagram
     place: string
     lat: float
     lng: float
+    cats: string[]
     wiki: string
     desc: string
   }
   HISTORY "1" o-- "*" Era
+  HISTORY "1" o-- "*" Cat
+  Point --> Cat : cats ⊂ Cat.id
   HISTORY "1" o-- "*" Point
   Point --> Era : era = Era.id
 ```
@@ -79,7 +93,12 @@ stateDiagram-v2
   選択中 --> 絞り込み中: 絞り込みで選んだ点が消えた（説明を閉じ、#p を消す）
 ```
 
-状態は `state = { era, q, sel }` の3つ。
+状態は `state = { era, cats, q, sel, here, moved }`。
+- `cats` は選んだ種類の集合。最初は全部
+- `here` は分かった現在地
+- `moved` は人が地図に触ったか。pointerdown・wheel・keydown・touchstart で立てる
+  - Leaflet の zoomstart は、プログラムで動かしたときも遅れて来るので使わない
+- 絞り込みを変えると、アドレスの `?cat=`・`?era=` も書き換える（replaceState）
 - 絞り込むと `apply()` が見える点（`visible`）を計算し直し、一覧を描き直して、地図の点を出したり消したりする
 - 何かを選ぶと `select()` が説明を出し、点を大きくし、アドレスを `#p=` にする
 
@@ -106,6 +125,35 @@ sequenceDiagram
   - `flyTo` の duration 0 は、拡大の途中のまま止まった（2026-12-19。テスト H8・H9）
 - 一覧はスクロールさせない。上の時代のボタンが隠れるため
 
+## 現在地
+
+```mermaid
+sequenceDiagram
+  participant P as ページ
+  participant G as 位置情報
+  participant M as 地図
+  P->>M: 見える点が全部入るように合わせる（アニメーション無し）
+  P->>G: getCurrentPosition（10秒で打ち切り・1分以内の値で可）
+  alt 分かった・日本の中
+    G-->>P: 緯度経度・誤差
+    P->>M: 青い点・誤差の輪（3 km まで）
+    opt #p 無し・絞り込みで来ていない・人が触っていない
+      P->>M: setView（ズーム10）
+    end
+  else 日本の外
+    P->>M: 点だけ出し「日本の外」と知らせる
+  else 断られた・分からない・時間切れ
+    G-->>P: エラー
+    P->>P: 開いたときは黙る（ボタンなら理由を6秒出す）
+  end
+```
+
+- 開いたときに点へ合わせる fitBounds は、アニメーションを付けない
+  - スマホでは合わせる途中に現在地が届き、寄せた位置がアニメーションの終わりに上書きされた（2026-12-19。テスト G1）
+- 現在地ボタンは Leaflet の操作部品（`L.Control`）で、拡大・縮小の下に置く
+  - `role="button"`・`aria-label="現在地を表示"` を付ける
+  - 調べているあいだは、印が回る
+
 ## 画面の配置
 
 | 幅 | 配置 |
@@ -126,6 +174,14 @@ sequenceDiagram
 | 作る道具：つながらない・遅い | 1回の問い合わせは 30 秒で打ち切る。やり直しは上と同じ | D6 |
 | 作る道具：表の間違い（時代・年・座標・重複・空・長すぎ） | 全部の行を検査して一覧で出し、1つでもあれば書き出さない | D4 |
 | 作る道具：記事が無い・座標が 20 km を超えて離れる | 止める。2〜20 km は警告にして、人が確かめる | D5 |
+| 作る道具：城の年が Wikidata の創設と 15 年より離れる | 警告（説明に書いた出来事の年か、人が確かめる） | D5 |
+| 作る道具：`--fill` で埋められない（記事が無い・座標が無い・coord_article が空） | 埋められた分は表に書き、埋められない行を挙げて止める | D7 |
+| 位置情報を断られた・分からない・時間切れ | 開いたときは黙って日本全体。ボタンでは理由を出す | G5 |
+| 位置情報の仕組みが無い端末 | 開ける。ボタンで「使えません」と出す | G6 |
+| 現在地が日本の外 | 点だけ出し、地図は動かさず知らせる | G4 |
+| 現在地が届く前に人が地図を動かした | 寄らない | G7 |
+| アドレスの `?cat=`・`?era=` がおかしい | 実在するものだけ使う。無ければ全部で開く | C4 |
+| トップで points.js が来ない | 件数は「–」のまま。カードと地図へのリンクは使える | T4 |
 
 - 作る道具は手で動かすものなので、cron・常駐は無い
 - 問い合わせは 40 件ずつまとめ、2 秒あけて送る（Wikimedia の決まり）
