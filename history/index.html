@@ -12,65 +12,49 @@
   // 前の地図のアドレス（/history/#p=…）で共有されたものは、地図へ送る（2026-12-19 に地図を map/ へ移した）
   if (/^#p=[\w-]+$/.test(location.hash)) location.replace('map/' + location.hash);
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="top.css">
 </head>
 <body>
-<header id="hero">
-  <div class="inner">
-    <p class="kicker">試作</p>
-    <h1>日本の歴史地図</h1>
-    <p class="lead">城跡・古戦場・寺社・遺跡など、<strong><span data-count="all">191</span> か所</strong>の歴史の場所を、<br class="pc">今いる場所の近くから探せる地図です。</p>
-    <p class="cta"><a class="btn primary" href="map/" id="open-map">地図を開く</a></p>
-    <p class="hint">地図を開くと、現在地の近くを表示します（位置情報の許可をたずねられます）。</p>
+<div class="stage">
+  <div class="photo" aria-hidden="true">
+    <img src="images/sekiryu_map.jpg" srcset="images/sekiryu_map_1280.jpg 1280w, images/sekiryu_map.jpg 2000w" sizes="100vw" alt="">
   </div>
-</header>
 
-<main>
-  <section id="by-cat" aria-labelledby="by-cat-h">
-    <h2 id="by-cat-h">種類から探す</h2>
-    <ul class="cards">
-      <li><a href="map/?cat=castle" data-cat="castle"><span class="ic" aria-hidden="true">🏯</span><span class="name">城・城跡</span><span class="n"><span data-count="castle">–</span> か所</span><span class="ex">姫路城・松本城・熊本城・竹田城跡</span></a></li>
-      <li><a href="map/?cat=battle" data-cat="battle"><span class="ic" aria-hidden="true">⚔️</span><span class="name">古戦場</span><span class="n"><span data-count="battle">–</span> か所</span><span class="ex">関ヶ原・桶狭間・川中島・壇ノ浦</span></a></li>
-      <li><a href="map/?cat=temple" data-cat="temple"><span class="ic" aria-hidden="true">⛩️</span><span class="name">寺社</span><span class="n"><span data-count="temple">–</span> か所</span><span class="ex">法隆寺・東大寺・伊勢神宮・出雲大社</span></a></li>
-      <li><a href="map/?cat=site" data-cat="site"><span class="ic" aria-hidden="true">🏺</span><span class="name">遺跡・史跡</span><span class="n"><span data-count="site">–</span> か所</span><span class="ex">三内丸山・吉野ヶ里・大仙陵古墳・出島</span></a></li>
-      <li><a href="map/?cat=incident" data-cat="incident"><span class="ic" aria-hidden="true">📜</span><span class="name">事件・災害</span><span class="n"><span data-count="incident">–</span> か所</span><span class="ex">本能寺の変・ペリー来航・関東大震災</span></a></li>
-      <li><a href="map/?cat=modern" data-cat="modern"><span class="ic" aria-hidden="true">🏛️</span><span class="name">近代の建物</span><span class="n"><span data-count="modern">–</span> か所</span><span class="ex">富岡製糸場・東京駅・軍艦島</span></a></li>
-    </ul>
-  </section>
+  <header>
+    <a class="brand" href="./" aria-label="日本の歴史地図 トップ">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#C9A46A" stroke-width="2.6"><path d="M14 50h36M18 50V30l14-12 14 12v20"/><path d="M26 50V38h12v12"/></g><circle cx="32" cy="27" r="3" fill="#C8483A"/></svg>
+      日本の歴史地図<span class="proto">試作</span>
+    </a>
+    <a class="cta hdr" href="map/">地図をひらく</a>
+  </header>
 
-  <section id="by-era" aria-labelledby="by-era-h">
-    <h2 id="by-era-h">時代から探す</h2>
-    <ol id="eras" class="eras"><!-- top.js が時代と件数を入れる。読めないときは地図へのリンクだけ --></ol>
-    <p class="fallback" id="eras-fallback"><a href="map/">地図で時代を選ぶ</a></p>
-  </section>
+  <main class="copy">
+    <p class="eyebrow">JAPANESE HISTORY ON THE MAP</p>
+    <h1><span class="ln">城跡、古戦場、古い寺社。</span><br><span class="ln">今いる場所の<em>近くの歴史</em>を地図で。</span></h1>
+    <p class="lead">縄文の遺跡から近代の建物まで、日本の歴史の場所を地図に置きました。地図を開くと現在地の近くが出ます。年表のつまみで、見たい時代だけに絞ることもできます。</p>
+    <div class="actions">
+      <a class="cta solid" href="map/" id="open-map">地図をひらく　→</a>
+    </div>
+    <p class="hint">地図を開くと、位置情報の許可をたずねられます。現在地は地図に出すためだけに使い、どこにも送りません。</p>
+  </main>
 
-  <section id="pick" aria-labelledby="pick-h">
-    <h2 id="pick-h">まずはここから</h2>
-    <ul class="picks">
-      <li><a href="map/#p=sekigahara"><span class="y">1600年</span><span class="t">関ヶ原の戦い</span><span class="pl">岐阜県関ケ原町</span></a></li>
-      <li><a href="map/#p=himeji"><span class="y">1609年</span><span class="t">姫路城</span><span class="pl">兵庫県姫路市</span></a></li>
-      <li><a href="map/#p=honnoji"><span class="y">1582年</span><span class="t">本能寺の変</span><span class="pl">京都府京都市</span></a></li>
-      <li><a href="map/#p=horyuji"><span class="y">607年</span><span class="t">法隆寺</span><span class="pl">奈良県斑鳩町</span></a></li>
-      <li><a href="map/#p=sannai"><span class="y">前3900年ごろ</span><span class="t">三内丸山遺跡</span><span class="pl">青森県青森市</span></a></li>
-      <li><a href="map/#p=perry"><span class="y">1853年</span><span class="t">ペリー来航</span><span class="pl">神奈川県横須賀市</span></a></li>
-    </ul>
-  </section>
-
-  <section id="how" aria-labelledby="how-h">
-    <h2 id="how-h">使い方</h2>
-    <ol class="steps">
-      <li><b>近くを見る</b>　地図を開くと現在地の近くが出ます。左上の ◎ でいつでも現在地へ戻れます。</li>
-      <li><b>絞り込む</b>　「城・城跡」「古戦場」などの種類と、時代で絞り込めます。最初はすべて出ています。</li>
-      <li><b>読む・送る</b>　点か一覧を押すと説明が出ます。そのときのアドレスを送れば、同じ場所を見てもらえます。</li>
-    </ol>
-  </section>
-</main>
-
-<footer>
-  <p>説明は Wikipedia などをもとに短くまとめたものです。場所は、跡地・記念碑・代表的な地点を示しています。地図：国土地理院。</p>
-  <p>現在地は地図に出すためだけに使い、どこにも送りません。</p>
-</footer>
+  <div class="base">
+    <div class="facts">
+      <div class="fact"><b data-count="all">2,023</b><span>歴史の場所</span></div>
+      <div class="fact"><b data-count="castle">1,880</b><span>城・城跡</span></div>
+      <div class="fact"><b>縄文 —</b><span>令和まで</span></div>
+    </div>
+    <p class="credit">
+      背景：石川流宣「日本海山潮陸図」（17世紀末）<a href="https://commons.wikimedia.org/wiki/File:NDL1286173_%E6%97%A5%E6%9C%AC%E6%B5%B7%E5%B1%B1%E6%BD%AE%E9%99%B8%E5%9B%B3.jpg" target="_blank" rel="noopener">国立国会図書館</a>・パブリックドメイン<br>
+      説明は Wikipedia・Wikidata をもとにまとめたものです。地図：© OpenStreetMap contributors
+    </p>
+  </div>
+</div>
 <script src="points.js"></script>
+<script src="castles.js"></script>
 <script src="top.js"></script>
 </body>
 </html>

@@ -33,6 +33,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "tools" / "history_points.tsv"
 OUT = ROOT / "history" / "points.js"
+CASTLES_SRC = ROOT / "tools" / "history_castles.tsv"   # tools/build_history_castles.py で作る
+CASTLES_OUT = ROOT / "history" / "castles.js"
+CASTLE_COLUMNS = ["qid", "title", "place", "lat", "lng", "year", "approx", "rank", "wiki", "desc"]
+CASTLE_MIN = 1000  # これより少なければ表が壊れているとみなす
 DIFF = ROOT / "tools" / ".cache" / "history_coord_diff.tsv"
 API = "https://ja.wikipedia.org/w/api.php"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
@@ -257,6 +261,56 @@ def write(rows):
     print(f"書いた: {OUT.relative_to(ROOT)}（{len(points)} 件）")
 
 
+def read_castles():
+    with CASTLES_SRC.open(encoding="utf-8") as f:
+        reader = csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+        if reader.fieldnames != CASTLE_COLUMNS:
+            raise SystemExit(f"城の表の列が違う: {reader.fieldnames}")
+        return list(reader)
+
+
+def check_castles(rows, known_titles):
+    """城の表を検査する。問題の一覧を返す。"""
+    errors, seen = [], set()
+    if len(rows) < CASTLE_MIN:
+        errors.append(f"城が少なすぎる（{len(rows)} < {CASTLE_MIN}）")
+    s, n, w, e = JP_BOUNDS
+    for i, r in enumerate(rows, start=2):
+        where = f"{CASTLES_SRC.name}:{i} {r.get('qid')}"
+        if None in r.values() or not r["qid"].startswith("Q") or r["qid"] in seen:
+            errors.append(f"{where}: 列の数・qid が違うか重複")
+            continue
+        seen.add(r["qid"])
+        try:
+            lat, lng = float(r["lat"]), float(r["lng"])
+            year = int(r["year"]) if r["year"] else None
+        except ValueError:
+            errors.append(f"{where}: 年・緯度・経度が数でない")
+            continue
+        if not (s <= lat <= n and w <= lng <= e):
+            errors.append(f"{where}: 座標が日本の外")
+        if year is not None and not 600 <= year <= 1900:
+            errors.append(f"{where}: 年 {year} がおかしい（600〜1900）")
+        if not r["title"] or not r["wiki"] or not r["desc"]:
+            errors.append(f"{where}: 名前・記事・説明が空")
+        if r["rank"] not in ("", "日本100名城", "続日本100名城"):
+            errors.append(f"{where}: 名城の印 {r['rank']} が違う")
+        if r["wiki"] in known_titles:
+            errors.append(f"{where}: 出来事の表と同じ場所（{r['wiki']}）が二重に入っている")
+    return errors
+
+
+def write_castles(rows):
+    """地図が読む形（配列の配列。名前つきより小さい）で書く。"""
+    items = [[r["qid"], int(r["year"]) if r["year"] else None, r["approx"] == "1", r["title"], r["place"],
+              round(float(r["lat"]), 5), round(float(r["lng"]), 5), r["wiki"], r["desc"], r["rank"]] for r in rows]
+    body = json.dumps(items, ensure_ascii=False, separators=(",", ":"))
+    CASTLES_OUT.write_text("// tools/build_history_points.py で作る。手で直さない（元は tools/history_castles.tsv）\n"
+                           "// [qid, 年 or null, ごろ, 名前, 場所, 緯度, 経度, Wikipedia の記事, 説明, 名城の印]\n"
+                           f"window.HISTORY_CASTLES = {body};\n", encoding="utf-8")
+    print(f"書いた: {CASTLES_OUT.relative_to(ROOT)}（{len(items)} 件）")
+
+
 def fill(rows):
     """lat・lng が空の行を、coord_article の Wikidata の座標で埋めて表に書き戻す。"""
     blank = [r for r in rows if not r["lat"] and not r["lng"]]
@@ -315,7 +369,15 @@ def main():
         for e in errors:
             print("エラー", e, file=sys.stderr)
         raise SystemExit(f"{len(errors)} 件の問題があるので書き出さなかった")
+    castles = read_castles()
+    known = {r["article"] for r in rows} | {r["coord_article"] for r in rows if r["coord_article"]}
+    cerr = check_castles(castles, known)
+    if cerr:
+        for e in cerr[:30]:
+            print("エラー", e, file=sys.stderr)
+        raise SystemExit(f"城の表に {len(cerr)} 件の問題があるので書き出さなかった")
     write(rows)
+    write_castles(castles)
 
 
 if __name__ == "__main__":

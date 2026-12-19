@@ -11,7 +11,7 @@
 | 海外の空中写真・古地図（試作の表示のまま公開） | `/overseas/`, `/en/overseas/`（JS・CSS は `overseas/` に1つ。写真を残す Service Worker `overseas/sw.js`・`en/overseas/sw.js`） |
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`（`tools/build_state_pages.py` で作る。手で直さない） |
-| 日本の歴史地図（試作・独立。ImmersaMap からリンクしない・`noindex`・サイトマップに入れない） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。手で直さない） |
+| 日本の歴史地図（試作・独立。ImmersaMap からリンクしない・`noindex`・サイトマップに入れない） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。どれも手で直さない。背景は OpenStreetMap） |
 
 - 公開URL: https://immersamap.github.io/
 - リポジトリ: https://github.com/immersamap/immersamap.github.io （Organization `immersamap`／**Public**）
@@ -49,6 +49,8 @@
 - **起動時に外のサービス（Supabase 等）の返事を待ってから画面の操作を動かさない。** Supabase が名前解決できず、/map/ の検索が約7.6秒効かなかった（2026-12-06）
 - Leaflet の説明は `bindPopup(関数)` にしない。中身が後から変わるなら `popupopen` で1回 `setContent`（関数だと `update()` のたびに作り直して止まらない。2026-12-06）
 - Leaflet で開いたときに地図を動かす（`setView`・`fitBounds`）ときは `animate: false`。アニメーション中の移動は終わりに上書きされ、`flyTo` の duration 0 は途中で止まる。「人が動かしたか」は zoomstart でなく要素の pointerdown 等で見る（歴史地図、2026-12-19）
+- 歴史地図の絞り込み（種類・年表・言葉）で地図を動かさない（オーナー要望、2026-12-19）。一覧を「見えている範囲」だけにするときも、言葉で探すときは範囲で切らない（京都を見ながら「出島」が出なかった）
+- 歴史地図の自動テストは、OpenStreetMap の絵を画面写真のページのほか無地に差し替える（配信元の利用方針。重い使い方をしない）
 - 今はない場所のデータ `map/lost_places.js` は手で直さない。`tools/build_lost_places.py` で作り直す（仕様 `docs/spec/lost_places.md`）。海外版 `overseas/lost_places/*.js` は `tools/build_lost_places_overseas.py`（日本の `jp.js` は `map/lost_places.js` から作るので、/map/ のデータを作り直したら `--only jp` も流す）（/overseas/・/en/overseas/ で使う。2026-12-08 本番へ。仕様 `docs/spec/overseas_lost_places.md`）
   - Wikidata のできた年（P571）は空や会社の設立年が多い。Wikipedia の年を先に使い、抜けは `tools/lost_places_extra.tsv` に出典つきで足す（大江戸温泉物語に1930年代の写真が出た。2026-12-07）
 - **Leaflet の `bindTooltip`・`bindPopup` に渡す文字は HTML として入る。** 外のデータ（Wikidata の名前など）は必ず `escapeHtml` を通す（説明札だけ通し忘れていた。2026-12-07）

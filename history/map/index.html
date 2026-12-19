@@ -8,26 +8,48 @@
 <title>地図 ｜ 日本の歴史地図（試作）</title>
 <meta name="description" content="城跡・古戦場・寺社・遺跡など、日本の歴史の場所を、今いる場所の近くから地図で探す。">
 <link rel="icon" type="image/png" sizes="192x192" href="../../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
 <link rel="stylesheet" href="history.css">
 </head>
 <body>
 <header id="top">
-  <p id="brand"><a href="../">日本の歴史地図</a> <small>試作</small></p>
-  <h1 id="lead">城跡・古戦場・寺社など <span id="total">191</span> か所の地図</h1>
+  <a class="brand" href="../" aria-label="日本の歴史地図 トップ">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#C9A46A" stroke-width="2.6"><path d="M14 50h36M18 50V30l14-12 14 12v20"/><path d="M26 50V38h12v12"/></g><circle cx="32" cy="27" r="3" fill="#C8483A"/></svg>
+    日本の歴史地図<span class="proto">試作</span>
+  </a>
+  <p id="lead"><span id="total">2,000</span> か所の歴史の場所</p>
 </header>
 <main id="wrap">
-  <div id="map" role="region" aria-label="出来事の地図"></div>
-  <p id="mapmsg" role="status" hidden></p>
-  <p id="locmsg" role="status" hidden></p>
-  <aside id="panel" aria-label="出来事の一覧">
-    <div class="filter"><span class="flabel" id="cats-label">種類</span><div id="cats" role="group" aria-labelledby="cats-label"></div></div>
-    <div class="filter"><span class="flabel" id="eras-label">時代</span><div id="eras" role="group" aria-labelledby="eras-label"></div></div>
+  <div id="mapbox">
+    <div id="map" role="region" aria-label="歴史の場所の地図"></div>
+    <p id="mapmsg" role="status" hidden></p>
+    <p id="locmsg" role="status" hidden></p>
+  </div>
+  <aside id="panel" aria-label="絞り込みと一覧">
+    <section class="block" aria-labelledby="cats-label">
+      <h2 class="flabel" id="cats-label">種類</h2>
+      <div id="cats" role="group" aria-labelledby="cats-label"></div>
+    </section>
+    <section class="block" aria-labelledby="years-label">
+      <h2 class="flabel" id="years-label">年代 <output id="yr-out" for="yr-from yr-to"></output></h2>
+      <div id="timeline">
+        <div id="bands" aria-hidden="true"></div>
+        <div class="range">
+          <input type="range" id="yr-from" min="0" max="1000" step="1" value="0" aria-label="年代の始まり">
+          <input type="range" id="yr-to" min="0" max="1000" step="1" value="1000" aria-label="年代の終わり">
+        </div>
+        <p id="yr-note" hidden></p>
+      </div>
+    </section>
     <div id="tools">
       <label for="q" class="vh">言葉で探す</label>
-      <input id="q" type="search" placeholder="言葉で探す（例：城、京都、戦い）" autocomplete="off">
-      <span id="count" aria-live="polite"></span>
+      <input id="q" type="search" placeholder="言葉で探す（例：姫路、関ヶ原、古墳）" autocomplete="off">
     </div>
     <section id="detail" hidden aria-live="polite">
       <p class="meta"><span id="d-era" class="era"></span> <span id="d-year"></span> <span id="d-cats"></span></p>
@@ -35,18 +57,21 @@
       <p id="d-place"></p>
       <p id="d-dist" hidden></p>
       <p id="d-desc"></p>
-      <p class="links"><a id="d-wiki" target="_blank" rel="noopener">Wikipedia で詳しく読む</a></p>
+      <p class="links"><a id="d-wiki" target="_blank" rel="noopener">Wikipedia で詳しく読む ↗</a></p>
       <div class="step">
-        <button type="button" id="prev">◀ 前の出来事</button>
-        <button type="button" id="next">次の出来事 ▶</button>
+        <button type="button" id="prev">◀ 前の年の場所</button>
+        <button type="button" id="next">次の年の場所 ▶</button>
       </div>
     </section>
+    <p id="count" aria-live="polite"></p>
     <ol id="list"></ol>
-    <p id="empty" hidden>当てはまる出来事はありません。時代か言葉を変えてください。</p>
-    <p id="note">説明は Wikipedia などをもとに短くまとめたものです。場所は、跡地・記念碑・代表的な地点を示しています。城・寺社の年は、説明に書いた出来事（築城・再建・創建など）の年です。現在地は地図に出すためだけに使い、どこにも送りません。</p>
+    <p id="more" hidden></p>
+    <p id="empty" hidden>この範囲には、当てはまる場所がありません。地図を動かすか、種類・年代・言葉を変えてください。</p>
+    <p id="note">説明は Wikipedia などをもとにまとめたものです。城の説明は Wikipedia の概要欄の項目（築城・城主・遺構など）です。場所は、跡地・記念碑・代表的な地点を示しています。城・寺社の年は、説明に書いた出来事（築城・再建・創建など）の年です。現在地は地図に出すためだけに使い、どこにも送りません。</p>
   </aside>
 </main>
 <script src="../points.js"></script>
+<script src="../castles.js"></script>
 <script src="history.js"></script>
 </body>
 </html>
