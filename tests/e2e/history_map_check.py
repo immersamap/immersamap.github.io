@@ -707,6 +707,32 @@ with sync_playwright() as p:
     page.wait_for_timeout(800)
     check("I7 異常: コモンズ以外の画像の場所は出さない", page.locator("#d-fig").is_hidden())
     page.close()
+
+    # ---- R この場所へ行く（Google マップで経路。2026-12-19 オーナー要望）----
+    for vw, vh in ((1280, 800), (390, 844)):
+        page = open_page(browser, "#p=himeji", viewport=(vw, vh))
+        hj = BY_ID["himeji"]
+        want = f"https://www.google.com/maps/dir/?api=1&destination={hj['lat']},{hj['lng']}"
+        d, pop = page.locator("#d-route"), page.locator(".hist-pop a.pop-route")
+        check(f"R1 説明に「この場所へ行く」（{vw}px）：Google マップの経路・出発地なし・新しいタブ", d.is_visible()
+              and d.get_attribute("href") == want and d.get_attribute("target") == "_blank" and "noopener" in d.get_attribute("rel"),
+              str(d.get_attribute("href")))
+        check(f"R1 地図の札にも「この場所へ行く」（{vw}px）", pop.is_visible() and pop.get_attribute("href") == want
+              and pop.get_attribute("target") == "_blank")
+        page.context.route("https://www.google.com/**", lambda r: r.fulfill(status=200, body="ok", content_type="text/html"))
+        with page.context.expect_page() as np_:
+            (pop if vw < 761 else d).click()
+        newp = np_.value
+        check(f"R2 押すと新しいタブで Google マップの経路を開く（{vw}px）", newp.url == want, newp.url)
+        if vw == 390:
+            shot(page, "route_sp")
+        newp.close()
+        page.close()
+    page = open_page(browser, "#p=omiya")
+    search_pick(page, "寺田屋", "teradaya")
+    td = BY_ID["teradaya"]
+    check("R3 別の場所を選ぶと行き先も変わる", page.get_attribute("#d-route", "href").endswith(f"destination={td['lat']},{td['lng']}"))
+    page.close()
     page = open_page(browser)  # 次の H4 は、何も絞っていないページで
 
     # ---- H4 一覧から選ぶ ----
@@ -847,6 +873,9 @@ with sync_playwright() as p:
     check("H11 異常: 一覧は全体から 150 件まで出し、件数も出る", items(page) == ALL_IDS[:150] and page.inner_text("#count") == f"{len(ALL):,} か所")
     search_pick(page, "原爆", "hiroshima")
     check("H11 異常: 一覧・説明は使える", page.inner_text("#d-title") == "広島への原爆投下" and not page.errors, str(page.errors))
+    hs = BY_ID["hiroshima"]
+    check("H11 異常: 地図が無くても「この場所へ行く」は使える", page.locator("#d-route").is_visible()
+          and page.get_attribute("#d-route", "href").endswith(f"destination={hs['lat']},{hs['lng']}"))
     page.fill("#q", "")
     page.fill("#yr-from", str(pos_at(710)))
     page.fill("#yr-to", str(pos_at(794)))

@@ -172,6 +172,15 @@ button { font: inherit; }
 
 /* 広い画面では説明は一覧の上に貼り付くので、札の「説明を読む」は要らない */
 @media (min-width: 761px) { .pop-more { display: none; } }
+/* この場所へ行く（Google マップの経路） */
+#detail .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+a.route { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px; border: 1px solid #8fb8ff; color: #cfe0ff;
+  background: rgba(143,184,255,.12); text-decoration: none; font-weight: 500; }
+a.route::before { content: "➜"; margin-right: 6px; }
+a.route:hover { background: rgba(143,184,255,.24); }
+.hist-pop a.pop-route { display: block; margin-top: 8px; min-height: 34px; line-height: 32px; text-align: center; border: 1px solid #8fb8ff;
+  color: #cfe0ff; background: rgba(143,184,255,.12); text-decoration: none; font-size: .82rem; }
+.hist-pop a.pop-route:hover { background: rgba(143,184,255,.24); }
 
 @media (max-width: 760px) {
   #top { padding: 8px 12px; }

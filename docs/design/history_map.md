@@ -298,6 +298,10 @@ sequenceDiagram
 - 作者欄は HTML なので DOMParser で字だけにする（スクリプトは動かない）。同じ字が2度続くものは1つに、「Unknown author」は「作者不明」
 - 待つあいだに別の場所が選ばれたら、古い返事は捨てる
 
+## この場所へ行く（6回目）
+
+- `routeUrl(p)` = `https://www.google.com/maps/dir/?api=1&destination=` + 緯度,経度。説明の `#d-route` と札の `a.pop-route`（`target="_blank" rel="noopener"`）。札の HTML に入れるときは `esc` を通す
+
 ## 異常系の対処
 
 | 起きること | 対処 | テスト |

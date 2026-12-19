@@ -70,6 +70,8 @@
     return fmtYear(p.year) + (p.approx ? 'ごろ' : '');
   }
   function norm(s) { return s.normalize('NFKC').toLowerCase(); }
+  // Google マップの経路（出発地は書かない＝Google マップが現在地から引く。スマホではアプリが開く。2026-12-19 オーナー要望）
+  function routeUrl(p) { return 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng; }
   function wikiUrl(t) { return 'https://ja.wikipedia.org/wiki/' + encodeURIComponent(t.replace(/ /g, '_')); }
   function esc(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -188,6 +190,7 @@
     const html = '<p class="pop-meta"><span class="pop-era" style="background:' + ERA[p.era].color + '">' + esc(ERA[p.era].name) + '</span> '
       + esc(yearText(p)) + '</p><p class="pop-title">' + esc(p.title) + '</p>'
       + '<p class="pop-sub">' + esc(catNames(p).join('・') + (p.rank ? '・' + p.rank : '')) + '　' + esc(p.place) + '</p>' + d
+      + '<a class="pop-route" href="' + esc(routeUrl(p)) + '" target="_blank" rel="noopener">この場所へ行く</a>'
       + '<button type="button" class="pop-more">説明を読む</button>';
     popup = L.popup({ className: 'hist-pop', maxWidth: 260, offset: [0, -10], autoPanPadding: [20, 20] })
       .setLatLng([p.lat, p.lng]).setContent(html).openOn(map);
@@ -582,6 +585,8 @@
     $('d-place').textContent = p.place;
     $('d-desc').textContent = p.desc;
     $('d-wiki').href = wikiUrl(p.wiki);
+    $('d-route').href = routeUrl(p);
+    $('d-route').setAttribute('aria-label', p.title + 'へ Google マップで経路を調べる（新しいタブ）');
     showImage(p);
     updateDist();
     updateStep();
