@@ -80,7 +80,8 @@ CATS = [
 ]
 CAT_IDS = {c[0] for c in CATS}
 YEAR_WARN = 15  # 城の年と Wikidata の創設（P571）がこれより離れたら警告
-COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc", "people", "rank", "source"]
+COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc", "people", "rank", "source", "md"]
+# md: 同じ年の場所の順（月日 MMDD、並べるだけで画面には出さない。おくのほそ道は旧暦の日付。同じ年の中で暦をそろえる）。芭蕉の 1689 年の旅が名前の順に並んだ（2026-12-20）
 # source: Wikipedia に記事が無い場所（小さな砦跡など）の出典の URL（自治体・国の資料）。article を空にするときは必ず書く（2026-12-19）  # rank: 日本100名城・続日本100名城（城の表と同じ印）
 # 人物（「坂本龍馬」と探すと、その人に関わる場所をまとめて出す）。名前 → 別の呼び方。
 # 表の people 列には、ここにある名前だけを書く（カンマ区切り）
@@ -129,6 +130,25 @@ PEOPLE = {
     "石田三成": ["三成"],
     "大石内蔵助": ["大石良雄"],
     "井伊直弼": ["直弼"],  # 「西郷」だけだと西郷氏の城が出る
+    # 文化・学問の人（2026-12-19 オーナー要望「葛飾北斎や松尾芭蕉は無いのか」）
+    "世阿弥": [],
+    "雪舟": [],
+    "千利休": ["利休"],
+    "宮本武蔵": [],  # 「武蔵」だけだと武蔵国の城が出る
+    "近松門左衛門": ["近松"],
+    "本居宣長": ["宣長"],
+    "杉田玄白": ["玄白"],
+    "伊能忠敬": ["忠敬"],
+    "葛飾北斎": ["北斎"],
+    "小林一茶": ["一茶"],
+    "歌川広重": ["安藤広重", "広重"],
+    "シーボルト": [],
+    "緒方洪庵": ["洪庵"],
+    "福沢諭吉": ["福澤諭吉", "諭吉"],
+    "正岡子規": ["子規"],
+    "夏目漱石": ["漱石"],
+    "宮沢賢治": ["宮澤賢治"],  # 「賢治」だけだと柳本賢治の城が出る
+    "野口英世": ["英世"],
 }
 
 
@@ -176,6 +196,8 @@ def check_shape(rows, allow_blank_coord=False):
                 errors.append(f"{where}: {k} が空")
         if not r["article"].strip() and not r["source"].strip():
             errors.append(f"{where}: article も source も空（記事が無い場所は出典の URL を書く）")
+        if r["md"] and not re.fullmatch(r"(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])", r["md"]):
+            errors.append(f"{where}: md は月日の 4 桁（{r['md']}）")
         if r["source"] and not re.fullmatch(r"https://[^\s\"'<>]+", r["source"]):
             errors.append(f"{where}: source は https:// で始まる URL（{r['source']}）")
         if r["rank"] not in ("", "日本100名城", "続日本100名城"):
@@ -310,8 +332,8 @@ def write(rows):
           "title": r["title"], "place": r["place"], "lat": round(float(r["lat"]), 5), "lng": round(float(r["lng"]), 5),
           "cats": r["cats"].split(","), "wiki": r["article"], "desc": r["desc"],
           "people": [x for x in r["people"].split(",") if x], **({"rank": r["rank"]} if r["rank"] else {}),
-          **({"src": r["source"]} if r["source"] else {})} for r in rows),
-        key=lambda p: (p["year"], p["id"]))
+          **({"src": r["source"]} if r["source"] else {}), **({"md": int(r["md"])} if r["md"] else {})} for r in rows),
+        key=lambda p: (p["year"], p.get("md", 0), p["id"]))
     eras = [{"id": i, "name": n, "start": s, "end": e, "color": c} for i, n, s, e, c in ERAS]
     cats = [{"id": i, "name": n} for i, n in CATS]
     people = [{"name": n, "aliases": a} for n, a in PEOPLE.items()]

@@ -31,7 +31,8 @@
     id: c[0], year: c[1], approx: c[2], era: eraOf(c[1]), cats: ['castle'], title: c[3], place: c[4],
     lat: c[5], lng: c[6], wiki: c[7], desc: c[8], rank: c[9] || '',
   }));
-  const byYear = (a, b) => (a.year == null) - (b.year == null) || (a.year - b.year) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  // 同じ年は月日（md）の順、無ければ id の順（芭蕉の 1689 年の旅を旅の順に。2026-12-20）
+  const byYear = (a, b) => (a.year == null) - (b.year == null) || (a.year - b.year) || ((a.md || 0) - (b.md || 0)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const POINTS = DATA.points.concat(castles).sort(byYear);
   const BY_ID = Object.fromEntries(POINTS.map((p) => [p.id, p]));
   // 人物（「龍馬」と打っても坂本龍馬にする）。keys は正規化した名前と別名
