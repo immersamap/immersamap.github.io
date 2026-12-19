@@ -240,6 +240,12 @@ check("D5 異常: 一覧に無い人物を止める", any("人物" in e for e in
 check("D5 人物はどれもゆかりの場所を持つ・坂本龍馬は 7 か所以上", all(any(n in (p.get("people") or []) for p in POINTS) for n in PEOPLE)
       and sum("坂本龍馬" in p["people"] for p in POINTS) >= 7)
 check("D5 弥生・古墳（570年まで）に寺社がある（寺社で絞ると 0 件だった）", any("temple" in p["cats"] and p["year"] <= 570 for p in POINTS))
+check("D8 異常: 記事も出典も無い行を止める・出典は https の URL だけ", any("source も空" in e for e in bad(article="", source=""))
+      and any("https://" in e for e in bad(article="", source="javascript:alert(1)")) and any("https://" in e for e in bad(source="http://example.jp/x"))
+      and not bad(article="", source="https://www.ktr.mlit.go.jp/x.pdf"))
+check("D8 記事の無い場所は出典を持ち、出典は https（城山砦跡＝上杉砦。2026-12-19 オーナー指摘）",
+      all(p.get("src", "").startswith("https://") for p in POINTS if not p["wiki"]) and not BY_ID["shiroyama_toride"]["wiki"]
+      and BY_ID["shiroyama_toride"]["src"].startswith("https://www.ktr.mlit.go.jp/"))
 check("D4 異常: id の重複を止める", any("重複" in e for e in bhp.check_shape([rows[0], dict(rows[0])])))
 
 # Wikipedia の返事を差し替えて、作る道具の異常系を確かめる（通信しない）
@@ -323,6 +329,14 @@ check("K1 城は 1,000 か所以上・castles.js と表の件数が同じ", len(
 check("K1 出来事の表と同じ記事の城は入っていない（二重に出ない）", not {c["wiki"] for c in CASTLES} & known)
 check("K1 日本100名城・続日本100名城の印がある", sum(c["rank"] == "日本100名城" for c in CASTLES) >= 30 and sum(c["rank"] == "続日本100名城" for c in CASTLES) >= 70)
 check("K1 半分以上の城に年がある", sum(c["year"] is not None for c in CASTLES) * 2 > len(CASTLES))
+check("K3 城の概要欄を使う Wikipedia の記事からも集める（Wikidata の種類が城でない佐和山城・滝の城・岡城など。2026-12-19）",
+      {"佐和山城", "滝の城", "岡城 (武蔵国)"} <= {c["wiki"] for c in CASTLES} and len(CASTLES) >= 1950, str(len(CASTLES)))
+check("K3 日本の外の城（倭城）は入れない", not [c["title"] for c in CASTLES if "倭城" in c["title"]])
+check("K3 所在地が都道府県で始まり、長すぎない（「…にあたる尾張国…」などを丸ごと取らない）",
+      not [c["place"] for c in CASTLES if c["place"] and (len(c["place"]) > 14 or re.search(r"にあ|（|\(|、", c["place"]))],
+      str([c["place"] for c in CASTLES if c["place"] and len(c["place"]) > 14][:3]))
+check("K3 「郡」を含む市を切らない（大和郡山市・郡山市）・「町市」と読まない",
+      any(c["place"].endswith("大和郡山市") for c in CASTLES) and not [c["place"] for c in CASTLES if re.search(r"郡[^郡]+[町村]市$", c["place"])])  # 「八頭郡八頭町市（場）」
 check("K1 説明に中身の無い項目（「築城：。」など）が無い", not [c["id"] for c in CASTLES if re.search(r"：。|：$|：・", c["desc"])])
 
 
@@ -785,6 +799,22 @@ with sync_playwright() as p:
     check("H4 一覧で選ぶと、寄ったあと地図の上に札（名前・年）が出る", page.locator(".hist-pop").is_visible()
           and "関ヶ原の戦い" in page.inner_text(".hist-pop") and "1600年" in page.inner_text(".hist-pop"))
     shot(page, "selected")
+
+    # ---- W Wikipedia に記事の無い場所（城山砦跡＝上杉砦。2026-12-19 オーナー指摘）----
+    wreq = []
+    page.on("request", lambda r: wreq.append(r.url) if WIKI_API.search(r.url) else None)
+    search_pick(page, "上杉砦", "shiroyama_toride")
+    page.wait_for_timeout(300)
+    check("W1 「上杉砦」で探すと城山砦跡が出て、吹き出しに説明が出る", page.inner_text("#d-title") == "城山砦跡（上杉砦）"
+          and "上杉憲政" in page.inner_text("#d-desc") and page.locator(".hist-pop").is_visible())
+    check("W2 Wikipedia へのリンクと書き出しは出さず、出典の資料へのリンクを出す", page.locator("#d-wiki").is_hidden()
+          and page.locator("#d-wp").is_hidden() and page.locator("#d-src").is_visible()
+          and page.get_attribute("#d-src", "href") == BY_ID["shiroyama_toride"]["src"] and page.get_attribute("#d-src", "rel") == "noopener")
+    check("W2 Wikipedia・コモンズに問い合わせない", wreq == [], str(wreq))
+    check("W3 「この場所へ行く」は使える", page.get_attribute("#d-route", "href").endswith("destination=35.88306,139.40958"))
+    shot(page, "no_article")
+    search_pick(page, "関ヶ原の戦い", "sekigahara")
+    check("W4 記事のある場所に戻すと、Wikipedia へのリンクが出て出典のリンクは消える", page.locator("#d-wiki").is_visible() and page.locator("#d-src").is_hidden())
 
     # ---- H5 前・次のボタンは外した（どこへ飛ぶか分からなかった。2026-12-19 オーナー指摘）・年の分からない城 ----
     page.fill("#q", "")

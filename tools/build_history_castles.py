@@ -21,6 +21,9 @@
      - 主な城主・廃城年
      - 遺構・指定文化財
      - 所在地
+  1b. 日本語版 Wikipedia で城の概要欄（Template:日本の城郭概要表）を使う記事のうち、1 に無いもの
+     （Wikidata の種類が「城」以外になっている城が多い。2026-12-19 に 360 件あった）。
+     位置は Wikipedia の記事の座標、無ければ Wikidata の座標。所在地が日本の都道府県でないもの（倭城など）は外す
   3. 「日本100名城」「続日本100名城」の記事の表にある城に印を付ける
   4. tools/history_points.tsv にすでにある場所（記事名が同じもの）は外す（同じ城が2つ出ないように）
 
@@ -216,10 +219,28 @@ def place_of(box):
         i = lead.find("は、")
         s = lead[i + 2:] if i >= 0 else ""
         s = re.sub(r"^[（(][^）)]*[）)]", "", s)
-    m = re.match(r"^(北海道|東京都|京都府|大阪府|.{2,3}県)\s*(.+?郡.+?[町村]|.+?市|.+?[町村]|.+?区)?", s)
+    # 市町村は短い（6 字まで）。市を先に見る（「郡」を含む市は郡山市・蒲郡市・郡上市だけ。「八頭郡八頭町市場」を市と読まない）（「名古屋市中川区荒子町にあたる尾張国愛知郡荒子村」を丸ごと取っていた）
+    town = r"((?:[^（）()、。\s郡]|郡(?=山|市|上)){1,6}?市|[^（）()、。\s]{1,5}?郡[^（）()、。\s]{1,6}?[町村]|[^（）()、。\s]{1,6}?[町村]|[^（）()、。\s]{1,6}?区)?"
+    m = re.match(r"^(北海道|東京都|京都府|大阪府|.{2,3}県)\s*" + town, s)
+    if not m:  # 「近江国犬上郡（現在の滋賀県彦根市）」のように、昔の国の名が先に来る書き方
+        m = re.search(r"(%s)\s*" % PREFS + town, s)
     if not m:
         return ""
     return m.group(1) + (m.group(2) or "")
+
+
+PREFS = "|".join("""北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県
+山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県
+高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県""".split())
+ABROAD = re.compile(r"大韓民国|韓国|北朝鮮|中華人民共和国|中華民国|台湾|ロシア")
+
+
+def in_japan(box):
+    """所在地・書き出しに外国の名があれば外（倭城など）。都道府県の名があれば日本。"""
+    s = clean(box.get("所在地") or "") + " " + clean(box.get("書き出し") or "")[:200]
+    if ABROAD.search(s):
+        return False
+    return bool(re.search(PREFS, s))
 
 
 UNKNOWN = re.compile(r"^(不詳|不明|なし|無し|未詳|未指定|指定なし|史跡未指定|—|-|－|\?|？)+$")
@@ -279,10 +300,51 @@ def resolve(titles):
     return out
 
 
+INFOBOX_TEMPLATE = "Template:日本の城郭概要表"
+MIN_INFOBOX = 1500  # 概要欄を使う記事がこれより少なければ取り損ねとみなして止める
+
+
+def infobox_articles():
+    """城の概要欄を使う記事 → (Wikidata の番号, 緯度, 経度)。座標が無いものは緯度・経度が None。"""
+    titles, cont = [], {}
+    while True:
+        data = jawiki_years._get({"action": "query", "format": "json", "formatversion": "2", "list": "embeddedin",
+                                  "eititle": INFOBOX_TEMPLATE, "einamespace": "0", "eilimit": "500", **cont})
+        titles += [m["title"] for m in data.get("query", {}).get("embeddedin", [])]
+        if "continue" not in data:
+            break
+        cont = {"eicontinue": data["continue"]["eicontinue"]}
+        time.sleep(jawiki_years.PAUSE_SEC)
+    if len(titles) < MIN_INFOBOX:
+        raise SystemExit(f"城の概要欄を使う記事が少なすぎる（{len(titles)} < {MIN_INFOBOX}）。取り損ねとみなして書かない")
+    out = {}
+    for i in range(0, len(titles), 50):
+        data = jawiki_years._get({"action": "query", "format": "json", "formatversion": "2", "prop": "coordinates|pageprops",
+                                  "ppprop": "wikibase_item", "colimit": "500", "titles": "|".join(titles[i:i + 50])})
+        for pg in data.get("query", {}).get("pages", []):
+            c = (pg.get("coordinates") or [{}])[0]
+            out[pg["title"]] = (pg.get("pageprops", {}).get("wikibase_item", ""), c.get("lat"), c.get("lon"))
+        time.sleep(jawiki_years.PAUSE_SEC)
+    # 記事に座標が無ければ Wikidata の座標を使う
+    need = sorted({q for q, la, _ in out.values() if q and la is None})
+    wd = {}
+    for i in range(0, len(need), 200):
+        rows = sparql("SELECT ?item ?coord WHERE { VALUES ?item { %s } ?item wdt:P625 ?coord }"
+                      % " ".join("wd:" + q for q in need[i:i + 200]))
+        for r in rows:
+            m = re.match(r"Point\(([-\d.]+) ([-\d.]+)\)", r["coord"])
+            if m:
+                wd.setdefault(r["item"].rsplit("/", 1)[-1], (float(m.group(2)), float(m.group(1))))
+    for t, (q, la, lo) in list(out.items()):
+        if la is None and q in wd:
+            out[t] = (q, *wd[q])
+    return out
+
+
 def known_titles():
     with POINTS_TSV.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
-    raw = {r["article"] for r in rows} | {r["coord_article"] for r in rows if r["coord_article"]}
+    raw = {r["article"] for r in rows if r["article"]} | {r["coord_article"] for r in rows if r["coord_article"]}
     # 転送の先でも比べる（表の「松山城 (伊予国)」は「松山城」へ転送され、城の表に同じ城が2つ入った。2026-12-19）
     return raw | set(resolve(sorted(raw)).values())
 
@@ -308,6 +370,21 @@ def main():
     print(f"Wikidata: {len(items)} 件", file=sys.stderr)
     if len(items) < MIN_EXPECTED:
         raise SystemExit(f"少なすぎる（{len(items)} < {MIN_EXPECTED}）。取り損ねとみなして書かない")
+    have_wiki, have_qid = {it["wiki"] for it in items.values()}, set(items)
+    extra, nocoord = 0, []
+    for t, (q, la, lo) in sorted(infobox_articles().items()):
+        if t in have_wiki or (q and q in have_qid):
+            continue
+        if la is None:
+            nocoord.append(t)
+            continue
+        s, n, w, e = JP_BOUNDS
+        if not (s <= la <= n and w <= lo <= e):
+            continue
+        key = q or "jw:" + t  # Wikidata に無い記事は記事名で区別する
+        items[key] = {"qid": key, "lat": la, "lng": lo, "wiki": t, "label": "", "need_japan": True}
+        extra += 1
+    print(f"城の概要欄を使う記事から {extra} 件を足す（座標が無く入れられない {len(nocoord)} 件）", file=sys.stderr)
 
     cache = {} if a.refresh or not CACHE.exists() else json.loads(CACHE.read_text(encoding="utf-8"))
     need = sorted({it["wiki"] for it in items.values() if it["wiki"] and it["wiki"] not in cache})
@@ -331,6 +408,8 @@ def main():
         if not it["wiki"]:
             continue  # 記事が無いものは説明が作れないので入れない
         box = cache.get(it["wiki"]) or {}
+        if it.get("need_japan") and not in_japan(box):
+            continue  # 所在地が日本の都道府県でない（倭城など）
         title = re.sub(r"\s*\(.+\)$", "", it["wiki"])
         rank = ranks.get(it["wiki"], "")
         year, approx = year_of(clean(box.get("築城年", "")))
