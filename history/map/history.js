@@ -180,6 +180,23 @@
       },
     });
     map.addControl(new LocControl());
+    // メニュー（種類・年代・言葉・一覧）を隠して地図を広く使う（2026-12-19 オーナー要望）。
+    // 左下に置く（右上は吹き出しの × と重なるため）。隠しても絞り込みは残すので、絞っているときはボタンに出す
+    const PanelControl = L.Control.extend({
+      options: { position: 'bottomleft' },
+      onAdd() {
+        const box = L.DomUtil.create('div', 'leaflet-bar');
+        const b = L.DomUtil.create('a', 'panel-btn', box);
+        b.id = 'panelbtn';
+        b.href = '#';
+        b.setAttribute('role', 'button');
+        b.setAttribute('aria-controls', 'panel');
+        L.DomEvent.disableClickPropagation(box);
+        L.DomEvent.on(b, 'click', (ev) => { L.DomEvent.preventDefault(ev); setPanel(document.body.classList.contains('panel-off')); });
+        return box;
+      },
+    });
+    map.addControl(new PanelControl());
   } else {
     $('mapmsg').dataset.keep = '1';
     mapMessage('地図を読み込めませんでした（通信を確かめてください）。一覧と説明は使えます。');
@@ -206,6 +223,22 @@
     }).setLatLng([p.lat, p.lng]).setContent(DETAIL);
     popup = next;
     next.openOn(map);
+  }
+  // メニューを出す・隠す。地図の左上を止めて大きさだけ変える（中身を動かさない）
+  function setPanel(on) {
+    if (!map) return;
+    document.body.classList.toggle('panel-off', !on);
+    map.invalidateSize({ pan: false });
+    updatePanelBtn();
+  }
+  function updatePanelBtn() {
+    const b = document.getElementById('panelbtn');
+    if (!b) return;
+    const off = document.body.classList.contains('panel-off');
+    const filtered = visible.length < POINTS.length;
+    b.setAttribute('aria-expanded', String(!off));
+    b.classList.toggle('filtered', off && filtered);
+    b.textContent = off ? 'メニューを出す' + (filtered ? '（絞り込み中 ' + visible.length.toLocaleString('ja-JP') + ' か所）' : '') : 'メニューを隠す';
   }
   function refreshPopup() { if (popup && map && map.hasLayer(popup)) popup.update(); }
 
@@ -478,6 +511,7 @@
     if (state.sel && !visible.some((p) => p.id === state.sel)) select(null);
     markPerson();
     renderList();
+    updatePanelBtn();
   }
 
   // 人物：ゆかりの場所（表で人物を付けた場所）に年の順の番号を付ける（地図の点と一覧）。説明に名前が出るだけの場所には付けない。
