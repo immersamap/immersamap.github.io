@@ -11,7 +11,7 @@
 | 海外の空中写真・古地図（試作の表示のまま公開） | `/overseas/`, `/en/overseas/`（JS・CSS は `overseas/` に1つ。写真を残す Service Worker `overseas/sw.js`・`en/overseas/sw.js`） |
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`（`tools/build_state_pages.py` で作る。手で直さない） |
-| 日本の歴史地図（試作・独立。ImmersaMap からリンクしない・`noindex`・サイトマップに入れない） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。どれも手で直さない。背景は OpenStreetMap） |
+| 日本の歴史地図（試作・独立。ImmersaMap からリンクしない・`noindex`・サイトマップに入れない） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
 
 - 公開URL: https://immersamap.github.io/
 - リポジトリ: https://github.com/immersamap/immersamap.github.io （Organization `immersamap`／**Public**）
@@ -52,6 +52,8 @@
 - 歴史地図の絞り込み（種類・年表・言葉）で地図を動かさない（オーナー要望、2026-12-19）。一覧を「見えている範囲」だけにするときも、言葉で探すときは範囲で切らない（京都を見ながら「出島」が出なかった）
 - 歴史地図の自動テストは、OpenStreetMap の絵を画面写真のページのほか無地に差し替える（配信元の利用方針。重い使い方をしない）
 - 歴史地図の場所は Wikipedia に記事があるものが基本。記事の無い砦跡などは、国・自治体の資料を `source` 列（https だけ）に書いて1か所ずつ足す。遺跡のデータベース（文化財総覧WebGIS 等）は再配布の許しが確かめられないので写さない（2026-12-19）
+- 歴史地図で Wikipedia から場所を集めるとき、日本かどうかを「都道府県の名がある」だけで決めない。戦いの記事は場所が昔の国名（「越前国一乗谷」）だけのことが多く、半分近く落ちた。座標で朝鮮半島などを外し、対馬・五島・与那国が残ることを確かめる（2026-12-20）
+- ある場所の出来事は、その場所の説明に足さず、出来事として別の点にする（埼玉古墳群に三成の陣を書いたら「戦として別に」とオーナー指摘。2026-12-20）
 - 歴史地図の人物の印（people）は、その人物の出来事の年を持つ場所だけに付ける。番号は場所の年の順なので、築城の年などを持つ場所に付けると、その人の生まれる前が 1 番になる（芭蕉の 1 番が義経の最期 1189年。2026-12-20）
 - 歴史地図の人物（「坂本龍馬」で関わる場所をまとめて出す）は、表の `people` 列と `tools/build_history_points.py` の `PEOPLE`（名前→別名）で決める。人物を選んだとき・Enter のときだけ地図を合わせる（2026-12-19）
 - 歴史地図の説明は点の上の吹き出し（欄の #detail を popup に入れる）。閉じると Leaflet が DOM から外すので、部品は `document.getElementById` だけで引かない（2026-12-19）

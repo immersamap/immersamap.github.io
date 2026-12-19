@@ -1,5 +1,5 @@
 // 日本の歴史地図（試作）の地図。設計: docs/design/history_map.md
-// データ: ../points.js（出来事・史跡など）と ../castles.js（城・城跡。Wikidata・Wikipedia から集めたもの）。
+// データ: ../points.js（出来事・史跡など）と ../castles.js（城・城跡）・../battles.js（戦い）。城と戦いは Wikidata・Wikipedia から集めたもの。
 // 地図（Leaflet・OpenStreetMap の絵）が読めなくても、一覧と説明は使える。
 (function () {
   'use strict';
@@ -31,9 +31,14 @@
     id: c[0], year: c[1], approx: c[2], era: eraOf(c[1]), cats: ['castle'], title: c[3], place: c[4],
     lat: c[5], lng: c[6], wiki: c[7], desc: c[8], rank: c[9] || '',
   }));
+  // 戦い（Wikipedia の戦いの概要欄から集めたもの。2026-12-20）
+  const battles = (Array.isArray(window.HISTORY_BATTLES) ? window.HISTORY_BATTLES : []).map((c) => ({
+    id: c[0], year: c[1], approx: c[2], era: eraOf(c[1]), cats: ['battle'], title: c[3], place: c[4],
+    lat: c[5], lng: c[6], wiki: c[7], desc: c[8], rank: '',
+  }));
   // 同じ年は月日（md）の順、無ければ id の順（芭蕉の 1689 年の旅を旅の順に。2026-12-20）
   const byYear = (a, b) => (a.year == null) - (b.year == null) || (a.year - b.year) || ((a.md || 0) - (b.md || 0)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  const POINTS = DATA.points.concat(castles).sort(byYear);
+  const POINTS = DATA.points.concat(castles, battles).sort(byYear);
   const BY_ID = Object.fromEntries(POINTS.map((p) => [p.id, p]));
   // 人物（「龍馬」と打っても坂本龍馬にする）。keys は正規化した名前と別名
   const PEOPLE = (DATA.people || []).map((x) => ({ name: x.name, keys: [x.name].concat(x.aliases || []).map((k) => k.normalize('NFKC').toLowerCase()) }));
