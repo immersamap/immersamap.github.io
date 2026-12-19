@@ -896,6 +896,52 @@ with sync_playwright() as p:
         check(f"H9 幅{w}: 一覧の下の方から選んでも、吹き出しの説明が画面の中に見える", tb and 0 <= tb["y"] < h_ - 40, str(tb))
         page.close()
 
+    # ---- U メニュー（種類・年代・言葉・一覧）を隠して地図を広く使う（2026-12-19 オーナー要望）----
+    castles_n = len(ids_where(lambda p: "castle" in (p.get("cats") or [])))
+    mp = """(() => { const r = document.getElementById('map').getBoundingClientRect();
+      const p = HISTORY_MAP.map.latLngToContainerPoint([34.839, 134.694]);
+      return [p.x + r.left, p.y + r.top, HISTORY_MAP.map.getZoom(), r.width, r.height]; })()"""
+    same = lambda a, b: abs(a[0] - b[0]) < 1 and abs(a[1] - b[1]) < 1 and a[2] == b[2]
+    for w, h_ in ((390, 844), (1280, 800)):
+        page = open_page(browser, "?cat=castle", viewport=(w, h_))
+        btn = page.locator("#panelbtn")
+        check(f"U1 幅{w}: 地図の左下に「メニューを隠す」があり、メニューは出ている", btn.is_visible() and btn.inner_text() == "メニューを隠す"
+              and btn.get_attribute("aria-expanded") == "true" and page.locator("#panel").is_visible())
+        a = page.evaluate(mp)
+        btn.click()
+        page.wait_for_timeout(500)
+        b = page.evaluate(mp)
+        big = b[4] >= (h_ - 60) * 0.9 if w < 760 else b[3] >= w - 1
+        check(f"U2 幅{w}: 押すとメニューが消え、地図が広がる（{'高さ' if w < 760 else '幅'}）", page.locator("#panel").is_hidden() and big
+              and btn.get_attribute("aria-expanded") == "false", f"{a[3:]} → {b[3:]}")
+        check(f"U2 幅{w}: 広げても地図の中身は動かない（点が画面の同じ所・同じズーム）", same(a, b), f"{a[:3]} → {b[:3]}")
+        check(f"U3 幅{w}: 隠しているあいだ、絞っていることと件数をボタンに出す",
+              btn.inner_text() == f"メニューを出す（絞り込み中 {castles_n:,} か所）" and "filtered" in (btn.get_attribute("class") or ""), btn.inner_text())
+        bb = btn.bounding_box()
+        check(f"U3 幅{w}: ボタンは画面の中・高さ 32px 以上", bb and bb["x"] >= 0 and bb["x"] + bb["width"] <= w and bb["y"] + bb["height"] <= h_
+              and bb["height"] >= 32, str(bb))
+        page.evaluate("HISTORY_MAP.select('himeji', { from: 'map' })")
+        page.wait_for_timeout(500)
+        c = page.evaluate(mp)
+        page.click(".hist-pop .leaflet-popup-close-button")
+        page.wait_for_timeout(400)
+        d = page.evaluate(mp)
+        check(f"U4 幅{w}: 隠したままでも点の吹き出しが出て、× で閉じても地図は動かない",
+              same(c, d) and page.locator("#panel").is_hidden() and not page.errors, f"{c[:3]} → {d[:3]} {page.errors}")
+        if w < 760:
+            shot(page, "menu_off_sp")
+        btn.click()
+        page.wait_for_timeout(500)
+        e = page.evaluate(mp)
+        check(f"U5 幅{w}: もう一度押すとメニューが戻り、地図は元の大きさ・中身は動かない", page.locator("#panel").is_visible()
+              and btn.inner_text() == "メニューを隠す" and abs(e[3] - a[3]) < 1 and abs(e[4] - a[4]) < 1 and same(d, e), f"{e}")
+        page.close()
+    page = open_page(browser)
+    page.click("#panelbtn")
+    page.wait_for_timeout(300)
+    check("U3 すべて出しているときは「絞り込み中」を出さない", page.inner_text("#panelbtn") == "メニューを出す")
+    page.close()
+
     # ---- H10 異常: 背景の地図（OpenStreetMap）が 503 ----
     page = open_page(browser, route=[(TILES, lambda r: r.fulfill(status=503, body="x"))], wait=3000)
     check("H10 異常: 背景の地図が来ないと知らせる", page.locator("#mapmsg").is_visible() and "背景の地図" in page.inner_text("#mapmsg"))
@@ -909,6 +955,7 @@ with sync_playwright() as p:
     page = open_page(browser, route=[("**/cdnjs.cloudflare.com/**", lambda r: r.abort())])
     check("H11 異常: 注入が効いている（Leaflet が無い）", page.evaluate("typeof window.L") == "undefined")
     check("H11 異常: 地図を読めないと知らせる", page.locator("#mapmsg").is_visible() and "地図を読み込めません" in page.inner_text("#mapmsg"))
+    check("H11 異常: 地図が無いときはメニューを隠すボタンを出さない（一覧しか無いため）", page.locator("#panelbtn").count() == 0 and page.locator("#panel").is_visible())
     check("H11 異常: 一覧は全体から 150 件まで出し、件数も出る", items(page) == ALL_IDS[:150] and page.inner_text("#count") == f"{len(ALL):,} か所")
     search_pick(page, "原爆", "hiroshima")
     check("H11 異常: 一覧・説明は使える", page.inner_text("#d-title") == "広島への原爆投下" and not page.errors, str(page.errors))

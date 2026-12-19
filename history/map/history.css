@@ -138,8 +138,15 @@ button { font: inherit; }
 /* 地図の上の部品 */
 .leaflet-container { font-family: var(--sans); }
 .leaflet-bar a { background: var(--bg); color: var(--ink); border-bottom-color: var(--line); }
-.leaflet-bar a:hover { background: var(--bg3); color: var(--gold-hi); }
+.leaflet-bar a:hover, .leaflet-bar a:focus { background: var(--bg3); color: var(--gold-hi); }  /* Leaflet の :focus は明るい灰色で、押したあと字が読めなくなる */
 .leaflet-bar a.loc-btn { display: flex; align-items: center; justify-content: center; color: #8fb8ff; width: 34px; height: 34px; }
+.leaflet-bar a.panel-btn { width: auto; height: auto; min-height: 36px; line-height: 1.3; padding: 8px 12px; font-size: .82rem;
+  display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.leaflet-bar a.panel-btn::before { content: "☰"; color: var(--gold-hi); }
+.leaflet-bar a.panel-btn.filtered { border: 1px solid var(--gold); color: var(--gold-hi); }
+/* メニューを隠したとき：地図を広げる（パソコンは右の欄、スマホは下の欄を消す） */
+body.panel-off #panel { display: none; }
+body.panel-off #wrap { grid-template-columns: 1fr; }
 .leaflet-bar a.loc-btn.busy svg { animation: locspin 1s linear infinite; }
 @keyframes locspin { to { transform: rotate(360deg); } }
 .hist-pin { background: none; border: 0; }
@@ -197,6 +204,7 @@ a.route:hover { background: rgba(143,184,255,.24); }
   #panel { flex: 1; border-left: 0; border-top: 1px solid var(--line); padding: 12px 12px 20px; }
   #detail { position: relative; top: 0; box-shadow: none; }
   body.pop-open #mapbox { height: 78vh; }
+  body.panel-off #mapbox, body.panel-off.pop-open #mapbox { flex: 1 1 auto; height: auto; }
   .hist-pop #d-fig img { max-height: 120px; }
   #cats button { font-size: .76rem; padding-right: 8px; }
   #locmsg { bottom: auto; top: 12px; }

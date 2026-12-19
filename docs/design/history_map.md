@@ -286,6 +286,14 @@ sequenceDiagram
 - 画像・書き出しが届いたら `popup.update()` で大きさを直す
 - 書き出し：`prop=pageimages|extracts&exintro&explaintext&exsentences=3` を画像の名前と同じ1回の問い合わせで取る。260 字で切る。コモンズだけ失敗しても書き出しは出す
 
+### 9回目：メニューを隠す
+
+- Leaflet の部品（`L.Control`、左下）として `#panelbtn` を置く。押すと `body.panel-off` を切り替え、`invalidateSize({ pan: false })`
+- CSS：`body.panel-off #panel { display: none }`、パソコンは `#wrap` の列を `1fr` だけに、スマホは `#mapbox` を `flex: 1`（吹き出しで 78vh にする決まりより後に書いて勝たせる）
+- ボタンの文字は `apply()`（絞り込みのたび）と切り替えのときに `updatePanelBtn()` で直す。絞っているか＝`visible.length < POINTS.length`
+- Leaflet の `.leaflet-bar a:focus` は明るい灰色なので、押したあと字が読めなくなる。`:hover` と同じ暗い色に上書きした
+- 隠したことは保存しない（開くたびにメニューを出す）
+
 ## 当てはまる場所が無いとき（5回目）
 
 - 見えている範囲に無いだけ（全体ではある）：「地図に見えている範囲にはありません。全体では N か所」＋「地図で全部見る」
