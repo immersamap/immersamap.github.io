@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""日本の歴史地図（/history/）のデータを作る。
+
+入力: tools/history_points.tsv（手で書く。1行1つの出来事）
+出力: history/points.js（window.HISTORY = {...}。file:// でも読めるように JSON でなく JS にする）
+
+使い方:
+  python3 tools/build_history_points.py              # 確かめて history/points.js を書く
+  python3 tools/build_history_points.py --offline    # Wikipedia に問い合わせない（形の検査だけ）
+
+確かめること（1つでも引っかかったら書き出さない）:
+  - 列の数・id の重複・時代のキー・年が時代の範囲に入るか・緯度経度が日本の中か・説明の長さ
+  - article（日本語版 Wikipedia の記事名）が実在するか（リダイレクトは可）
+  - coord_article の記事の Wikidata の座標と、表の座標の離れ方。WARN_KM を超えたら警告、ERROR_KM を超えたら止める
+    （表の座標は手で書いたもの、記事の座標は別の出どころ。2つが合っていれば打ち間違いではない）
+離れ方の一覧は tools/.cache/history_coord_diff.tsv に書く。
+"""
+import argparse
+import csv
+import json
+import math
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "tools" / "history_points.tsv"
+OUT = ROOT / "history" / "points.js"
+DIFF = ROOT / "tools" / ".cache" / "history_coord_diff.tsv"
+API = "https://ja.wikipedia.org/w/api.php"
+WIKIDATA = "https://www.wikidata.org/w/api.php"
+PAUSE_SEC = 2  # 問い合わせの間をあける（Wikimedia の決まり。続けて投げると 429）
+USER_AGENT = "immersamap-history-map/1.0 (https://immersamap.github.io/)"
+TIMEOUT_SEC = 30
+RETRIES = 3
+BACKOFF_SEC = [5, 15, 45]
+WARN_KM = 2.0
+ERROR_KM = 20.0
+DESC_MAX = 110
+JP_BOUNDS = (20.0, 46.0, 122.0, 154.0)  # 南・北・西・東
+
+# 時代（年は西暦。終わりの年はその時代に含む。境目の年は両方に入れてよい）
+ERAS = [
+    ("kyusekki", "旧石器", -40000, -14000, "#7a6a58"),
+    ("jomon", "縄文", -14000, -900, "#a0522d"),
+    ("yayoi", "弥生", -1000, 250, "#c47f2c"),
+    ("kofun", "古墳", 250, 592, "#9a8a1c"),
+    ("asuka", "飛鳥", 592, 710, "#5f8a2a"),
+    ("nara", "奈良", 710, 794, "#2e8b57"),
+    ("heian", "平安", 794, 1185, "#1f8a8a"),
+    ("kamakura", "鎌倉", 1185, 1333, "#2a73a8"),
+    ("muromachi", "室町", 1333, 1573, "#3f5fbf"),
+    ("azuchi", "安土桃山", 1573, 1603, "#6a4fc0"),
+    ("edo", "江戸", 1600, 1868, "#8e44ad"),
+    ("meiji", "明治", 1868, 1912, "#b0408a"),
+    ("taisho", "大正", 1912, 1926, "#c43d5e"),
+    ("showa", "昭和", 1926, 1989, "#c8463a"),
+    ("heisei", "平成・令和", 1989, 2100, "#d06a1a"),
+]
+ERA_RANGE = {e[0]: (e[2], e[3]) for e in ERAS}
+COLUMNS = ["id", "year", "approx", "era", "title", "place", "lat", "lng", "article", "coord_article", "desc"]
+
+
+def read_rows():
+    with SRC.open(encoding="utf-8") as f:
+        reader = csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+        if reader.fieldnames != COLUMNS:
+            raise SystemExit(f"列が違う: {reader.fieldnames}")
+        return list(reader)
+
+
+def check_shape(rows):
+    errors, seen = [], set()
+    for n, r in enumerate(rows, start=2):
+        where = f"{SRC.name}:{n} {r.get('id')}"
+        if None in r.values() or None in r:
+            errors.append(f"{where}: 列の数が違う")
+            continue
+        if not r["id"] or r["id"] in seen:
+            errors.append(f"{where}: id が空か重複")
+        seen.add(r["id"])
+        try:
+            year, lat, lng = int(r["year"]), float(r["lat"]), float(r["lng"])
+        except ValueError:
+            errors.append(f"{where}: 年・緯度・経度が数でない")
+            continue
+        if r["era"] not in ERA_RANGE:
+            errors.append(f"{where}: 時代のキー {r['era']} が無い")
+        else:
+            lo, hi = ERA_RANGE[r["era"]]
+            if not lo <= year <= hi:
+                errors.append(f"{where}: {year} 年は {r['era']}（{lo}〜{hi}）の外")
+        if r["approx"] not in ("0", "1"):
+            errors.append(f"{where}: approx は 0 か 1")
+        s, nth, w, e = JP_BOUNDS
+        if not (s <= lat <= nth and w <= lng <= e):
+            errors.append(f"{where}: 座標が日本の外 {lat},{lng}")
+        for k in ("title", "place", "article", "desc"):
+            if not r[k].strip():
+                errors.append(f"{where}: {k} が空")
+        if len(r["desc"]) > DESC_MAX:
+            errors.append(f"{where}: 説明が長い（{len(r['desc'])} 字 > {DESC_MAX}）")
+    return errors
+
+
+def api(endpoint, params):
+    params = {**params, "format": "json", "formatversion": "2"}
+    url = endpoint + "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    last = None
+    for i in range(RETRIES):
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT_SEC) as res:
+                return json.load(res)
+        except urllib.error.HTTPError as e:
+            last = e
+            if (e.code == 429 or e.code >= 500) and i < RETRIES - 1:
+                wait = int(e.headers.get("Retry-After") or BACKOFF_SEC[i])
+                print(f"Wikipedia {e.code}。{wait}秒待ってやり直す（{i + 1}/{RETRIES}）", file=sys.stderr)
+                time.sleep(wait)
+                continue
+            if e.code == 429 or e.code >= 500:
+                break
+            raise
+        except (urllib.error.URLError, TimeoutError) as e:
+            last = e
+            if i == RETRIES - 1:
+                break
+            print(f"接続できない: {e}。{BACKOFF_SEC[i]}秒待ってやり直す（{i + 1}/{RETRIES}）", file=sys.stderr)
+            time.sleep(BACKOFF_SEC[i])
+    raise RuntimeError(f"Wikipedia から取得できなかった: {last}")
+
+
+def lookup(titles):
+    """記事名 → (あるか, 座標 or None)。リダイレクトは辿る。
+
+    座標は Wikidata の位置（P625）。日本語版 Wikipedia の記事の座標（GeoData）は入っていないことが多い。
+    """
+    out, qids = {}, {}
+    titles = sorted(set(titles))
+    for i in range(0, len(titles), 40):
+        chunk = titles[i:i + 40]
+        data = api(API, {"action": "query", "prop": "pageprops", "ppprop": "wikibase_item", "redirects": "1",
+                         "titles": "|".join(chunk)})
+        q = data.get("query", {})
+        alias = {}
+        for key in ("normalized", "redirects"):
+            for m in q.get(key, []):
+                alias[m["from"]] = m["to"]
+        pages = {p["title"]: p for p in q.get("pages", [])}
+        for t in chunk:
+            final = t
+            for _ in range(3):
+                final = alias.get(final, final)
+            p = pages.get(final)
+            if p is None or p.get("missing") or p.get("invalid"):
+                out[t] = (False, None)
+                continue
+            out[t] = (True, None)
+            qid = p.get("pageprops", {}).get("wikibase_item")
+            if qid:
+                qids[t] = qid
+        time.sleep(PAUSE_SEC)
+    ids = sorted(set(qids.values()))
+    coords = {}
+    for i in range(0, len(ids), 40):
+        data = api(WIKIDATA, {"action": "wbgetentities", "props": "claims", "ids": "|".join(ids[i:i + 40])})
+        for qid, ent in data.get("entities", {}).items():
+            for c in ent.get("claims", {}).get("P625", []):
+                v = c.get("mainsnak", {}).get("datavalue", {}).get("value")
+                if v and c.get("rank") != "deprecated":
+                    coords[qid] = (v["latitude"], v["longitude"])
+                    break
+        time.sleep(PAUSE_SEC)
+    for t, qid in qids.items():
+        out[t] = (True, coords.get(qid))
+    return out
+
+
+def km(a, b):
+    r = 6371.0
+    p1, p2 = math.radians(a[0]), math.radians(b[0])
+    dp, dl = p2 - p1, math.radians(b[1] - a[1])
+    h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(h))
+
+
+def check_wiki(rows):
+    errors, warns, diff = [], [], []
+    found = lookup([r["article"] for r in rows] + [r["coord_article"] for r in rows if r["coord_article"]])
+    for r in rows:
+        if not found.get(r["article"], (False,))[0]:
+            errors.append(f"{r['id']}: Wikipedia に記事「{r['article']}」が無い")
+        ca = r["coord_article"]
+        if not ca:
+            diff.append((r["id"], "", "", "座標の照合なし（手で確かめた）"))
+            continue
+        ok, c = found.get(ca, (False, None))
+        if not ok:
+            errors.append(f"{r['id']}: 座標の記事「{ca}」が無い")
+            continue
+        if c is None:
+            diff.append((r["id"], ca, "", "記事に座標が無い"))
+            warns.append(f"{r['id']}: 記事「{ca}」に座標が無く照合できない")
+            continue
+        d = km((float(r["lat"]), float(r["lng"])), c)
+        diff.append((r["id"], ca, f"{d:.2f}", f"{c[0]:.5f},{c[1]:.5f}"))
+        if d > ERROR_KM:
+            errors.append(f"{r['id']}: 記事「{ca}」の座標と {d:.1f} km 離れている（{c[0]:.4f},{c[1]:.4f}）")
+        elif d > WARN_KM:
+            warns.append(f"{r['id']}: 記事「{ca}」の座標と {d:.1f} km 離れている（{c[0]:.4f},{c[1]:.4f}）")
+    return errors, warns, diff
+
+
+def write(rows):
+    points = sorted(
+        ({"id": r["id"], "year": int(r["year"]), "approx": r["approx"] == "1", "era": r["era"],
+          "title": r["title"], "place": r["place"], "lat": round(float(r["lat"]), 5), "lng": round(float(r["lng"]), 5),
+          "wiki": r["article"], "desc": r["desc"]} for r in rows),
+        key=lambda p: (p["year"], p["id"]))
+    eras = [{"id": i, "name": n, "start": s, "end": e, "color": c} for i, n, s, e, c in ERAS]
+    body = json.dumps({"eras": eras, "points": points}, ensure_ascii=False, indent=1)
+    OUT.parent.mkdir(exist_ok=True)
+    OUT.write_text("// tools/build_history_points.py で作る。手で直さない（元は tools/history_points.tsv）\n"
+                   f"window.HISTORY = {body};\n", encoding="utf-8")
+    print(f"書いた: {OUT.relative_to(ROOT)}（{len(points)} 件）")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--offline", action="store_true", help="Wikipedia に問い合わせない")
+    a = ap.parse_args()
+    rows = read_rows()
+    errors = check_shape(rows)
+    warns = []
+    if not errors and not a.offline:
+        e2, warns, diff = check_wiki(rows)
+        errors += e2
+        DIFF.parent.mkdir(exist_ok=True)
+        with DIFF.open("w", encoding="utf-8") as f:
+            f.write("id\tcoord_article\tkm\tarticle_coord\n")
+            for d in diff:
+                f.write("\t".join(d) + "\n")
+    for w in warns:
+        print("警告", w)
+    if errors:
+        for e in errors:
+            print("エラー", e, file=sys.stderr)
+        raise SystemExit(f"{len(errors)} 件の問題があるので書き出さなかった")
+    write(rows)
+
+
+if __name__ == "__main__":
+    main()

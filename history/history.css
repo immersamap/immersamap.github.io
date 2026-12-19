@@ -1,0 +1,71 @@
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  color: #26221d; background: #f6f2ea; display: flex; flex-direction: column;
+}
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+#top { padding: 10px 16px; border-bottom: 1px solid #ddd3c2; background: #fffdf8; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+#top h1 { margin: 0; font-size: 1.25rem; letter-spacing: .04em; }
+#top h1 small { font-size: .7rem; font-weight: 600; color: #8a6d3b; border: 1px solid #c9b48a; border-radius: 4px; padding: 1px 5px; vertical-align: 3px; }
+#lead { margin: 0; font-size: .88rem; color: #5b5246; }
+
+#wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 380px; position: relative; }
+#map { min-height: 0; background: #e8e2d6; }
+#mapmsg { position: absolute; left: 12px; top: 12px; z-index: 1000; margin: 0; max-width: calc(100% - 404px);
+  background: #fff4e5; border: 1px solid #e0a55a; border-radius: 6px; padding: 8px 12px; font-size: .9rem; }
+#panel { min-height: 0; overflow-y: auto; border-left: 1px solid #ddd3c2; background: #fffdf8; padding: 12px 14px 20px; }
+
+#eras { display: flex; flex-wrap: wrap; gap: 6px; }
+#eras button { font: inherit; font-size: .82rem; padding: 5px 10px; border-radius: 999px; border: 1px solid #cfc3ae; background: #fff;
+  color: #3a332a; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; }
+#eras button .sw { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+#eras button[aria-pressed="true"] { background: #3a332a; border-color: #3a332a; color: #fff; }
+#eras button:focus-visible, #list button:focus-visible, .step button:focus-visible, #q:focus-visible { outline: 3px solid #e0a55a; outline-offset: 1px; }
+
+#tools { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; }
+#q { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 7px 10px; border: 1px solid #cfc3ae; border-radius: 6px; background: #fff; }
+#count { font-size: .82rem; color: #6b6052; white-space: nowrap; }
+
+#detail { position: sticky; top: -12px; z-index: 2; box-shadow: 0 6px 10px -8px rgba(0,0,0,.25); background: #fff; border: 1px solid #ddd3c2; border-left: 6px solid var(--c, #3a332a); border-radius: 8px; padding: 10px 14px 12px; margin: 4px 0 12px; }
+#detail .meta { margin: 0; font-size: .85rem; color: #5b5246; }
+#detail .era { color: #fff; background: var(--c, #3a332a); border-radius: 4px; padding: 1px 6px; font-size: .78rem; }
+#detail h2 { margin: 6px 0 2px; font-size: 1.15rem; }
+#d-place { margin: 0 0 6px; font-size: .85rem; color: #6b6052; }
+#d-desc { margin: 0 0 8px; line-height: 1.7; font-size: .93rem; }
+#detail .links { margin: 0 0 8px; font-size: .88rem; }
+#detail a { color: #1d5fa0; }
+.step { display: flex; gap: 8px; }
+.step button { flex: 1; font: inherit; font-size: .85rem; padding: 7px 8px; border-radius: 6px; border: 1px solid #cfc3ae; background: #faf6ee; cursor: pointer; min-height: 36px; }
+.step button:disabled { opacity: .4; cursor: default; }
+
+#list { list-style: none; margin: 0; padding: 0; }
+#list li { border-bottom: 1px solid #eee6d8; }
+#list button { width: 100%; text-align: left; font: inherit; background: none; border: 0; padding: 8px 4px; cursor: pointer;
+  display: grid; grid-template-columns: 12px 6.6em 1fr; column-gap: 8px; align-items: baseline; color: inherit; }
+#list button:hover { background: #f6f0e4; }
+#list button[aria-current="true"] { background: #efe4cf; }
+#list .dot { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
+#list .yr { font-size: .74rem; color: #6b6052; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#list .t { font-size: .93rem; }
+#list .pl { grid-column: 3; font-size: .76rem; color: #8a7f70; }
+#empty { color: #6b6052; font-size: .9rem; }
+#note { margin-top: 16px; font-size: .76rem; color: #8a7f70; line-height: 1.6; }
+
+.leaflet-tooltip.hist-tip { font-size: 13px; padding: 3px 7px; }
+
+@media (max-width: 760px) {
+  #top { padding: 8px 12px; }
+  #top h1 { font-size: 1.1rem; }
+  #lead { font-size: .8rem; }
+  #wrap { display: flex; flex-direction: column; }
+  #map { flex: none; height: 46vh; min-height: 220px; }
+  #mapmsg { max-width: calc(100% - 24px); }
+  #panel { flex: 1; border-left: 0; border-top: 1px solid #ddd3c2; padding-top: 10px; }
+  /* 狭い画面は時代のボタンを1列にして横に送る（5段になって一覧が見えなかった） */
+  #eras { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  #eras button { flex: none; }
+  #detail { position: static; box-shadow: none; }
+}
