@@ -174,6 +174,12 @@ def in_range(p, f, t):
     return p["year"] is not None and (f <= 0 or p["year"] >= year_at(f)) and (t >= 1000 or p["year"] <= year_at(t))
 
 
+def in_years(p, fy, ty):
+    if fy is None and ty is None:
+        return True
+    return p["year"] is not None and (fy is None or p["year"] >= fy) and (ty is None or p["year"] <= ty)
+
+
 def year_text(p):
     if p["year"] is None:
         return "築城年 不明" if "castle" in p["cats"] else "年不明"
@@ -451,8 +457,31 @@ with sync_playwright() as p:
     want = ids_where(lambda p: in_range(p, 0, pos_at(-300)))
     check("Y3 終わりだけ動かすと、いちばん古い時代から（縄文の遺跡など）", vis(page) == want and want
           and all(BY_ID[i]["year"] <= year_at(pos_at(-300)) for i in want) and page.inner_text("#yr-out").strip() == f"〜 前{-year_at(pos_at(-300))}年", page.inner_text("#yr-out"))
-    eras_in_bar = page.eval_on_selector_all("#bands span", "ss => ss.map(s => s.title)")
+    eras_in_bar = page.eval_on_selector_all("#bands button", "ss => ss.map(s => s.title)")
     check("Y4 年表に時代の色の帯がある（旧石器〜平成）", eras_in_bar[0] == ERA["kyusekki"]["name"] and ERA["edo"]["name"] in eras_in_bar, str(eras_in_bar))
+    page.fill("#yr-to", "1000")
+    page.wait_for_timeout(300)
+    zc0 = zoom_center(page)
+    page.click('#bands button[data-era="muromachi"]')
+    page.wait_for_timeout(600)
+    mu = ERA["muromachi"]
+    want = ids_where(lambda p: in_years(p, mu["start"], mu["end"] - 1))
+    check("E1 時代の帯を押すと、その時代だけ（終わりは次の時代の始まりの前の年）", vis(page) == want and want
+          and page.inner_text("#yr-out") == f"室町（{mu['start']} 〜 {mu['end'] - 1}年）", page.inner_text("#yr-out"))
+    check("E1 押した帯に印・アドレスに年・地図は動かない", page.get_attribute('#bands button[data-era="muromachi"]', "aria-pressed") == "true"
+          and page.evaluate("location.search") == f"?from={mu['start']}&to={mu['end'] - 1}" and zoom_center(page) == zc0)
+    check("E1 つまみも時代の両端へ動く", page.evaluate("[+document.getElementById('yr-from').value, +document.getElementById('yr-to').value]")
+          == [pos_at(mu["start"]), pos_at(mu["end"] - 1)])
+    page.click('#bands button[data-era="muromachi"]')
+    page.wait_for_timeout(500)
+    check("E2 同じ帯をもう一度押すと、すべての年代に戻る", vis(page) == ALL_IDS and page.inner_text("#yr-out") == "すべて" and page.locator("#yr-reset").is_hidden())
+    page.click('#bands button[data-era="heisei"]')
+    page.wait_for_timeout(500)
+    check("E2 いちばん新しい時代は今まで（終わりを切らない）", page.evaluate("location.search") == f"?from={ERA['heisei']['start']}"
+          and vis(page) == ids_where(lambda p: in_years(p, ERA["heisei"]["start"], None)))
+    page.click("#yr-reset")
+    page.wait_for_timeout(500)
+    check("E3 「すべての年代に戻す」で戻る", vis(page) == ALL_IDS and page.locator("#yr-reset").is_hidden() and page.evaluate("location.search") == "")
     page.close()
 
     # ---- H3 言葉で探す ----
@@ -492,7 +521,9 @@ with sync_playwright() as p:
     check("H4 一覧で選んだ行に印", page.get_attribute('#list button[data-id="sekigahara"]', "aria-current") == "true")
     zc = zoom_center(page)
     check(f"H4 選ぶとその場所へ、点がばらける縮尺（{PICK_ZOOM}）まで寄る", zc[0] >= PICK_ZOOM and near(zc, BY_ID["sekigahara"]["lat"], BY_ID["sekigahara"]["lng"]), str(zc))
-    check("H4 選んだ点が大きくなる", page.locator('#map path.leaflet-interactive[stroke-width="3"]').count() == 1)
+    check("H4 選んだ点が大きくなる（1つだけ）", page.locator("#map .hist-pin.on").count() == 1)
+    check("H4 一覧で選ぶと、寄ったあと地図の上に札（名前・年）が出る", page.locator(".hist-pop").is_visible()
+          and "関ヶ原の戦い" in page.inner_text(".hist-pop") and "1600年" in page.inner_text(".hist-pop"))
     shot(page, "selected")
 
     # ---- H5 前・次（年の順）----
@@ -525,17 +556,32 @@ with sync_playwright() as p:
     page.evaluate("HISTORY_MAP.map.setView([34.985, 135.758], 13, {animate: false})")  # 京都
     page.wait_for_timeout(1000)
     zc0 = zoom_center(page)
-    click_in_map(page, "#map path.leaflet-interactive")
+    pins = page.eval_on_selector_all("#map .hist-pin .pin", "ps => ps.map(p => p.textContent)")
+    kinds = {"城", "戦", "寺", "跡", "事"}
+    check("M1 地図の点の中に種類の字が入っている", pins and set(pins) <= kinds and len(set(pins)) >= 2, str(set(pins)))
+    check("M1 寄ると点の横に名前が出る（ズーム 13 以上）", page.locator("#map.names").count() == 1
+          and page.locator("#map .hist-pin .nm").first.is_visible())
+    click_in_map(page, "#map .hist-pin")
     page.wait_for_timeout(500)
     h = page.evaluate("location.hash")[3:]
     check("H7 地図の点を押すとその場所の説明", h in BY_ID and page.inner_text("#d-title") == BY_ID[h]["title"], h)
-    check("H7 点を押しても地図は動かない", zoom_center(page) == zc0)
+    check("H7 点を押すと、その点の上に札（時代・年・名前・種類）が出る", page.locator(".hist-pop").is_visible()
+          and BY_ID[h]["title"] in page.inner_text(".hist-pop") and year_text(BY_ID[h]) in page.inner_text(".hist-pop"))
+    check("H7 広い画面では札に「説明を読む」を出さない（説明は右に出ている）", page.locator(".hist-pop .pop-more").is_hidden())
+    check("H7 点を押しても地図は動かない（札が端にかかるときだけ少し動く）", zoom_center(page)[0] == zc0[0])
+    page.click("#d-close")
+    page.wait_for_timeout(300)
+    check("H7 説明の × で閉じると、札も閉じ #p も消える", page.locator("#detail").is_hidden() and page.locator(".hist-pop").count() == 0
+          and page.evaluate("location.hash") == "")
     page.evaluate("HISTORY_MAP.map.setView([36.0, 138.0], 6, {animate: false})")
     page.wait_for_timeout(800)
     z0 = page.evaluate("HISTORY_MAP.map.getZoom()")
     click_in_map(page, "#map .hist-cluster")
     page.wait_for_timeout(1200)
     check("H7 数字の丸を押すと寄って、ばらける", page.evaluate("HISTORY_MAP.map.getZoom()") > z0)
+    check("M1 引いた地図では名前を出さない", page.locator("#map.names").count() == 0 or page.evaluate("HISTORY_MAP.map.getZoom()") >= 13)
+    glyph = page.eval_on_selector_all("#cats button .g", "gs => gs.map(g => g.textContent)")
+    check("M1 種類のボタンの字（凡例）は 城・戦・寺・跡・事", glyph == ["城", "戦", "寺", "跡", "事"], str(glyph))
     check("H7 操作のあいだページのエラーが無い", not page.errors, str(page.errors))
     page.close()
 
@@ -570,6 +616,13 @@ with sync_playwright() as p:
         check(f"H9 幅{w}: 共有アドレスで開くとズーム {PICK_ZOOM}（拡大の途中で止まらない）", zz == PICK_ZOOM, str(zz))
         tb = page.locator("#yr-to").bounding_box()
         check(f"H9 幅{w}: 年表のつまみが画面の中に入っている", tb and tb["x"] >= 0 and tb["x"] + tb["width"] <= w + 0.5, str(tb))
+        check(f"H9 幅{w}: 共有アドレスで開くと地図の上に札が出て、「説明を読む」がある", page.locator(".hist-pop .pop-more").is_visible())
+        page.evaluate("document.getElementById('panel').scrollTop = 99999")
+        page.click(".hist-pop .pop-more")
+        page.wait_for_timeout(900)
+        top = page.evaluate("document.getElementById('detail').getBoundingClientRect().top")
+        check(f"H9 幅{w}: 「説明を読む」で説明が見える所まで戻る", 0 <= top < h_ - 100, str(top))
+        page.evaluate("document.getElementById('panel').scrollTop = 99999")
         search_pick(page, "出島", "dejima")
         top = page.evaluate("document.getElementById('detail').getBoundingClientRect().top")
         check(f"H9 幅{w}: 一覧から選ぶと説明が見える所まで送る", 0 <= top < h_ - 100, str(top))
@@ -636,13 +689,13 @@ with sync_playwright() as p:
     check("C2 全部外すと「すべて」に戻る", vis(page) == ALL_IDS and pressed(page) == ["all"] and page.evaluate("location.search") == "")
     page.close()
     page = open_page(browser, url=URL + "?cat=castle,temple&era=edo")
-    f, t = pos_at(1600), pos_at(1868)
-    want = ids_where(lambda p: in_range(p, f, t) and {"castle", "temple"} & set(p["cats"]))
-    check("C4 前のアドレス ?cat=castle,temple&era=edo は、江戸の年代の範囲として開く", vis(page) == want and sorted(pressed(page)) == ["castle", "temple"]
-          and page.evaluate("location.search") == f"?cat=castle,temple&from={year_at(f)}&to={year_at(t)}", f"{len(vis(page))}/{len(want)} {page.evaluate('location.search')}")
+    want = ids_where(lambda p: in_years(p, 1600, 1867) and {"castle", "temple"} & set(p["cats"]))
+    check("C4 前のアドレス ?cat=castle,temple&era=edo は、江戸（1600〜1867年）として開く", vis(page) == want and sorted(pressed(page)) == ["castle", "temple"]
+          and page.evaluate("location.search") == "?cat=castle,temple&from=1600&to=1867" and page.inner_text("#yr-out").startswith("江戸"),
+          f"{len(vis(page))}/{len(want)} {page.evaluate('location.search')}")
     page.close()
     page = open_page(browser, url=URL + "?cat=battle&from=1500&to=1650")
-    want = ids_where(lambda p: in_range(p, pos_at(1500), pos_at(1650)) and "battle" in p["cats"])
+    want = ids_where(lambda p: in_years(p, 1500, 1650) and "battle" in p["cats"])
     check("C4 ?cat=battle&from=1500&to=1650 で開くと、その絞り込みで出る", vis(page) == want and want and page.inner_text("#yr-out") == "1500年 〜 1650年")
     page.close()
     page = open_page(browser, url=URL + "?cat=zoo&era=<b>&from=abc")
@@ -655,6 +708,23 @@ with sync_playwright() as p:
     check("G1 開くと現在地を出し、その近く（ズーム 10）へ寄る", zc[0] == 10 and near(zc, TOKYO["latitude"], TOKYO["longitude"])
           and page.locator("#map path.here-dot").count() == 1, str(zc))
     check("G1 点は全部入っている（種類も年代も「すべて」）", shown(page) == len(ALL))
+    page.wait_for_timeout(500)
+    ids = items(page)
+    def kmto(p):
+        r = math.pi / 180
+        h = math.sin((p["lat"] - TOKYO["latitude"]) * r / 2) ** 2 + math.cos(TOKYO["latitude"] * r) * math.cos(p["lat"] * r) * math.sin((p["lng"] - TOKYO["longitude"]) * r / 2) ** 2
+        return 2 * 6371 * math.asin(math.sqrt(h))
+    dist = [kmto(BY_ID[i]) for i in ids]
+    check("S1 現在地が分かると、一覧は「近い順」になり距離が出る", page.locator("#sort").is_visible()
+          and page.get_attribute('#sort button[data-sort="near"]', "aria-pressed") == "true" and ids and dist == sorted(dist)
+          and re.search(r"[0-9.]+ km", page.inner_text("#list li:first-child")), str(dist[:3]))
+    page.click('#sort button[data-sort="year"]')
+    page.wait_for_timeout(300)
+    ids2 = items(page)
+    check("S1 「年の順」に切り替えられる", ids2 and ids2 == [i for i in ALL_IDS if i in set(ids2)]
+          and page.get_attribute('#sort button[data-sort="year"]', "aria-pressed") == "true")
+    page.click('#sort button[data-sort="near"]')
+    page.wait_for_timeout(300)
     search_pick(page, "江戸城", "edojo")
     d = page.inner_text("#d-dist")
     check("G1 説明に現在地からの距離が出る", page.locator("#d-dist").is_visible() and re.search(r"現在地から 約[0-9.]+ km", d), d)

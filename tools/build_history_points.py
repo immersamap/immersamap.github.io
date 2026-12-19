@@ -76,7 +76,6 @@ CATS = [
     ("temple", "寺社"),
     ("site", "遺跡・史跡"),
     ("incident", "事件・災害"),
-    ("modern", "近代の建物"),
 ]
 CAT_IDS = {c[0] for c in CATS}
 YEAR_WARN = 15  # 城の年と Wikidata の創設（P571）がこれより離れたら警告

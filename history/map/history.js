@@ -18,6 +18,8 @@
   ERA.unknown = UNKNOWN;
   const CATS = DATA.cats || [];
   const CAT = Object.fromEntries(CATS.map((c) => [c.id, c]));
+  // 点の中の字（種類）。色は時代
+  const GLYPH = { castle: '城', battle: '戦', temple: '寺', site: '跡', incident: '事' };
   function eraOf(y) {
     if (y == null) return 'unknown';
     const e = ERAS.find((x) => y >= x.start && y < x.end) || ERAS.find((x) => y >= x.start && y <= x.end);
@@ -31,7 +33,8 @@
   const POINTS = DATA.points.concat(castles).sort(byYear);
   const BY_ID = Object.fromEntries(POINTS.map((p) => [p.id, p]));
   const JAPAN = { s: 20, n: 46, w: 122, e: 154 };
-  const LOC_ZOOM = 10, PICK_ZOOM = 12, LIST_MAX = 150;
+  const LOC_ZOOM = 10, PICK_ZOOM = 12, NAME_ZOOM = 13, LIST_MAX = 150;
+  const narrow = () => window.matchMedia('(max-width: 760px)').matches;
 
   // ---- 年表（つまみの位置 0〜1000 ⇔ 西暦）。昔ほど詰め、場所の多い時代を広くとる ----
   const KNOTS = [[-40000, 0], [-1000, 80], [250, 170], [710, 270], [1185, 400], [1573, 610], [1868, 830], [2030, 1000]];
@@ -54,10 +57,11 @@
   }
   const fmtYear = (y) => (y < 0 ? '前' + (-y) + '年' : y + '年');
 
-  // 種類は複数選べる（最初は全部）。年代は from〜to（つまみの位置。0 と 1000 なら全部＝年の分からない場所も出す）
-  const state = { cats: new Set(CATS.map((c) => c.id)), from: 0, to: 1000, q: '', sel: null, here: null, moved: false };
+  // 種類は複数選べる（最初は全部）。年代は fy〜ty（西暦。null は端まで＝両方 null なら全部で、年の分からない場所も出す）
+  const state = { cats: new Set(CATS.map((c) => c.id)), fy: null, ty: null, era: null, q: '', sel: null, here: null, moved: false,
+    sort: 'year', sortChosen: false };
   let visible = POINTS;
-  const fullRange = () => state.from <= 0 && state.to >= 1000;
+  const fullRange = () => state.fy == null && state.ty == null;
 
   function yearText(p) {
     if (p.year == null) return (p.cats || []).includes('castle') ? '築城年 不明' : '年不明';
@@ -75,25 +79,37 @@
     const h = Math.sin(dp / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dl / 2) ** 2;
     return 2 * r * Math.asin(Math.sqrt(h));
   }
+  const fmtKm = (d) => (d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString('ja-JP')) + ' km';
   function inJapan(c) { return c.lat >= JAPAN.s && c.lat <= JAPAN.n && c.lng >= JAPAN.w && c.lng <= JAPAN.e; }
 
-  // ---- アドレスの絞り込み（?cat=castle,battle&from=1500&to=1650。前の ?era=edo も受ける）----
+  // ---- アドレスの絞り込み（?cat=castle,battle&from=1500&to=1650。?era=edo も受ける）----
   const params = new URLSearchParams(location.search);
   const qCats = (params.get('cat') || '').split(',').filter((c) => CAT[c]);
   if (qCats.length) state.cats = new Set(qCats);
-  const pf = parseInt(params.get('from'), 10), pt = parseInt(params.get('to'), 10);
-  if (Number.isFinite(pf)) state.from = posAt(pf);
-  if (Number.isFinite(pt)) state.to = posAt(pt);
-  if (ERA[params.get('era')] && params.get('era') !== 'unknown') {
-    const e = ERA[params.get('era')];
-    state.from = posAt(e.start); state.to = posAt(e.end);
+  const intParam = (k) => (/^-?\d{1,5}$/.test(params.get(k) || '') ? parseInt(params.get(k), 10) : null);
+  state.fy = intParam('from');
+  state.ty = intParam('to');
+  if (state.fy != null && state.ty != null && state.fy > state.ty) [state.fy, state.ty] = [state.ty, state.fy];
+  if (ERA[params.get('era')] && params.get('era') !== 'unknown') setEraState(ERA[params.get('era')]);
+  // 時代の終わりの年は次の時代の始まりなので入れない。いちばん古い・新しい時代は端まで
+  function setEraState(e) {
+    state.fy = e.start <= KNOTS[0][0] ? null : e.start;
+    state.ty = e.end >= KNOTS[KNOTS.length - 1][0] ? null : e.end - 1;
+    state.era = e.id;
   }
-  if (state.from > state.to) [state.from, state.to] = [state.to, state.from];
 
   // ---- 地図 ----
-  let map = null, cluster = null, hereLayer = null;
+  let map = null, cluster = null, hereLayer = null, popup = null;
   const markers = {};
   function mapMessage(text) { $('mapmsg').textContent = text; $('mapmsg').hidden = !text; }
+  function icon(p, on) {
+    return L.divIcon({
+      className: 'hist-pin' + (p.rank ? ' rank' : '') + (on ? ' on' : ''),
+      html: '<span class="pin" style="--c:' + ERA[p.era].color + '">' + (GLYPH[(p.cats || [])[0]] || '・') + '</span>'
+        + '<span class="nm">' + esc(p.title) + '</span>',
+      iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -12], tooltipAnchor: [0, -12],
+    });
+  }
   if (window.L) {
     map = L.map('map', { zoomControl: true, minZoom: 4, maxZoom: 18 });
     map.fitBounds([[30.8, 129.2], [45.5, 145.8]], { animate: false });  // 日本の本土
@@ -119,17 +135,25 @@
     }) : L.layerGroup();
     cluster.addTo(map);
     POINTS.forEach((p) => {
-      const m = L.circleMarker([p.lat, p.lng], style(p, false));
-      m.bindTooltip(esc(p.title), { className: 'hist-tip', direction: 'top', offset: [0, -6] });
+      const m = L.marker([p.lat, p.lng], { icon: icon(p, false), title: p.title, keyboard: false, riseOnHover: true });
+      m.bindTooltip(esc(p.title), { className: 'hist-tip', direction: 'top' });
       m.on('click', () => select(p.id, { from: 'map' }));
       markers[p.id] = m;
     });
+    // 寄ったら点の横に名前を出す（スマホでは載せて見る仕組みが無いため）
+    const names = () => map.getContainer().classList.toggle('names', map.getZoom() >= NAME_ZOOM);
+    map.on('zoomend', names);
+    names();
     // 人が地図を動かしたら、あとから届いた現在地で勝手に動かさない
     // （Leaflet の zoomstart はプログラムで動かしたときも遅れて来るので、人の操作そのものを見る）
     ['pointerdown', 'wheel', 'keydown', 'touchstart'].forEach((t) =>
       map.getContainer().addEventListener(t, () => { state.moved = true; }, { passive: true }));
     let listTimer = 0;
     map.on('moveend', () => { clearTimeout(listTimer); listTimer = setTimeout(renderList, 120); });
+    map.on('popupopen', (e) => {
+      const b = e.popup.getElement().querySelector('.pop-more');
+      if (b) b.addEventListener('click', () => { $('panel').scrollTo({ top: 0, behavior: 'smooth' }); $('d-title').focus(); });
+    });
     const LocControl = L.Control.extend({
       options: { position: 'topleft' },
       onAdd() {
@@ -152,12 +176,16 @@
     mapMessage('地図を読み込めませんでした（通信を確かめてください）。一覧と説明は使えます。');
   }
 
-  function style(p, on) {
-    const c = ERA[p.era].color;
-    const big = p.rank ? 1.5 : 0;  // 日本100名城・続日本100名城は少し大きく
-    return on
-      ? { radius: 11, color: '#0D1015', weight: 3, fillColor: c, fillOpacity: 1 }
-      : { radius: 6.5 + big, color: '#fff', weight: 1.5, fillColor: c, fillOpacity: 0.92 };
+  // 地図の上の小さな札（押した場所がどこの何かを、地図から目を離さずに分かるように）
+  function openPopup(p) {
+    if (!map) return;
+    const d = state.here ? '<span class="pop-dist">現在地から 約' + fmtKm(km(state.here, p)) + '</span>' : '';
+    const html = '<p class="pop-meta"><span class="pop-era" style="background:' + ERA[p.era].color + '">' + esc(ERA[p.era].name) + '</span> '
+      + esc(yearText(p)) + '</p><p class="pop-title">' + esc(p.title) + '</p>'
+      + '<p class="pop-sub">' + esc(catNames(p).join('・') + (p.rank ? '・' + p.rank : '')) + '　' + esc(p.place) + '</p>' + d
+      + '<button type="button" class="pop-more">説明を読む</button>';
+    popup = L.popup({ className: 'hist-pop', maxWidth: 260, offset: [0, -10], autoPanPadding: [20, 20] })
+      .setLatLng([p.lat, p.lng]).setContent(html).openOn(map);
   }
 
   // ---- 現在地 ----
@@ -184,9 +212,15 @@
       updateDist();
       if (!inJapan(c)) {
         locMessage('現在地は日本の外のため、地図は動かしません。');
+        renderList();
         return;
       }
       if (byButton) locMessage('');
+      // 近くの場所を探しに来た人が多いので、人が選んでいなければ一覧を「近い順」にする
+      $('sort').hidden = false;
+      if (!state.sortChosen) state.sort = 'near';
+      syncSort();
+      renderList();
       // 開いたときは、共有された場所が無く、まだ地図を動かしていないときだけ寄る
       if (map && (byButton || (!state.sel && !state.moved))) {
         map.setView([c.lat, c.lng], Math.max(byButton ? map.getZoom() : 0, LOC_ZOOM), { animate: byButton });
@@ -205,23 +239,29 @@
     if (hereLayer) hereLayer.remove();
     hereLayer = L.layerGroup([
       L.circle([c.lat, c.lng], { radius: Math.min(c.acc || 0, 3000), color: '#1a73e8', weight: 1, fillColor: '#1a73e8', fillOpacity: 0.12, interactive: false }),
-      L.circleMarker([c.lat, c.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1, className: 'here-dot' })
+      L.circleMarker([c.lat, c.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1, className: 'here-dot', interactive: false })
         .bindTooltip('現在地', { permanent: true, direction: 'right', offset: [10, 0], className: 'here-tip' }),
     ]).addTo(map);
   }
   function updateDist() {
     const p = state.sel ? BY_ID[state.sel] : null;
     if (!p || !state.here) { $('d-dist').hidden = true; return; }
-    const d = km(state.here, p);
-    $('d-dist').textContent = '現在地から 約' + (d < 10 ? d.toFixed(1) : Math.round(d).toLocaleString('ja-JP')) + ' km';
+    $('d-dist').textContent = '現在地から 約' + fmtKm(km(state.here, p));
     $('d-dist').hidden = false;
   }
 
-  // ---- 種類のボタン ----
+  // ---- 種類のボタン（中の字が地図の点の字と同じ＝凡例を兼ねる）----
   function chip(id, name, n) {
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.cat = id;
+    if (GLYPH[id]) {
+      const g = document.createElement('span');
+      g.className = 'g';
+      g.setAttribute('aria-hidden', 'true');
+      g.textContent = GLYPH[id];
+      b.appendChild(g);
+    }
     b.appendChild(document.createTextNode(name));
     if (n != null) {
       const s = document.createElement('span');
@@ -251,50 +291,84 @@
     apply();
   }
 
-  // ---- 年表 ----
-  ERAS.filter((e) => posAt(e.end) > posAt(e.start)).forEach((e) => {
-    const s = document.createElement('span');
+  // ---- 年表：時代の帯（押すとその時代）＋2つのつまみ ----
+  ERAS.forEach((e) => {
     const a = posAt(Math.max(e.start, KNOTS[0][0])), b = Math.min(posAt(e.end), 1000);
+    if (b <= a) return;
+    const s = document.createElement('button');
+    s.type = 'button';
+    s.dataset.era = e.id;
     s.style.width = ((b - a) / 10) + '%';
-    s.style.background = e.color;
+    s.style.setProperty('--c', e.color);
     s.title = e.name;
+    s.setAttribute('aria-label', e.name + 'だけにする');
     s.textContent = (b - a) >= 55 ? e.name : '';
+    s.addEventListener('click', () => setEra(state.era === e.id ? null : e.id));
     $('bands').appendChild(s);
   });
-  function setRange(from, to) {  // つまみの位置
-    state.from = Math.max(0, Math.min(from, to));
-    state.to = Math.min(1000, Math.max(from, to));
+  function setEra(id) {  // 同じ時代をもう一度押すと全部に戻す
+    if (id && ERA[id]) setEraState(ERA[id]);
+    else { state.fy = null; state.ty = null; state.era = null; }
     syncControls();
     apply();
   }
+  function setYears(fy, ty) {
+    state.fy = fy; state.ty = ty; state.era = null;
+    syncControls();
+    apply();
+  }
+  function setRange(from, to) {  // つまみの位置で
+    const f = Math.max(0, Math.min(from, to)), t = Math.min(1000, Math.max(from, to));
+    setYears(f <= 0 ? null : yearAt(f), t >= 1000 ? null : yearAt(t));
+  }
+  $('yr-reset').addEventListener('click', () => setEra(null));
   let yrTimer = 0;
   ['yr-from', 'yr-to'].forEach((id) => $(id).addEventListener('input', () => {
     let f = +$('yr-from').value, t = +$('yr-to').value;
     if (f > t) { if (id === 'yr-from') t = f; else f = t; }  // つまみが入れ替わらないように押し出す
-    state.from = f; state.to = t;
-    syncControls();
+    $('yr-from').value = f; $('yr-to').value = t;
+    state.fy = f <= 0 ? null : yearAt(f);
+    state.ty = t >= 1000 ? null : yearAt(t);
+    state.era = null;
+    syncControls(true);
     clearTimeout(yrTimer);
     yrTimer = setTimeout(apply, 80);
   }));
 
-  function syncControls() {
+  function syncControls(fromSlider) {
     const all = allCatsOn();
     document.querySelectorAll('#cats button').forEach((b) => {
       b.setAttribute('aria-pressed', String(b.dataset.cat === 'all' ? all : !all && state.cats.has(b.dataset.cat)));
     });
-    $('yr-from').value = state.from;
-    $('yr-to').value = state.to;
-    const yf = yearAt(state.from), yt = yearAt(state.to);
-    $('yr-out').textContent = fullRange() ? 'すべて' : (state.from <= 0 ? '' : fmtYear(yf)) + ' 〜 ' + (state.to >= 1000 ? '' : fmtYear(yt));
-    $('yr-from').setAttribute('aria-valuetext', state.from <= 0 ? 'いちばん古い時代から' : fmtYear(yf) + 'から');
-    $('yr-to').setAttribute('aria-valuetext', state.to >= 1000 ? '今まで' : fmtYear(yt) + 'まで');
+    if (!fromSlider) {
+      $('yr-from').value = state.fy == null ? 0 : posAt(state.fy);
+      $('yr-to').value = state.ty == null ? 1000 : posAt(state.ty);
+    }
+    const { fy, ty } = state;
+    const range = (fy == null ? '' : fmtYear(fy)) + ' 〜 ' + (ty == null ? '' : fmtYear(ty));
+    $('yr-out').textContent = fullRange() ? 'すべて' : state.era ? ERA[state.era].name + '（' + range.replace(/年/g, '').trim() + '年）' : range;
+    $('yr-reset').hidden = fullRange();
+    document.querySelectorAll('#bands button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.era === state.era)));
+    $('yr-from').setAttribute('aria-valuetext', fy == null ? 'いちばん古い時代から' : fmtYear(fy) + 'から');
+    $('yr-to').setAttribute('aria-valuetext', ty == null ? '今まで' : fmtYear(ty) + 'まで');
     // 共有できるように、絞り込みをアドレスに残す（#p= はそのまま）
     const ps = new URLSearchParams();
     if (!all) ps.set('cat', [...state.cats].join(','));
-    if (state.from > 0) ps.set('from', yf);
-    if (state.to < 1000) ps.set('to', yt);
+    if (fy != null) ps.set('from', fy);
+    if (ty != null) ps.set('to', ty);
     const qs = ps.toString().replace(/%2C/g, ',');
     history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+  }
+
+  // ---- 一覧の並べ方 ----
+  document.querySelectorAll('#sort button').forEach((b) => b.addEventListener('click', () => {
+    state.sort = b.dataset.sort;
+    state.sortChosen = true;
+    syncSort();
+    renderList();
+  }));
+  function syncSort() {
+    document.querySelectorAll('#sort button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sort === state.sort)));
   }
 
   // ---- 言葉で探す ----
@@ -308,8 +382,8 @@
     if (!(p.cats || []).some((c) => state.cats.has(c))) return false;
     if (!fullRange()) {
       if (p.year == null) return false;
-      if (state.from > 0 && p.year < yearAt(state.from)) return false;
-      if (state.to < 1000 && p.year > yearAt(state.to)) return false;
+      if (state.fy != null && p.year < state.fy) return false;
+      if (state.ty != null && p.year > state.ty) return false;
     }
     if (!state.q) return true;
     const hay = norm([p.title, p.place, p.desc, ERA[p.era].name, yearText(p), catNames(p).join(' '), p.rank || ''].join(' '));
@@ -336,7 +410,11 @@
   // 言葉で探しているときは、見えていない所にあっても全部出す（京都を見ながら「出島」を探せるように）
   function renderList() {
     const b = map && !state.q ? map.getBounds().pad(0.02) : null;
-    const inView = b ? visible.filter((p) => b.contains([p.lat, p.lng])) : visible;
+    let inView = b ? visible.filter((p) => b.contains([p.lat, p.lng])) : visible;
+    const near = state.sort === 'near' && state.here;
+    if (near) {
+      inView = inView.map((p) => [km(state.here, p), p]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
+    }
     const ol = $('list');
     ol.textContent = '';
     inView.slice(0, LIST_MAX).forEach((p) => {
@@ -345,10 +423,10 @@
       btn.type = 'button';
       btn.dataset.id = p.id;
       btn.setAttribute('aria-current', String(p.id === state.sel));
-      btn.innerHTML = '<span class="dot" style="background:' + ERA[p.era].color + '"></span>'
+      btn.innerHTML = '<span class="pin sm" style="--c:' + ERA[p.era].color + '" aria-hidden="true">' + (GLYPH[(p.cats || [])[0]] || '・') + '</span>'
         + '<span class="yr">' + esc(yearText(p)) + '</span>'
         + '<span class="t">' + esc(p.title) + (p.rank ? '<span class="rank">' + esc(p.rank) + '</span>' : '') + '</span>'
-        + '<span class="pl">' + esc(p.place) + '　' + esc(catNames(p).join('・')) + '</span>';
+        + '<span class="pl">' + (state.here ? '<b class="km">' + fmtKm(km(state.here, p)) + '</b>　' : '') + esc(p.place) + '　' + esc(catNames(p).join('・')) + '</span>';
       btn.addEventListener('click', () => select(p.id, { from: 'list' }));
       li.appendChild(btn);
       ol.appendChild(li);
@@ -365,12 +443,13 @@
   function select(id, opt) {
     opt = opt || {};
     const prev = state.sel;
-    if (prev && markers[prev]) markers[prev].setStyle(style(BY_ID[prev], false));
+    if (prev && markers[prev]) markers[prev].setIcon(icon(BY_ID[prev], false)).setZIndexOffset(0);
     state.sel = id && BY_ID[id] ? id : null;
     document.querySelectorAll('#list button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === state.sel)));
     const p = state.sel ? BY_ID[state.sel] : null;
     $('detail').hidden = !p;
     if (!p) {
+      if (map) map.closePopup();
       history.replaceState(null, '', location.pathname + location.search);
       return;
     }
@@ -380,26 +459,30 @@
     $('d-year').textContent = yearText(p);
     $('d-cats').textContent = catNames(p).join('・') + (p.rank ? '・' + p.rank : '');
     $('d-title').textContent = p.title;
+    $('d-title').tabIndex = -1;
     $('d-place').textContent = p.place;
     $('d-desc').textContent = p.desc;
     $('d-wiki').href = wikiUrl(p.wiki);
     updateDist();
     updateStep();
     if (map) {
-      const m = markers[p.id];
-      m.setStyle(style(p, true));
-      // 選んだ場所は、まとめずに見えるズームまで寄る。開いたとき（#p=…）は動かさずに置く
-      // （flyTo の duration 0 は拡大の途中で止まる。2026-12-19）
+      markers[p.id].setIcon(icon(p, true)).setZIndexOffset(1000);
+      // 選んだ場所は、まとめずに見えるズームまで寄る。地図の点を押したときは動かさない。
+      // 開いたとき（#p=…）は動かさずに置く（flyTo の duration 0 は拡大の途中で止まる。2026-12-19）
       const z = Math.max(map.getZoom(), PICK_ZOOM);
-      if (opt.instant) map.setView([p.lat, p.lng], z, { animate: false });
-      else if (opt.from !== 'map') map.flyTo([p.lat, p.lng], z, { duration: 0.8 });
-      if (m._map) m.bringToFront();
+      if (opt.instant) { map.setView([p.lat, p.lng], z, { animate: false }); openPopup(p); }
+      else if (opt.from === 'map') openPopup(p);
+      else {
+        map.closePopup();
+        map.once('moveend', () => { if (state.sel === p.id) openPopup(p); });
+        map.flyTo([p.lat, p.lng], z, { duration: 0.8 });
+      }
     }
     history.replaceState(null, '', location.pathname + location.search + '#p=' + p.id);
-    // 開いたとき（#p=…）は一覧を動かさない（上のつまみが隠れる）。
-    // 選んだら説明が見えるようにする（広い画面は説明が上に貼り付く。スマホは説明まで送る）
-    if (!opt.instant) $('detail').scrollIntoView({ block: 'nearest' });
+    // 一覧・前後で選んだら、説明が見える所まで戻す（説明は一覧の上にある。広い画面は上に貼り付くので戻さない）
+    if ((opt.from === 'list' || opt.from === 'step') && narrow()) $('panel').scrollTo({ top: 0 });
   }
+  $('d-close').addEventListener('click', () => select(null));
 
   function updateStep() {
     const i = visible.findIndex((p) => p.id === state.sel);
@@ -416,6 +499,7 @@
 
   // ---- 始め ----
   syncControls();
+  syncSort();
   const m = /^#p=([\w-]+)$/.exec(location.hash);
   const first = m && BY_ID[m[1]] ? m[1] : null;
   apply();
@@ -423,7 +507,7 @@
   // 現在地を出す（分かったら近くへ寄る。共有された場所で開いたとき・人が先に動かしたときは寄らない）
   locate(false);
   window.HISTORY_MAP = {
-    state, select, setRange, toggleCat, locate, map, cluster, posAt, yearAt,
+    state, select, setRange, setYears, setEra, toggleCat, locate, map, cluster, posAt, yearAt,
     visibleIds: () => visible.map((p) => p.id),
     shownMarkers: () => (cluster ? cluster.getLayers().length : 0),
   };

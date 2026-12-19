@@ -31,27 +31,9 @@
     <p id="mapmsg" role="status" hidden></p>
     <p id="locmsg" role="status" hidden></p>
   </div>
-  <aside id="panel" aria-label="絞り込みと一覧">
-    <section class="block" aria-labelledby="cats-label">
-      <h2 class="flabel" id="cats-label">種類</h2>
-      <div id="cats" role="group" aria-labelledby="cats-label"></div>
-    </section>
-    <section class="block" aria-labelledby="years-label">
-      <h2 class="flabel" id="years-label">年代 <output id="yr-out" for="yr-from yr-to"></output></h2>
-      <div id="timeline">
-        <div id="bands" aria-hidden="true"></div>
-        <div class="range">
-          <input type="range" id="yr-from" min="0" max="1000" step="1" value="0" aria-label="年代の始まり">
-          <input type="range" id="yr-to" min="0" max="1000" step="1" value="1000" aria-label="年代の終わり">
-        </div>
-        <p id="yr-note" hidden></p>
-      </div>
-    </section>
-    <div id="tools">
-      <label for="q" class="vh">言葉で探す</label>
-      <input id="q" type="search" placeholder="言葉で探す（例：姫路、関ヶ原、古墳）" autocomplete="off">
-    </div>
+  <aside id="panel" aria-label="説明・絞り込み・一覧">
     <section id="detail" hidden aria-live="polite">
+      <button type="button" id="d-close" aria-label="説明を閉じる">×</button>
       <p class="meta"><span id="d-era" class="era"></span> <span id="d-year"></span> <span id="d-cats"></span></p>
       <h2 id="d-title"></h2>
       <p id="d-place"></p>
@@ -63,11 +45,37 @@
         <button type="button" id="next">次の年の場所 ▶</button>
       </div>
     </section>
-    <p id="count" aria-live="polite"></p>
+    <section class="block" aria-labelledby="cats-label">
+      <h2 class="flabel" id="cats-label">種類</h2>
+      <div id="cats" role="group" aria-labelledby="cats-label"></div>
+    </section>
+    <section class="block" aria-labelledby="years-label">
+      <h2 class="flabel" id="years-label">年代 <output id="yr-out" for="yr-from yr-to"></output>
+        <button type="button" id="yr-reset" hidden>すべての年代に戻す</button></h2>
+      <div id="timeline">
+        <div id="bands" role="group" aria-label="時代を押すと、その時代だけにする"></div>
+        <div class="range">
+          <input type="range" id="yr-from" min="0" max="1000" step="1" value="0" aria-label="年代の始まり">
+          <input type="range" id="yr-to" min="0" max="1000" step="1" value="1000" aria-label="年代の終わり">
+        </div>
+        <p class="yr-hint">時代を押すとその時代だけ。つまみで細かく選べます。</p>
+        <p id="yr-note" hidden></p>
+      </div>
+    </section>
+    <div id="tools">
+      <label for="q" class="vh">言葉で探す</label>
+      <input id="q" type="search" placeholder="言葉で探す（例：姫路、関ヶ原、古墳）" autocomplete="off">
+    </div>
+    <div id="listhead">
+      <p id="count" aria-live="polite"></p>
+      <div id="sort" role="group" aria-label="一覧の並べ方" hidden>
+        <button type="button" data-sort="near">近い順</button><button type="button" data-sort="year">年の順</button>
+      </div>
+    </div>
     <ol id="list"></ol>
     <p id="more" hidden></p>
     <p id="empty" hidden>この範囲には、当てはまる場所がありません。地図を動かすか、種類・年代・言葉を変えてください。</p>
-    <p id="note">説明は Wikipedia などをもとにまとめたものです。城の説明は Wikipedia の概要欄の項目（築城・城主・遺構など）です。場所は、跡地・記念碑・代表的な地点を示しています。城・寺社の年は、説明に書いた出来事（築城・再建・創建など）の年です。現在地は地図に出すためだけに使い、どこにも送りません。</p>
+    <p id="note">丸の色は時代、中の字は種類（城＝城・城跡、戦＝古戦場、寺＝寺社、跡＝遺跡・史跡、事＝事件・災害）。金の縁は日本100名城・続日本100名城。<br>説明は Wikipedia などをもとにまとめたものです。城の説明は Wikipedia の概要欄の項目（築城・城主・遺構など）です。場所は、跡地・記念碑・代表的な地点を示しています。城・寺社の年は、説明に書いた出来事（築城・再建・創建など）の年です。現在地は地図に出すためだけに使い、どこにも送りません。</p>
   </aside>
 </main>
 <script src="../points.js"></script>
