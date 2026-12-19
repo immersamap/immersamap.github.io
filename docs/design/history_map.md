@@ -282,7 +282,7 @@ sequenceDiagram
 
 - 欄の `#detail` をそのまま `L.popup().setContent(DETAIL)` に入れる（地図が無いときは欄に残る）。閉じると Leaflet が DOM から外すので、部品は `$` が `DETAIL` の中からも引く
 - 開く前に `popup` を新しいものに差し替え、`popupclose` が今の吹き出しのときだけ「人が閉じた」として `select(null)`
-- 幅は `min(340, 地図の幅 − 90)`、高さは地図の高さ − 70 まで（中を送る）。スマホは開いているあいだ `body.pop-open` で地図を 78vh にして `invalidateSize`
+- 幅は `min(340, 地図の幅 − 90)`、高さは地図の高さ − 70 まで（中を送る）。スマホは開いているあいだ `body.pop-open` で地図を 78vh にして `invalidateSize({ pan: false })`（左上を止めて高さだけ変える。中心を保つと閉じたとき地図が約 110px ずれる。2026-12-19）
 - 画像・書き出しが届いたら `popup.update()` で大きさを直す
 - 書き出し：`prop=pageimages|extracts&exintro&explaintext&exsentences=3` を画像の名前と同じ1回の問い合わせで取る。260 字で切る。コモンズだけ失敗しても書き出しは出す
 

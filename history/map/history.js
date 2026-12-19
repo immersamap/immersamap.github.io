@@ -191,7 +191,8 @@
   function mapTall(on) {
     if (!map || document.body.classList.contains('pop-open') === on) return;
     document.body.classList.toggle('pop-open', on);
-    map.invalidateSize({ animate: false });
+    // 地図の左上を動かさずに高さだけ変える（中心を保つと、× で閉じたとき地図が約 110px ずれて「動いた」ように見えた。2026-12-19）
+    map.invalidateSize({ pan: false });
   }
   function openPopup(p) {
     if (!map) return;

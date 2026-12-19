@@ -880,9 +880,16 @@ with sync_playwright() as p:
         check(f"H9 幅{w}: ボタンの高さが 32px 以上", min(page.eval_on_selector_all("#cats button, #d-route",
               "bs => bs.map(b => b.getBoundingClientRect().height)")) >= 32)
         shot(page, f"sp{w}")
+        hp = BY_ID["honnoji"]
+        at = ("(() => { const r = document.getElementById('map').getBoundingClientRect(); const p = HISTORY_MAP.map.latLngToContainerPoint([%s, %s]);"
+              " return [p.x + r.left, p.y + r.top, HISTORY_MAP.map.getZoom()]; })()") % (hp["lat"], hp["lng"])
+        before = page.evaluate(at)  # 本能寺の点が画面のどこにあるか
         page.click(".hist-pop .leaflet-popup-close-button")
         page.wait_for_timeout(400)
         check(f"H9 幅{w}: 閉じると地図を元の大きさに戻す", page.locator("#map").bounding_box()["height"] < h_ * 0.6)
+        after = page.evaluate(at)
+        check(f"H9 幅{w}: × で閉じても地図は動かない（点が画面の同じ所に残る。2026-12-19 オーナー指摘）",
+              abs(before[0] - after[0]) < 1 and abs(before[1] - after[1]) < 1 and before[2] == after[2], f"{before} → {after}")
         page.evaluate("document.getElementById('panel').scrollTop = 99999")
         search_pick(page, "出島", "dejima")
         tb = page.locator(".hist-pop #d-title").bounding_box()
