@@ -353,6 +353,12 @@ desc = bhc.describe(box, "日本100名城")
 check("K3 説明は事実を並べ、「不詳」の項目は書かない", desc.startswith("連郭式平山城。築城：1601年（慶長6年）・伊達政宗。") and "不詳" not in desc
       and desc.endswith("日本100名城。"), desc)
 check("K3 所在地が無ければ書き出しの文から拾う", bhc.place_of(box) == "宮城県仙台市", bhc.place_of(box))
+check("K3 旗などの絵のリンク（[[File:…|20px]]）は字を残さない", bhc.clean("[[File:Flag.svg|20px]]徳川家康、[[ファイル:A.png|20px]]真田信繁") == "徳川家康、真田信繁"
+      and not [c["id"] for c in CASTLES if re.search(r"\d+px", c["desc"])])
+check("D5 人物の別名は、同じ字の別の人・一族に当たらない（西郷氏・太田道真・真田氏の城が出ない）",
+      not ids_where(lambda p: person_hit(p, "西郷隆盛") and "西郷隆盛" not in (p.get("people") or []) and "西郷隆盛" not in hay(p))
+      and not ids_where(lambda p: person_hit(p, "菅原道真") and "菅原道真" not in hay(p))
+      and not ids_where(lambda p: person_hit(p, "真田信繁") and not any(k in hay(p) for k in ("真田信繁", "幸村"))))
 check("K3 ウィキの書き方（脚注・リンク・注記）を取り除く", bhc.clean("[[伊達氏]]<ref>注</ref>{{要出典}}、'''城'''") == "伊達氏、城")
 
 orig_urlopen, orig_csleep = bhc.urllib.request.urlopen, bhc.time.sleep
@@ -535,8 +541,13 @@ with sync_playwright() as p:
     check("P1 近江屋・寺田屋・亀山社中・誕生地が入る", all(i in vis(page) for i in ("omiya", "teradaya", "kameyama", "ryoma_birth")))
     check("P1 「坂本龍馬に関わる場所 N か所」と出る", page.locator("#person").is_visible()
           and page.inner_text("#person-title").startswith(f"坂本龍馬に関わる場所 {len(ryoma)} か所"), page.inner_text("#person-title"))
-    check("P1 ゆかりの場所を年の順に線で結ぶ", page.evaluate("HISTORY_MAP.personLine()") == len(tagged)
-          and page.locator("#map path.person-line").count() == 1)
+    want_no = [[p["id"], i + 1] for i, p in enumerate(tagged)]
+    nos = page.eval_on_selector_all("#map .hist-pin .no", "es => es.map(e => e.textContent)")
+    check("P1 ゆかりの場所に年の順の番号（地図の点。1 がいちばん古い）", page.evaluate("HISTORY_MAP.order()") == want_no
+          and sorted(nos, key=int) == [str(i + 1) for i in range(len(tagged))], str(nos))
+    lst = page.eval_on_selector_all("#list button", "bs => bs.map(b => [b.dataset.id, (b.querySelector('.no') || {}).textContent || ''])")
+    check("P1 一覧にも同じ番号", all(n == str(dict(want_no).get(i, "")) for i, n in lst), str(lst))
+    check("P1 場所どうしを線で結ばない", page.locator("#map .leaflet-overlay-pane path").count() == 0)
     check("P1 人物のときは点を数字の丸にまとめない（線の先が見える）", page.evaluate("HISTORY_MAP.looseMarkers()") == len(ryoma)
           and shown(page) == len(ryoma) and page.locator("#map .hist-cluster").count() == 0)
     b = page.evaluate("(() => { const b = HISTORY_MAP.map.getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; })()")
@@ -546,9 +557,9 @@ with sync_playwright() as p:
     shot(page, "person")
     page.fill("#q", "")
     page.wait_for_timeout(600)
-    check("P2 消すと線と見出しが消えて全部に戻る（まとめる表示にも戻る）", vis(page) == ALL_IDS and page.locator("#person").is_hidden()
+    check("P2 消すと番号と見出しが消えて全部に戻る（まとめる表示にも戻る）", vis(page) == ALL_IDS and page.locator("#person").is_hidden()
           and page.evaluate("HISTORY_MAP.looseMarkers()") == 0 and shown(page) == len(ALL)
-          and page.evaluate("HISTORY_MAP.personLine()") == 0 and page.locator("#map path.person-line").count() == 0)
+          and page.evaluate("HISTORY_MAP.order()") == [] and page.locator("#map .hist-pin .no").count() == 0)
     page.fill("#q", "坂本")
     page.wait_for_timeout(300)
     sug = page.locator("#suggest button")
@@ -562,8 +573,9 @@ with sync_playwright() as p:
     page.evaluate("HISTORY_MAP.setYears(1866, 1867)")
     page.wait_for_timeout(500)
     want = [i for i in ryoma if in_years(BY_ID[i], 1866, 1867)]
-    check("P4 人物＋年代で絞れる（線も絞った場所だけ）", vis(page) == want
-          and page.evaluate("HISTORY_MAP.personLine()") == sum(1 for p in tagged if in_years(p, 1866, 1867)), str(vis(page)))
+    check("P4 人物＋年代で絞れる（番号は絞った場所で 1 から振り直す）", vis(page) == want
+          and [n for _, n in page.evaluate("HISTORY_MAP.order()")] == list(range(1, 1 + sum(1 for p in tagged if in_years(p, 1866, 1867)))),
+          str(vis(page)))
     page.evaluate("HISTORY_MAP.setYears(null, null)")
     page.fill("#q", "信長")
     page.wait_for_timeout(800)
@@ -752,22 +764,13 @@ with sync_playwright() as p:
           and "関ヶ原の戦い" in page.inner_text(".hist-pop") and "1600年" in page.inner_text(".hist-pop"))
     shot(page, "selected")
 
-    # ---- H5 前・次（年の順）----
+    # ---- H5 前・次のボタンは外した（どこへ飛ぶか分からなかった。2026-12-19 オーナー指摘）・年の分からない城 ----
     page.fill("#q", "")
     page.wait_for_timeout(600)
-    i = ALL_IDS.index("sekigahara")
-    page.click("#next")
-    page.wait_for_timeout(400)
-    check("H5 次で年の順の次の場所（出来事と城をまぜて）", page.evaluate("location.hash") == "#p=" + ALL_IDS[i + 1], page.evaluate("location.hash"))
-    page.click("#prev")
-    page.click("#prev")
-    page.wait_for_timeout(400)
-    check("H5 前で戻る", page.evaluate("location.hash") == "#p=" + ALL_IDS[i - 1])
-    page.evaluate(f"HISTORY_MAP.select('{ALL_IDS[0]}')")
-    check("H5 最初の場所では「前」が押せない", page.is_disabled("#prev") and page.is_enabled("#next"))
+    check("H5 「前の年の場所」「次の年の場所」は無い", page.locator("#prev, #next, .step").count() == 0
+          and "前の年" not in page.inner_text("#detail"))
     page.evaluate(f"HISTORY_MAP.select('{ALL_IDS[-1]}')")
-    check("H5 最後の場所（年の分からない城）では「次」が押せない", page.is_disabled("#next") and page.is_enabled("#prev")
-          and page.inner_text("#d-year") == "築城年 不明" and page.inner_text("#d-era") == "年代不明")
+    check("H5 年の分からない城は「築城年 不明」「年代不明」", page.inner_text("#d-year") == "築城年 不明" and page.inner_text("#d-era") == "年代不明")
 
     # ---- H6 絞り込みで選んだものが消えたら説明を閉じる ----
     page.evaluate("HISTORY_MAP.select('dejima')")
@@ -853,7 +856,7 @@ with sync_playwright() as p:
         top = page.evaluate("document.getElementById('detail').getBoundingClientRect().top")
         check(f"H9 幅{w}: 一覧から選ぶと説明が見える所まで送る", 0 <= top < h_ - 100, str(top))
         check(f"H9 幅{w}: 説明が出て、ボタンの高さが 32px 以上", page.locator("#detail").is_visible()
-              and min(page.eval_on_selector_all("#cats button, .step button", "bs => bs.map(b => b.getBoundingClientRect().height)")) >= 32)
+              and min(page.eval_on_selector_all("#cats button, #d-route", "bs => bs.map(b => b.getBoundingClientRect().height)")) >= 32)
         shot(page, f"sp{w}")
         page.close()
 

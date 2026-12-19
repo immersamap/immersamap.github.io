@@ -94,10 +94,11 @@ button { font: inherit; }
 #d-cats { color: var(--gold); }
 #d-desc { margin: 0 0 8px; line-height: 1.8; font-size: .9rem; color: var(--ink-soft); }
 #detail .links { margin: 0 0 10px; font-size: .84rem; }
-.step { display: flex; gap: 8px; }
-.step button { flex: 1; font-size: .8rem; padding: 7px 8px; min-height: 36px; border: 1px solid var(--line); background: transparent; color: var(--ink-soft); cursor: pointer; }
-.step button:hover:not(:disabled) { border-color: var(--gold); color: var(--ink); }
-.step button:disabled { opacity: .35; cursor: default; }
+/* 人物で探したときの順番（年の順）。点の右上と一覧の題の前 */
+.hist-pin .no, #list .no { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 9px; background: var(--vermilion); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; font-family: var(--sans); }
+.hist-pin .no { position: absolute; left: 15px; top: -9px; border: 1.5px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+#list .no { margin-right: 6px; vertical-align: 1px; }
 
 #listhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 4px; }
 #count { margin: 0; font-size: .76rem; color: var(--ink-faint); letter-spacing: .04em; }

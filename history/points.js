@@ -149,9 +149,7 @@ window.HISTORY = {
   },
   {
    "name": "菅原道真",
-   "aliases": [
-    "道真"
-   ]
+   "aliases": []
   },
   {
    "name": "平清盛",
@@ -236,8 +234,7 @@ window.HISTORY = {
    "name": "真田信繁",
    "aliases": [
     "真田幸村",
-    "幸村",
-    "真田"
+    "幸村"
    ]
   },
   {
@@ -278,7 +275,6 @@ window.HISTORY = {
   {
    "name": "西郷隆盛",
    "aliases": [
-    "西郷",
     "西郷どん"
    ]
   }
