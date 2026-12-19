@@ -104,13 +104,15 @@
   }
 
   // ---- 地図 ----
-  let map = null, cluster = null, loose = null, hereLayer = null, popup = null, personLine = null;
+  let map = null, cluster = null, loose = null, hereLayer = null, popup = null;
+  let order = new Map();  // 人物で探したとき、ゆかりの場所の年の順の番号（id → 1, 2, …）
   const markers = {};
   function mapMessage(text) { $('mapmsg').textContent = text; $('mapmsg').hidden = !text; }
   function icon(p, on) {
     return L.divIcon({
       className: 'hist-pin' + (p.rank ? ' rank' : '') + (on ? ' on' : ''),
       html: '<span class="pin" style="--c:' + ERA[p.era].color + '">' + (GLYPH[(p.cats || [])[0]] || '・') + '</span>'
+        + (order.has(p.id) ? '<span class="no">' + order.get(p.id) + '</span>' : '')
         + '<span class="nm">' + esc(p.title) + '</span>',
       iconSize: [24, 24], iconAnchor: [12, 12], popupAnchor: [0, -12], tooltipAnchor: [0, -12],
     });
@@ -463,27 +465,28 @@
     $('yr-note').textContent = hidden ? '年の分からない ' + hidden.toLocaleString('ja-JP') + ' か所は、年代を絞ると隠れます。' : '';
     $('yr-note').hidden = !hidden;
     if (state.sel && !visible.some((p) => p.id === state.sel)) select(null);
-    drawPerson();
+    markPerson();
     renderList();
-    updateStep();
   }
 
-  // 人物：ゆかりの場所（表で人物を付けた場所）を年の順に点線で結ぶ。説明に名前が出るだけの場所は結ばない
-  function drawPerson() {
-    if (personLine) { personLine.remove(); personLine = null; }
+  // 人物：ゆかりの場所（表で人物を付けた場所）に年の順の番号を付ける（地図の点と一覧）。説明に名前が出るだけの場所には付けない。
+  // 線で結ぶのはやめた（向きも意味も読み取れなかった。2026-12-19 オーナー指摘）
+  function markPerson() {
     const who = state.person;
+    const tagged = who ? visible.filter((p) => (p.people || []).includes(who.name) && p.year != null) : [];
+    const before = order;
+    order = new Map(tagged.map((p, i) => [p.id, i + 1]));
+    if (map) {
+      new Set([...before.keys(), ...order.keys()]).forEach((id) => {
+        if (before.get(id) !== order.get(id)) markers[id].setIcon(icon(BY_ID[id], id === state.sel));
+      });
+    }
     $('person').hidden = !who;
     if (!who) return;
-    const tagged = visible.filter((p) => (p.people || []).includes(who.name) && p.year != null);
     const others = visible.length - tagged.length;
     $('person-title').textContent = who.name + 'に関わる場所 ' + visible.length.toLocaleString('ja-JP') + ' か所'
       + (others > 0 ? '（うち説明に名前が出る場所 ' + others.toLocaleString('ja-JP') + ' か所）' : '');
     $('person-note').hidden = tagged.length < 2;
-    if (map && tagged.length >= 2) {
-      personLine = L.polyline(tagged.map((p) => [p.lat, p.lng]), {
-        color: '#C8483A', weight: 4, opacity: 0.9, dashArray: '8 8', interactive: false, className: 'person-line',
-      }).addTo(map);
-    }
   }
 
   // 一覧は「いま地図に見えている範囲」の場所だけ（全部だと数千になる）。
@@ -505,7 +508,7 @@
       btn.setAttribute('aria-current', String(p.id === state.sel));
       btn.innerHTML = '<span class="pin sm" style="--c:' + ERA[p.era].color + '" aria-hidden="true">' + (GLYPH[(p.cats || [])[0]] || '・') + '</span>'
         + '<span class="yr">' + esc(yearText(p)) + '</span>'
-        + '<span class="t">' + esc(p.title) + (p.rank ? '<span class="rank">' + esc(p.rank) + '</span>' : '') + '</span>'
+        + '<span class="t">' + (order.has(p.id) ? '<span class="no" aria-label="' + order.get(p.id) + '番目">' + order.get(p.id) + '</span>' : '') + esc(p.title) + (p.rank ? '<span class="rank">' + esc(p.rank) + '</span>' : '') + '</span>'
         + '<span class="pl">' + (state.here ? '<b class="km">' + fmtKm(km(state.here, p)) + '</b>　' : '') + esc(p.place) + '　' + esc(catNames(p).join('・')) + '</span>';
       btn.addEventListener('click', () => select(p.id, { from: 'list' }));
       li.appendChild(btn);
@@ -589,7 +592,6 @@
     $('d-route').setAttribute('aria-label', p.title + 'へ Google マップで経路を調べる（新しいタブ）');
     showImage(p);
     updateDist();
-    updateStep();
     if (map) {
       markers[p.id].setIcon(icon(p, true)).setZIndexOffset(1000);
       // 選んだ場所は、まとめずに見えるズームまで寄る。地図の点を押したときは動かさない。
@@ -605,7 +607,7 @@
     }
     history.replaceState(null, '', location.pathname + location.search + '#p=' + p.id);
     // 一覧・前後で選んだら、説明が見える所まで戻す（説明は一覧の上にある。広い画面は上に貼り付くので戻さない）
-    if ((opt.from === 'list' || opt.from === 'step') && narrow()) $('panel').scrollTo({ top: 0 });
+    if (opt.from === 'list' && narrow()) $('panel').scrollTo({ top: 0 });
   }
   $('d-close').addEventListener('click', () => select(null));
 
@@ -677,18 +679,6 @@
     $('d-fig').hidden = false;
   }
 
-  function updateStep() {
-    const i = visible.findIndex((p) => p.id === state.sel);
-    $('prev').disabled = i <= 0;
-    $('next').disabled = i < 0 || i >= visible.length - 1;
-  }
-  function step(d) {
-    const i = visible.findIndex((p) => p.id === state.sel);
-    const n = visible[i + d];
-    if (n) select(n.id, { from: 'step' });
-  }
-  $('prev').addEventListener('click', () => step(-1));
-  $('next').addEventListener('click', () => step(1));
 
   // ---- 始め ----
   if (state.q) { $('q').value = state.q; state.person = personFor(state.q); }
@@ -703,7 +693,7 @@
   locate(false);
   window.HISTORY_MAP = {
     state, select, setRange, setYears, setEra, toggleCat, locate, map, cluster, posAt, yearAt, setQuery,
-    personLine: () => (personLine ? personLine.getLatLngs().length : 0),
+    order: () => [...order.entries()],
     visibleIds: () => visible.map((p) => p.id),
     shownMarkers: () => (cluster ? cluster.getLayers().length + loose.getLayers().length : 0),
     looseMarkers: () => (loose ? loose.getLayers().length : 0),
