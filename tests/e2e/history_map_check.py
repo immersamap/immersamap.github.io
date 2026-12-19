@@ -147,7 +147,7 @@ def era_of(y):
 
 CASTLES = [{"id": c[0], "year": c[1], "approx": c[2], "era": era_of(c[1]), "cats": ["castle"], "title": c[3], "place": c[4],
             "lat": c[5], "lng": c[6], "wiki": c[7], "desc": c[8], "rank": c[9]} for c in CASTLE_ROWS]
-ALL = sorted(POINTS + CASTLES, key=lambda p: (p["year"] is None, p["year"] if p["year"] is not None else 0, p["id"]))
+ALL = sorted(POINTS + CASTLES, key=lambda p: (p["year"] is None, p["year"] if p["year"] is not None else 0, p.get("md", 0), p["id"]))
 ALL_IDS = [p["id"] for p in ALL]
 BY_ID = {p["id"]: p for p in ALL}
 KNOTS = [(-40000, 0), (-1000, 80), (250, 170), (710, 270), (1185, 400), (1573, 610), (1868, 830), (2030, 1000)]
@@ -246,6 +246,22 @@ check("D8 異常: 記事も出典も無い行を止める・出典は https の 
 check("D8 記事の無い場所は出典を持ち、出典は https（城山砦跡＝上杉砦。2026-12-19 オーナー指摘）",
       all(p.get("src", "").startswith("https://") for p in POINTS if not p["wiki"]) and not BY_ID["shiroyama_toride"]["wiki"]
       and BY_ID["shiroyama_toride"]["src"].startswith("https://www.ktr.mlit.go.jp/"))
+check("D10 異常: 月日（md）が 4 桁の月日でなければ止める", any("md は" in e for e in bad(md="1332")) and any("md は" in e for e in bad(md="5-9"))
+      and not bad(md="0509"))
+TRIP = ["basho", "basho_matsushima", "basho_takadachi", "risshakuji", "basho_kisakata", "basho_ogaki"]
+check("D10 同じ年（1689）の芭蕉の旅は、旅の順に並ぶ（深川→松島→平泉→立石寺→象潟→大垣。名前の順に並んでいた）",
+      [i for i in ALL_IDS if i in TRIP] == TRIP, str([i for i in ALL_IDS if i in TRIP]))
+CULTURE = ["世阿弥", "雪舟", "千利休", "宮本武蔵", "近松門左衛門", "本居宣長", "杉田玄白", "伊能忠敬", "葛飾北斎", "小林一茶",
+           "歌川広重", "シーボルト", "緒方洪庵", "福沢諭吉", "正岡子規", "夏目漱石", "宮沢賢治", "野口英世"]
+order_ok = {n: [p["year"] for p in POINTS if n in (p.get("people") or [])] for n in PEOPLE}
+order_ok = {n: [y for y in v if not (n == "坂本龍馬" and y == 1928)] for n, v in order_ok.items()}  # 桂浜の龍馬像（1928）は記念の像
+check("D9 番号（年の順）が人物の生きた順になる：印を付けるのは、その人物の出来事の年を持つ場所だけ（高館＝1189年が芭蕉の 1 番、一乗谷＝1471年が信長の 1 番になった）",
+      all(max(v) - min(v) <= 100 for v in order_ok.values() if v), str({k: v for k, v in order_ok.items() if v and max(v) - min(v) > 100}))
+check("D9 文化・学問の人物（北斎・一茶・漱石など 18 人）がいて、どれもゆかりの場所を持つ。芭蕉は 7 か所以上（2026-12-19 オーナー要望）",
+      all(n in PEOPLE for n in CULTURE) and sum("松尾芭蕉" in p["people"] for p in POINTS) >= 7 and sum("葛飾北斎" in p["people"] for p in POINTS) >= 2)
+# 印の無い場所が当たってよいのは、名前をそのまま書いているときだけ（別名だけで当たるのは取り違え）
+fp = {n: [p["id"] for p in ALL if person_hit(p, n) and n not in (p.get("people") or []) and n not in hay(p)] for n in CULTURE + ["松尾芭蕉"]}
+check("D9 文化の人物の別名が、関係の無い場所に当たらない（「賢治」で柳本賢治の城が出た）", not any(fp.values()), str({k: v for k, v in fp.items() if v}))
 check("D4 異常: id の重複を止める", any("重複" in e for e in bhp.check_shape([rows[0], dict(rows[0])])))
 
 # Wikipedia の返事を差し替えて、作る道具の異常系を確かめる（通信しない）
@@ -579,6 +595,16 @@ with sync_playwright() as p:
     check("P2 消すと番号と見出しが消えて全部に戻る（まとめる表示にも戻る）", vis(page) == ALL_IDS and page.locator("#person").is_hidden()
           and page.evaluate("HISTORY_MAP.looseMarkers()") == 0 and shown(page) == len(ALL)
           and page.evaluate("HISTORY_MAP.order()") == [] and page.locator("#map .hist-pin .no").count() == 0)
+    for name, word, must in (("葛飾北斎", "北斎", ("hokusai_birth", "hokusai_obuse")),
+                             ("松尾芭蕉", "芭蕉", ("basho_birth", "basho", "risshakuji", "basho_takadachi", "basho_ogaki", "basho_gichuji"))):
+        page.fill("#q", word)
+        page.wait_for_timeout(700)
+        hit = ids_where(lambda p: person_hit(p, name))
+        tg = [p["id"] for p in ALL if name in (p.get("people") or [])]
+        check(f"P4 「{word}」で{name}に関わる場所が年の順の番号つきで出る（{len(hit)} か所）", vis(page) == hit and all(i in hit for i in must)
+              and [x[0] for x in page.evaluate("HISTORY_MAP.order()")] == tg and (name != "松尾芭蕉" or [i for i in tg if i in TRIP] == TRIP)
+              and page.inner_text("#person-title").startswith(f"{name}に関わる場所 {len(hit)} か所"), page.inner_text("#person-title"))
+    shot(page, "person_basho")
     page.fill("#q", "坂本")
     page.wait_for_timeout(300)
     sug = page.locator("#suggest button")
