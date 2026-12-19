@@ -251,6 +251,11 @@ check("D10 異常: 月日（md）が 4 桁の月日でなければ止める", an
 TRIP = ["basho", "basho_matsushima", "basho_takadachi", "risshakuji", "basho_kisakata", "basho_ogaki"]
 check("D10 同じ年（1689）の芭蕉の旅は、旅の順に並ぶ（深川→松島→平泉→立石寺→象潟→大垣。名前の順に並んでいた）",
       [i for i in ALL_IDS if i in TRIP] == TRIP, str([i for i in ALL_IDS if i in TRIP]))
+_o, _k = BY_ID["oshi_siege"], BY_ID["sakitama"]
+check("D11 埼玉古墳群（丸墓山古墳）に石田三成の陣（忍城の戦い 1590）がある。三成の番号は 忍城→関ヶ原 の順（2026-12-20 オーナー指摘）",
+      _o["year"] == 1590 and _o["people"] == ["石田三成"] and abs(_o["lat"] - _k["lat"]) < 0.01 and abs(_o["lng"] - _k["lng"]) < 0.01
+      and "石田三成" in _k["desc"] and "石田三成" not in (_k.get("people") or [])
+      and [p["id"] for p in POINTS if "石田三成" in (p.get("people") or [])] == ["oshi_siege", "sekigahara"])
 CULTURE = ["世阿弥", "雪舟", "千利休", "宮本武蔵", "近松門左衛門", "本居宣長", "杉田玄白", "伊能忠敬", "葛飾北斎", "小林一茶",
            "歌川広重", "シーボルト", "緒方洪庵", "福沢諭吉", "正岡子規", "夏目漱石", "宮沢賢治", "野口英世"]
 order_ok = {n: [p["year"] for p in POINTS if n in (p.get("people") or [])] for n in PEOPLE}
@@ -596,7 +601,8 @@ with sync_playwright() as p:
           and page.evaluate("HISTORY_MAP.looseMarkers()") == 0 and shown(page) == len(ALL)
           and page.evaluate("HISTORY_MAP.order()") == [] and page.locator("#map .hist-pin .no").count() == 0)
     for name, word, must in (("葛飾北斎", "北斎", ("hokusai_birth", "hokusai_obuse")),
-                             ("松尾芭蕉", "芭蕉", ("basho_birth", "basho", "risshakuji", "basho_takadachi", "basho_ogaki", "basho_gichuji"))):
+                             ("松尾芭蕉", "芭蕉", ("basho_birth", "basho", "risshakuji", "basho_takadachi", "basho_ogaki", "basho_gichuji")),
+                             ("石田三成", "三成", ("oshi_siege", "sekigahara"))):
         page.fill("#q", word)
         page.wait_for_timeout(700)
         hit = ids_where(lambda p: person_hit(p, name))
