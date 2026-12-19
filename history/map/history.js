@@ -633,7 +633,11 @@
     $('d-title').tabIndex = -1;
     $('d-place').textContent = p.place;
     $('d-desc').textContent = p.desc;
-    $('d-wiki').href = wikiUrl(p.wiki);
+    // Wikipedia に記事が無い場所（小さな砦跡など）は、出典の資料（国・自治体）へのリンクだけ出す（2026-12-19）
+    $('d-wiki').hidden = !p.wiki;
+    if (p.wiki) $('d-wiki').href = wikiUrl(p.wiki); else $('d-wiki').removeAttribute('href');
+    $('d-src').hidden = !p.src;
+    if (p.src) $('d-src').href = p.src; else $('d-src').removeAttribute('href');
     $('d-route').href = routeUrl(p);
     $('d-route').setAttribute('aria-label', p.title + 'へ Google マップで経路を調べる（新しいタブ）');
     showImage(p);

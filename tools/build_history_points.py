@@ -23,6 +23,7 @@ import argparse
 import csv
 import json
 import math
+import re
 import sys
 import time
 import urllib.error
@@ -79,7 +80,8 @@ CATS = [
 ]
 CAT_IDS = {c[0] for c in CATS}
 YEAR_WARN = 15  # 城の年と Wikidata の創設（P571）がこれより離れたら警告
-COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc", "people", "rank"]  # rank: 日本100名城・続日本100名城（城の表と同じ印）
+COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc", "people", "rank", "source"]
+# source: Wikipedia に記事が無い場所（小さな砦跡など）の出典の URL（自治体・国の資料）。article を空にするときは必ず書く（2026-12-19）  # rank: 日本100名城・続日本100名城（城の表と同じ印）
 # 人物（「坂本龍馬」と探すと、その人に関わる場所をまとめて出す）。名前 → 別の呼び方。
 # 表の people 列には、ここにある名前だけを書く（カンマ区切り）
 PEOPLE = {
@@ -169,9 +171,13 @@ def check_shape(rows, allow_blank_coord=False):
         s, nth, w, e = JP_BOUNDS
         if not (s <= lat <= nth and w <= lng <= e):
             errors.append(f"{where}: 座標が日本の外 {lat},{lng}")
-        for k in ("title", "place", "article", "desc"):
+        for k in ("title", "place", "desc"):
             if not r[k].strip():
                 errors.append(f"{where}: {k} が空")
+        if not r["article"].strip() and not r["source"].strip():
+            errors.append(f"{where}: article も source も空（記事が無い場所は出典の URL を書く）")
+        if r["source"] and not re.fullmatch(r"https://[^\s\"'<>]+", r["source"]):
+            errors.append(f"{where}: source は https:// で始まる URL（{r['source']}）")
         if r["rank"] not in ("", "日本100名城", "続日本100名城"):
             errors.append(f"{where}: 名城の印 {r['rank']} が違う")
         bad = [x for x in r["people"].split(",") if x and x not in PEOPLE]
@@ -271,9 +277,9 @@ def km(a, b):
 
 def check_wiki(rows):
     errors, warns, diff = [], [], []
-    found = lookup([r["article"] for r in rows] + [r["coord_article"] for r in rows if r["coord_article"]])
+    found = lookup([r["article"] for r in rows if r["article"]] + [r["coord_article"] for r in rows if r["coord_article"]])
     for r in rows:
-        if not found.get(r["article"], (False,))[0]:
+        if r["article"] and not found.get(r["article"], (False,))[0]:
             errors.append(f"{r['id']}: Wikipedia に記事「{r['article']}」が無い")
         ca = r["coord_article"]
         if not ca:
@@ -303,7 +309,8 @@ def write(rows):
         ({"id": r["id"], "year": int(r["year"]), "approx": r["approx"] == "1", "era": r["era"],
           "title": r["title"], "place": r["place"], "lat": round(float(r["lat"]), 5), "lng": round(float(r["lng"]), 5),
           "cats": r["cats"].split(","), "wiki": r["article"], "desc": r["desc"],
-          "people": [x for x in r["people"].split(",") if x], **({"rank": r["rank"]} if r["rank"] else {})} for r in rows),
+          "people": [x for x in r["people"].split(",") if x], **({"rank": r["rank"]} if r["rank"] else {}),
+          **({"src": r["source"]} if r["source"] else {})} for r in rows),
         key=lambda p: (p["year"], p["id"]))
     eras = [{"id": i, "name": n, "start": s, "end": e, "color": c} for i, n, s, e, c in ERAS]
     cats = [{"id": i, "name": n} for i, n in CATS]
@@ -428,7 +435,7 @@ def main():
             print("エラー", e, file=sys.stderr)
         raise SystemExit(f"{len(errors)} 件の問題があるので書き出さなかった")
     castles = read_castles()
-    known = {r["article"] for r in rows} | {r["coord_article"] for r in rows if r["coord_article"]}
+    known = {r["article"] for r in rows if r["article"]} | {r["coord_article"] for r in rows if r["coord_article"]}
     cerr = check_castles(castles, known)
     if cerr:
         for e in cerr[:30]:

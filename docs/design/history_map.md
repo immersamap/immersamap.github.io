@@ -294,6 +294,13 @@ sequenceDiagram
 - Leaflet の `.leaflet-bar a:focus` は明るい灰色なので、押したあと字が読めなくなる。`:hover` と同じ暗い色に上書きした
 - 隠したことは保存しない（開くたびにメニューを出す）
 
+### 10回目：城を増やす・記事の無い場所
+
+- `build_history_castles.py`：`infobox_articles()` が `list=embeddedin`（Template:日本の城郭概要表）で記事を集め、`prop=coordinates|pageprops` で座標と Wikidata の番号を取る。座標が無ければ SPARQL で P625。Wikidata の 6 種類に無いものだけ足し、`in_japan()`（所在地・書き出しに都道府県の名があり、外国の名が無い）で倭城などを外す。少なすぎれば止める（`MIN_INFOBOX`）
+- `place_of()`：市町村は 6 字まで、市を先に見る（「郡」を含む市は郡山・蒲郡・郡上だけ）。昔の国の名が先に来る書き方（「近江国犬上郡（現在の滋賀県彦根市）」）は都道府県の名を探す
+- `history_points.tsv` に `source` 列。article か source のどちらかが要る。source は `https://` だけ（`javascript:` を通さない）。`points.js` には `src` として出す
+- 画面：`p.wiki` が空なら `#d-wiki` を隠し、画像・書き出しの問い合わせをしない（もとから `showImage` が `!p.wiki` で戻る）。`p.src` があれば `#d-src`
+
 ## 当てはまる場所が無いとき（5回目）
 
 - 見えている範囲に無いだけ（全体ではある）：「地図に見えている範囲にはありません。全体では N か所」＋「地図で全部見る」

@@ -2627,6 +2627,23 @@ window.HISTORY = {
    "people": []
   },
   {
+   "id": "shiroyama_toride",
+   "year": 1545,
+   "approx": false,
+   "era": "muromachi",
+   "title": "城山砦跡（上杉砦）",
+   "place": "埼玉県狭山市柏原",
+   "lat": 35.88306,
+   "lng": 139.40958,
+   "cats": [
+    "castle"
+   ],
+   "wiki": "",
+   "desc": "入間川を見下ろす崖の上の砦。1545年9月から約半年、上杉憲政が北条氏に取られた川越城を取り返すため陣を敷いたので「上杉砦」とも呼ばれる。狭山市指定文化財。",
+   "people": [],
+   "src": "https://www.ktr.mlit.go.jp/ktr_content/content/000670447.pdf"
+  },
+  {
    "id": "kasugayama",
    "year": 1548,
    "approx": false,
