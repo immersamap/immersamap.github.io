@@ -159,29 +159,34 @@ button { font: inherit; }
 .hist-pop .leaflet-popup-content-wrapper { background: var(--bg); color: var(--ink); border: 1px solid var(--gold); border-radius: 2px; }
 .hist-pop .leaflet-popup-tip { background: var(--bg); border: 1px solid var(--gold); }
 .hist-pop .leaflet-popup-content { margin: 10px 12px; font-size: 13px; line-height: 1.5; }
-.hist-pop a.leaflet-popup-close-button { color: var(--ink-faint); }
+.hist-pop a.leaflet-popup-close-button { color: var(--ink-faint); width: 34px; height: 34px; font: 24px/32px var(--sans); }
 .hist-pop p { margin: 0; }
 .pop-meta { font-size: 12px; color: var(--ink-soft); }
 .pop-era { color: var(--bg); font-weight: 700; padding: 0 6px; font-size: 11px; }
 .pop-title { font-family: var(--serif); font-size: 16px; font-weight: 700; margin: 3px 18px 2px 0 !important; }
 .pop-sub { font-size: 12px; color: var(--ink-faint); }
 .pop-dist { display: block; font-size: 12px; color: #8fb8ff; }
-.pop-more { margin-top: 8px; width: 100%; min-height: 34px; border: 1px solid var(--gold); background: var(--gold); color: var(--bg);
-  font-size: 12px; font-weight: 700; letter-spacing: .1em; cursor: pointer; }
 .leaflet-control-attribution { background: rgba(13,16,21,.78) !important; color: var(--ink-faint); }
 .leaflet-control-attribution a { color: var(--gold-hi); }
 
-/* 広い画面では説明は一覧の上に貼り付くので、札の「説明を読む」は要らない */
-@media (min-width: 761px) { .pop-more { display: none; } }
+/* 説明の吹き出し（2026-12-19 から説明は欄でなく吹き出しに出す。地図が無いときだけ欄に出る） */
+.hist-pop #detail { position: static; margin: 0; padding: 2px 0 0; border: 0; border-top: 3px solid var(--c, var(--gold)); background: none; box-shadow: none; }
+.hist-pop #d-close { display: none; }
+.hist-pop .leaflet-popup-content { margin: 12px 14px 12px; }
+.hist-pop #detail .meta { padding-top: 8px; }
+.hist-pop #detail h2 { font-size: 1.15rem; margin-right: 14px; }
+.hist-pop #d-fig img { max-height: 170px; }
+.hist-pop #d-desc { font-size: .86rem; line-height: 1.7; }
+.hist-pop .leaflet-popup-content-wrapper { border-radius: 0; }
+#d-wp { margin: 0 0 10px; padding: 8px 10px; background: rgba(239,232,216,.05); border-left: 2px solid var(--line); }
+.wp-label { margin: 0 0 2px; font-size: .68rem; letter-spacing: .12em; color: var(--gold); }
+#d-extract { margin: 0; font-size: .8rem; line-height: 1.7; color: var(--ink-soft); }
 /* この場所へ行く（Google マップの経路） */
 #detail .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 a.route { display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px; border: 1px solid #8fb8ff; color: #cfe0ff;
   background: rgba(143,184,255,.12); text-decoration: none; font-weight: 500; }
 a.route::before { content: "➜"; margin-right: 6px; }
 a.route:hover { background: rgba(143,184,255,.24); }
-.hist-pop a.pop-route { display: block; margin-top: 8px; min-height: 34px; line-height: 32px; text-align: center; border: 1px solid #8fb8ff;
-  color: #cfe0ff; background: rgba(143,184,255,.12); text-decoration: none; font-size: .82rem; }
-.hist-pop a.pop-route:hover { background: rgba(143,184,255,.24); }
 
 @media (max-width: 760px) {
   #top { padding: 8px 12px; }
@@ -191,6 +196,8 @@ a.route:hover { background: rgba(143,184,255,.24); }
   #mapbox { flex: none; height: 52vh; min-height: 240px; }
   #panel { flex: 1; border-left: 0; border-top: 1px solid var(--line); padding: 12px 12px 20px; }
   #detail { position: relative; top: 0; box-shadow: none; }
+  body.pop-open #mapbox { height: 78vh; }
+  .hist-pop #d-fig img { max-height: 120px; }
   #cats button { font-size: .76rem; padding-right: 8px; }
   #locmsg { bottom: auto; top: 12px; }
 }

@@ -278,6 +278,14 @@ sequenceDiagram
 - 線（`L.polyline`）をやめ、`order`（id → 番号）を `markPerson()` で作る。番号が変わった点だけ `setIcon` し直す。点は `.no`、一覧は題の前の `.no`
 - 説明の前後のボタン（`#prev`・`#next`・`step()`）は外した
 
+### 8回目：説明を吹き出しに
+
+- 欄の `#detail` をそのまま `L.popup().setContent(DETAIL)` に入れる（地図が無いときは欄に残る）。閉じると Leaflet が DOM から外すので、部品は `$` が `DETAIL` の中からも引く
+- 開く前に `popup` を新しいものに差し替え、`popupclose` が今の吹き出しのときだけ「人が閉じた」として `select(null)`
+- 幅は `min(340, 地図の幅 − 90)`、高さは地図の高さ − 70 まで（中を送る）。スマホは開いているあいだ `body.pop-open` で地図を 78vh にして `invalidateSize`
+- 画像・書き出しが届いたら `popup.update()` で大きさを直す
+- 書き出し：`prop=pageimages|extracts&exintro&explaintext&exsentences=3` を画像の名前と同じ1回の問い合わせで取る。260 字で切る。コモンズだけ失敗しても書き出しは出す
+
 ## 当てはまる場所が無いとき（5回目）
 
 - 見えている範囲に無いだけ（全体ではある）：「地図に見えている範囲にはありません。全体では N か所」＋「地図で全部見る」

@@ -79,7 +79,7 @@ CATS = [
 ]
 CAT_IDS = {c[0] for c in CATS}
 YEAR_WARN = 15  # 城の年と Wikidata の創設（P571）がこれより離れたら警告
-COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc", "people"]
+COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc", "people", "rank"]  # rank: 日本100名城・続日本100名城（城の表と同じ印）
 # 人物（「坂本龍馬」と探すと、その人に関わる場所をまとめて出す）。名前 → 別の呼び方。
 # 表の people 列には、ここにある名前だけを書く（カンマ区切り）
 PEOPLE = {
@@ -104,8 +104,29 @@ PEOPLE = {
     "吉田松陰": ["松陰"],
     "高杉晋作": ["晋作"],
     "坂本龍馬": ["龍馬", "竜馬", "坂本竜馬"],
-    "新選組": ["新撰組", "土方歳三", "近藤勇", "沖田総司"],
-    "西郷隆盛": ["西郷どん"],  # 「西郷」だけだと西郷氏の城が出る
+    "新選組": ["新撰組", "近藤勇", "沖田総司"],
+    "土方歳三": ["歳三"],
+    "勝海舟": ["勝麟太郎"],
+    "徳川慶喜": ["慶喜"],
+    "西郷隆盛": ["西郷どん"],
+    "中大兄皇子": ["天智天皇"],
+    "聖武天皇": [],
+    "鑑真": [],
+    "坂上田村麻呂": ["田村麻呂"],
+    "最澄": ["伝教大師"],
+    "平将門": ["将門"],
+    "紫式部": [],
+    "法然": [],
+    "栄西": [],
+    "親鸞": [],
+    "道元": [],
+    "北条時宗": [],  # 「時宗」だけだと宗派の名前に当たる
+    "足利義満": ["義満"],
+    "加藤清正": ["清正"],
+    "前田利家": ["利家"],
+    "石田三成": ["三成"],
+    "大石内蔵助": ["大石良雄"],
+    "井伊直弼": ["直弼"],  # 「西郷」だけだと西郷氏の城が出る
 }
 
 
@@ -151,6 +172,8 @@ def check_shape(rows, allow_blank_coord=False):
         for k in ("title", "place", "article", "desc"):
             if not r[k].strip():
                 errors.append(f"{where}: {k} が空")
+        if r["rank"] not in ("", "日本100名城", "続日本100名城"):
+            errors.append(f"{where}: 名城の印 {r['rank']} が違う")
         bad = [x for x in r["people"].split(",") if x and x not in PEOPLE]
         if bad:
             errors.append(f"{where}: 人物 {','.join(bad)} が PEOPLE に無い")
@@ -280,7 +303,7 @@ def write(rows):
         ({"id": r["id"], "year": int(r["year"]), "approx": r["approx"] == "1", "era": r["era"],
           "title": r["title"], "place": r["place"], "lat": round(float(r["lat"]), 5), "lng": round(float(r["lng"]), 5),
           "cats": r["cats"].split(","), "wiki": r["article"], "desc": r["desc"],
-          "people": [x for x in r["people"].split(",") if x]} for r in rows),
+          "people": [x for x in r["people"].split(",") if x], **({"rank": r["rank"]} if r["rank"] else {})} for r in rows),
         key=lambda p: (p["year"], p["id"]))
     eras = [{"id": i, "name": n, "start": s, "end": e, "color": c} for i, n, s, e, c in ERAS]
     cats = [{"id": i, "name": n} for i, n in CATS]
