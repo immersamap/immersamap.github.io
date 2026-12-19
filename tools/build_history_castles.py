@@ -252,8 +252,8 @@ def list_members():
     links = {}
     for page, rank in LISTS.items():
         text = (pages.get(page) or {}).get("text", "")
-        # 表の城名の行は「! [[弘前城]]」「! {{nowrap|[[五稜郭]]}}」「!nowrap|[[浪岡城]]」の形
-        for t in re.findall(r"^!\s*(?:\{\{nowrap\||nowrap\|)?\[\[([^\]|#]+)", text, re.M):
+        # 表の城名の行は「! [[弘前城]]」「! {{nowrap|[[五稜郭]]}}」「!nowrap|[[浪岡城]]」「!nowrap="nowrap"|[[水戸城]]」「!nowrap|品川[[台場]]」の形
+        for t in re.findall(r"^!\s*(?:\{\{nowrap\||nowrap(?:=\"nowrap\")?\|)?[^\[\n|]{0,6}\[\[([^\]|#]+)", text, re.M):
             links.setdefault(t.strip(), rank)
     canon = resolve(list(links))
     return {canon.get(t, t): r for t, r in links.items()}
@@ -282,7 +282,9 @@ def resolve(titles):
 def known_titles():
     with POINTS_TSV.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE))
-    return {r["article"] for r in rows} | {r["coord_article"] for r in rows if r["coord_article"]}
+    raw = {r["article"] for r in rows} | {r["coord_article"] for r in rows if r["coord_article"]}
+    # 転送の先でも比べる（表の「松山城 (伊予国)」は「松山城」へ転送され、城の表に同じ城が2つ入った。2026-12-19）
+    return raw | set(resolve(sorted(raw)).values())
 
 
 def main():

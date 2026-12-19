@@ -4,7 +4,9 @@
 (function () {
   'use strict';
   const DATA = window.HISTORY;
-  const $ = (id) => document.getElementById(id);
+  // 説明（#detail）は吹き出しに入れたり外したりするので、ページから外れているときも中の部品を引けるようにする
+  const DETAIL = document.getElementById('detail');
+  const $ = (id) => document.getElementById(id) || (id === 'detail' ? DETAIL : DETAIL && DETAIL.querySelector('#' + id));
   if (!DATA || !Array.isArray(DATA.points) || !DATA.points.length) {
     $('mapmsg').textContent = '出来事のデータを読み込めませんでした。ページを読み込み直してください。';
     $('mapmsg').hidden = false;
@@ -159,10 +161,8 @@
       map.getContainer().addEventListener(t, () => { state.moved = true; }, { passive: true }));
     let listTimer = 0;
     map.on('moveend', () => { clearTimeout(listTimer); listTimer = setTimeout(renderList, 120); });
-    map.on('popupopen', (e) => {
-      const b = e.popup.getElement().querySelector('.pop-more');
-      if (b) b.addEventListener('click', () => { $('panel').scrollTo({ top: 0, behavior: 'smooth' }); $('d-title').focus(); });
-    });
+    // 吹き出しの × で閉じたら、選んでいない状態に戻す（別の場所に移るときの閉じ方は、popup が新しいものに替わっているので無視）
+    map.on('popupclose', (e) => { if (e.popup === popup && state.sel) { popup = null; select(null); } });
     const LocControl = L.Control.extend({
       options: { position: 'topleft' },
       onAdd() {
@@ -185,18 +185,28 @@
     mapMessage('地図を読み込めませんでした（通信を確かめてください）。一覧と説明は使えます。');
   }
 
-  // 地図の上の小さな札（押した場所がどこの何かを、地図から目を離さずに分かるように）
+  // 説明は、押した点の上の吹き出し（ポップアップ）に出す（2026-12-19 オーナー要望）。
+  // 中身は #detail をそのまま使う（地図が読めないときは、欄の中にそのまま出る）
+  // スマホは地図が画面の半分なので、吹き出しを開いているあいだは地図を大きくする
+  function mapTall(on) {
+    if (!map || document.body.classList.contains('pop-open') === on) return;
+    document.body.classList.toggle('pop-open', on);
+    map.invalidateSize({ animate: false });
+  }
   function openPopup(p) {
     if (!map) return;
-    const d = state.here ? '<span class="pop-dist">現在地から 約' + fmtKm(km(state.here, p)) + '</span>' : '';
-    const html = '<p class="pop-meta"><span class="pop-era" style="background:' + ERA[p.era].color + '">' + esc(ERA[p.era].name) + '</span> '
-      + esc(yearText(p)) + '</p><p class="pop-title">' + esc(p.title) + '</p>'
-      + '<p class="pop-sub">' + esc(catNames(p).join('・') + (p.rank ? '・' + p.rank : '')) + '　' + esc(p.place) + '</p>' + d
-      + '<a class="pop-route" href="' + esc(routeUrl(p)) + '" target="_blank" rel="noopener">この場所へ行く</a>'
-      + '<button type="button" class="pop-more">説明を読む</button>';
-    popup = L.popup({ className: 'hist-pop', maxWidth: 260, offset: [0, -10], autoPanPadding: [20, 20] })
-      .setLatLng([p.lat, p.lng]).setContent(html).openOn(map);
+    mapTall(narrow());
+    const h = map.getSize().y;
+    const mw = Math.min(340, map.getSize().x - 90);  // 左の拡大ボタンと余白（50＋10）・吹き出しの内側の余白（約 30）を除いた幅
+    // 先に popup を差し替えてから開く（前の吹き出しが閉じる知らせを「人が閉じた」と取り違えないため）
+    const next = L.popup({
+      className: 'hist-pop', maxWidth: mw, minWidth: Math.min(240, mw), maxHeight: Math.max(200, h - 70),
+      offset: [0, -10], autoPanPaddingTopLeft: [50, 10], autoPanPaddingBottomRight: [10, 10],
+    }).setLatLng([p.lat, p.lng]).setContent(DETAIL);
+    popup = next;
+    next.openOn(map);
   }
+  function refreshPopup() { if (popup && map && map.hasLayer(popup)) popup.update(); }
 
   // ---- 現在地 ----
   let locTimer = 0;
@@ -574,7 +584,8 @@
     const p = state.sel ? BY_ID[state.sel] : null;
     $('detail').hidden = !p;
     if (!p) {
-      if (map) map.closePopup();
+      if (map && popup) { const pp = popup; popup = null; map.closePopup(pp); }
+      mapTall(false);
       history.replaceState(null, '', location.pathname + location.search);
       return;
     }
@@ -600,14 +611,14 @@
       if (opt.instant) { map.setView([p.lat, p.lng], z, { animate: false }); openPopup(p); }
       else if (opt.from === 'map') openPopup(p);
       else {
-        map.closePopup();
+        if (popup) { const pp = popup; popup = null; map.closePopup(pp); }
         map.once('moveend', () => { if (state.sel === p.id) openPopup(p); });
         map.flyTo([p.lat, p.lng], z, { duration: 0.8 });
       }
     }
     history.replaceState(null, '', location.pathname + location.search + '#p=' + p.id);
-    // 一覧・前後で選んだら、説明が見える所まで戻す（説明は一覧の上にある。広い画面は上に貼り付くので戻さない）
-    if (opt.from === 'list' && narrow()) $('panel').scrollTo({ top: 0 });
+    // 地図が無いときは、説明は欄のいちばん上に出るので、そこまで戻す
+    if (!map && opt.from === 'list') $('panel').scrollTo({ top: 0 });
   }
   $('d-close').addEventListener('click', () => select(null));
 
@@ -629,11 +640,25 @@
     const one = t.replace(/\s+/g, ' ').trim().replace(/^(.+?) ?\1$/, '$1');  // 「Unknown authorUnknown author」のように2度入って来る
     return (/^unknown author$/i.test(one) ? '作者不明' : one).slice(0, 80);
   }
-  async function fetchImage(title) {
+  // 記事の書き出し（3文まで・260字まで）と代表画像。書き出しは CC BY-SA なので「Wikipedia より」と記事へのリンクを添える
+  const EXTRACT_MAX = 260;
+  function shortExtract(t) {
+    t = String(t || '').replace(/\s+/g, ' ').trim();
+    return t.length > EXTRACT_MAX ? t.slice(0, EXTRACT_MAX) + '…' : t;
+  }
+  async function fetchInfo(title) {
     const q = (base, o) => base + '?' + new URLSearchParams(Object.assign({ format: 'json', formatversion: '2', origin: '*' }, o));
-    const a = await getJson(q('https://ja.wikipedia.org/w/api.php', { action: 'query', redirects: '1', prop: 'pageimages', piprop: 'name', titles: title }));
+    const a = await getJson(q('https://ja.wikipedia.org/w/api.php', {
+      action: 'query', redirects: '1', prop: 'pageimages|extracts', piprop: 'name', exintro: '1', explaintext: '1', exsentences: '3', titles: title,
+    }));
     const page = a && a.query && a.query.pages && a.query.pages[0];
-    const name = page && page.pageimage;
+    const extract = page && !page.missing ? shortExtract(page.extract) : '';
+    let image = null;
+    try { image = await fetchImage(page && page.pageimage); } catch (e) { image = null; }  // 画像だけ失敗しても書き出しは出す
+    return { extract, image };
+  }
+  async function fetchImage(name) {
+    const q = (base, o) => base + '?' + new URLSearchParams(Object.assign({ format: 'json', formatversion: '2', origin: '*' }, o));
     if (!name || /\.svg$/i.test(name)) return null;  // 地図や紋の図は写真でないので出さない
     const b = await getJson(q('https://commons.wikimedia.org/w/api.php', {
       action: 'query', prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '480',
@@ -648,25 +673,34 @@
       artist: plain(m.Artist && m.Artist.value) || '作者不明', license: plain(m.LicenseShortName && m.LicenseShortName.value) || 'ライセンス不明',
     };
   }
-  function hideImage() { $('d-fig').hidden = true; $('d-imgload').hidden = true; $('d-img').removeAttribute('src'); }
+  function hideImage() { $('d-fig').hidden = true; $('d-img').removeAttribute('src'); }
   async function showImage(p) {
     hideImage();
+    $('d-imgload').hidden = true;
+    $('d-wp').hidden = true;
     if (!p.wiki) return;
-    let info = imgCache.get(p.wiki);
-    if (info === undefined) {
+    let got = imgCache.get(p.wiki);
+    if (got === undefined) {
       $('d-imgload').hidden = false;
+      refreshPopup();
       try {
-        info = await fetchImage(p.wiki);
-        imgCache.set(p.wiki, info);  // 「画像なし」も覚える。通信の失敗は覚えない（あとでまた試せる）
+        got = await fetchInfo(p.wiki);
+        imgCache.set(p.wiki, got);  // 「画像なし」も覚える。通信の失敗は覚えない（あとでまた試せる）
       } catch (e) {
-        info = null;
+        got = null;
       }
       if (state.sel !== p.id) return;  // 待つあいだに別の場所が選ばれた
       $('d-imgload').hidden = true;
     }
-    if (!info) return;
+    if (got && got.extract) {
+      $('d-extract').textContent = got.extract;
+      $('d-wp').hidden = false;
+    }
+    const info = got && got.image;
+    if (!info) { refreshPopup(); return; }
     const img = $('d-img');
-    img.onerror = hideImage;
+    img.onerror = () => { hideImage(); refreshPopup(); };
+    img.onload = refreshPopup;
     img.alt = p.title + 'の写真';
     if (info.w && info.h) { img.width = info.w; img.height = info.h; }
     img.src = info.src;
@@ -677,6 +711,7 @@
     a.textContent = '画像: ' + info.artist + '／' + info.license + '（ウィキメディア・コモンズ）';
     $('d-credit').appendChild(a);
     $('d-fig').hidden = false;
+    refreshPopup();
   }
 
 

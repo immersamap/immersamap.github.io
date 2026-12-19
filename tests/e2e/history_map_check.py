@@ -522,7 +522,12 @@ with sync_playwright() as p:
           and page.inner_text("#count") == f"見つかった場所 {len(want):,} か所", page.inner_text("#count"))
     page.fill("#q", "続日本100名城")
     page.wait_for_timeout(600)
-    check("H3 「続日本100名城」で探せる", len(vis(page)) == sum(c["rank"] == "続日本100名城" for c in CASTLES), str(len(vis(page))))
+    check("H3 「続日本100名城」で探せる（100 か所。出来事の表の城にも印）", len(vis(page)) == sum((p.get("rank") or "") == "続日本100名城" for p in ALL) == 100,
+          str(len(vis(page))))
+    page.fill("#q", "日本100名城")
+    page.wait_for_timeout(600)
+    check("H3 「日本100名城」で 100名城と続100名城の 200 か所（姫路城・大阪城も入る）", len(vis(page)) == 200
+          and {"himeji", "osakajo"} <= set(vis(page)), str(len(vis(page))))
     page.fill("#q", "ｚｚｚ存在しない")
     page.wait_for_timeout(600)
     check("H3 当てはまらないと「ありません」・点も消える", not items(page) and page.locator("#empty").is_visible() and shown(page) == 0)
@@ -646,6 +651,8 @@ with sync_playwright() as p:
     calls = {"wiki": 0, "commons": 0}
     PNG = BLANK_TILE
 
+    EXTRACT = "本能寺の変（ほんのうじのへん）は、" + "あ" * 300
+
     def wiki_ok(route):
         u = route.request.url
         if "ja.wikipedia" in u:
@@ -653,7 +660,7 @@ with sync_playwright() as p:
             name = ("Map.svg" if "%E5%AF%BA%E7%94%B0%E5%B1%8B" in u  # 寺田屋事件は図（svg）
                     else "Seki.jpg" if "%E9%96%A2%E3%83%B6%E5%8E%9F" in u else "Honnoji.jpg")  # 関ヶ原は作者不明の写真
             route.fulfill(status=200, content_type="application/json",
-                          body=json.dumps({"query": {"pages": [{"title": "x", "pageimage": name}]}}))
+                          body=json.dumps({"query": {"pages": [{"title": "x", "pageimage": name, "extract": EXTRACT}]}}))
         else:
             calls["commons"] += 1
             route.fulfill(status=200, content_type="application/json", body=json.dumps({"query": {"pages": [{"title": "File:Honnoji.jpg", "imageinfo": [{
@@ -673,15 +680,20 @@ with sync_playwright() as p:
     check("I1 作者欄の HTML は字だけにする（中のタグを動かさない）", page.locator("#d-credit img").count() == 0
           and not page.evaluate("window.__xss || 0"))
     check("I1 画像の代わりの文字（alt）がある", page.get_attribute("#d-img", "alt") == "本能寺の変の写真")
+    ex = page.inner_text("#d-extract")
+    check("I9 Wikipedia の書き出しを「Wikipedia より」として出す（260 字で切って…）", page.locator("#d-wp").is_visible()
+          and "Wikipedia より" in page.inner_text("#d-wp") and ex == EXTRACT[:260] + "…", ex[:30])
+    check("I9 画像と書き出しは吹き出しの中に出る", page.locator(".hist-pop #d-fig").is_visible() and page.locator(".hist-pop #d-wp").is_visible())
     shot(page, "image")
-    page.click("#d-close")
+    page.click(".hist-pop .leaflet-popup-close-button")
     n0 = dict(calls)
     search_pick(page, "本能寺の変", "honnoji")
     page.wait_for_timeout(600)
     check("I2 同じ場所をもう一度選んでも、問い合わせない（覚えておく）", calls == n0 and page.locator("#d-fig").is_visible(), str(calls))
     search_pick(page, "寺田屋事件", "teradaya")
     page.wait_for_timeout(800)
-    check("I3 図（svg）しか無い記事は画像を出さない", page.locator("#d-fig").is_hidden() and page.locator("#d-imgload").is_hidden())
+    check("I3 図（svg）しか無い記事は画像を出さない（書き出しは出す）", page.locator("#d-fig").is_hidden() and page.locator("#d-imgload").is_hidden()
+          and page.locator("#d-wp").is_visible())
     search_pick(page, "関ヶ原の戦い", "sekigahara")
     page.wait_for_timeout(800)
     check("I8 作者欄が2度重なって来ても1つにし、「Unknown author」は作者不明と書く",
@@ -691,8 +703,20 @@ with sync_playwright() as p:
     page = open_page(browser, route=[(WIKI_API, lambda r: r.fulfill(status=500, body="err"))])
     search_pick(page, "本能寺の変", "honnoji")
     page.wait_for_timeout(800)
-    check("I4 異常: Wikipedia が 500 なら画像を出さないだけ（説明は出る）", page.locator("#d-fig").is_hidden()
+    check("I4 異常: Wikipedia が 500 なら画像・書き出しを出さないだけ（説明は出る）", page.locator("#d-fig").is_hidden() and page.locator("#d-wp").is_hidden()
           and page.locator("#d-imgload").is_hidden() and page.inner_text("#d-desc") == BY_ID["honnoji"]["desc"] and not page.errors, str(page.errors))
+    page.close()
+    def commons_down(route):
+        if "ja.wikipedia" in route.request.url:
+            route.fulfill(status=200, content_type="application/json",
+                          body=json.dumps({"query": {"pages": [{"title": "x", "pageimage": "A.jpg", "extract": "書き出し。"}]}}))
+        else:
+            route.fulfill(status=503, body="busy")
+    page = open_page(browser, route=[(WIKI_API, commons_down)])
+    search_pick(page, "本能寺の変", "honnoji")
+    page.wait_for_timeout(800)
+    check("I10 異常: コモンズだけ 503 なら、画像なしで書き出しは出す", page.locator("#d-fig").is_hidden()
+          and page.inner_text("#d-extract") == "書き出し。" and not page.errors)
     page.close()
     page = open_page(browser, route=[(WIKI_API, lambda r: r.fulfill(status=200, body="<html>not json", content_type="text/html"))])
     search_pick(page, "本能寺の変", "honnoji")
@@ -725,15 +749,13 @@ with sync_playwright() as p:
         page = open_page(browser, "#p=himeji", viewport=(vw, vh))
         hj = BY_ID["himeji"]
         want = f"https://www.google.com/maps/dir/?api=1&destination={hj['lat']},{hj['lng']}"
-        d, pop = page.locator("#d-route"), page.locator(".hist-pop a.pop-route")
-        check(f"R1 説明に「この場所へ行く」（{vw}px）：Google マップの経路・出発地なし・新しいタブ", d.is_visible()
+        d = page.locator(".hist-pop #d-route")
+        check(f"R1 吹き出しの説明に「この場所へ行く」（{vw}px）：Google マップの経路・出発地なし・新しいタブ", d.is_visible()
               and d.get_attribute("href") == want and d.get_attribute("target") == "_blank" and "noopener" in d.get_attribute("rel"),
               str(d.get_attribute("href")))
-        check(f"R1 地図の札にも「この場所へ行く」（{vw}px）", pop.is_visible() and pop.get_attribute("href") == want
-              and pop.get_attribute("target") == "_blank")
         page.context.route("https://www.google.com/**", lambda r: r.fulfill(status=200, body="ok", content_type="text/html"))
         with page.context.expect_page() as np_:
-            (pop if vw < 761 else d).click()
+            d.click()
         newp = np_.value
         check(f"R2 押すと新しいタブで Google マップの経路を開く（{vw}px）", newp.url == want, newp.url)
         if vw == 390:
@@ -794,13 +816,17 @@ with sync_playwright() as p:
     page.wait_for_timeout(500)
     h = page.evaluate("location.hash")[3:]
     check("H7 地図の点を押すとその場所の説明", h in BY_ID and page.inner_text("#d-title") == BY_ID[h]["title"], h)
-    check("H7 点を押すと、その点の上に札（時代・年・名前・種類）が出る", page.locator(".hist-pop").is_visible()
-          and BY_ID[h]["title"] in page.inner_text(".hist-pop") and year_text(BY_ID[h]) in page.inner_text(".hist-pop"))
-    check("H7 広い画面では札に「説明を読む」を出さない（説明は右に出ている）", page.locator(".hist-pop .pop-more").is_hidden())
+    check("H7 点を押すと、その点の上の吹き出しに説明（時代・年・名前・種類・説明）が出る", page.locator(".hist-pop").is_visible()
+          and BY_ID[h]["title"] in page.inner_text(".hist-pop") and year_text(BY_ID[h]) in page.inner_text(".hist-pop")
+          and BY_ID[h]["desc"] in page.inner_text(".hist-pop"))
+    check("H7 説明は欄には出さない（吹き出しだけ。2026-12-19 オーナー要望）", page.locator("#panel #detail").count() == 0
+          and page.locator(".hist-pop #d-close").is_hidden())
+    pb, mb = page.locator(".hist-pop").bounding_box(), page.locator("#map").bounding_box()
+    check("H7 吹き出しは地図の中に収まる（長いときは中を送る）", pb["y"] >= mb["y"] - 1 and pb["y"] + pb["height"] <= mb["y"] + mb["height"] + 1, f"{pb} {mb}")
     check("H7 点を押しても地図は動かない（札が端にかかるときだけ少し動く）", zoom_center(page)[0] == zc0[0])
-    page.click("#d-close")
+    page.click(".hist-pop .leaflet-popup-close-button")
     page.wait_for_timeout(300)
-    check("H7 説明の × で閉じると、札も閉じ #p も消える", page.locator("#detail").is_hidden() and page.locator(".hist-pop").count() == 0
+    check("H7 吹き出しの × で閉じると、選んでいない状態に戻り #p も消える", page.locator("#detail").is_hidden() and page.locator(".hist-pop").count() == 0
           and page.evaluate("location.hash") == "")
     page.evaluate("HISTORY_MAP.map.setView([36.0, 138.0], 6, {animate: false})")
     page.wait_for_timeout(800)
@@ -845,19 +871,22 @@ with sync_playwright() as p:
         check(f"H9 幅{w}: 共有アドレスで開くとズーム {PICK_ZOOM}（拡大の途中で止まらない）", zz == PICK_ZOOM, str(zz))
         tb = page.locator("#yr-to").bounding_box()
         check(f"H9 幅{w}: 年表のつまみが画面の中に入っている", tb and tb["x"] >= 0 and tb["x"] + tb["width"] <= w + 0.5, str(tb))
-        check(f"H9 幅{w}: 共有アドレスで開くと地図の上に札が出て、「説明を読む」がある", page.locator(".hist-pop .pop-more").is_visible())
-        page.evaluate("document.getElementById('panel').scrollTop = 99999")
-        page.click(".hist-pop .pop-more")
-        page.wait_for_timeout(900)
-        top = page.evaluate("document.getElementById('detail').getBoundingClientRect().top")
-        check(f"H9 幅{w}: 「説明を読む」で説明が見える所まで戻る", 0 <= top < h_ - 100, str(top))
+        mh = page.locator("#map").bounding_box()["height"]
+        check(f"H9 幅{w}: 共有アドレスで開くと地図の上の吹き出しに説明が出て、そのあいだ地図を大きくする（7割以上）",
+              page.locator(".hist-pop #d-title").is_visible() and mh >= h_ * 0.7, f"{mh}/{h_}")
+        pb = page.locator(".hist-pop").bounding_box()
+        check(f"H9 幅{w}: 吹き出しが画面の中に収まる", pb["x"] >= -1 and pb["x"] + pb["width"] <= w + 1 and pb["y"] >= 0
+              and pb["y"] + pb["height"] <= h_, str(pb))
+        check(f"H9 幅{w}: ボタンの高さが 32px 以上", min(page.eval_on_selector_all("#cats button, #d-route",
+              "bs => bs.map(b => b.getBoundingClientRect().height)")) >= 32)
+        shot(page, f"sp{w}")
+        page.click(".hist-pop .leaflet-popup-close-button")
+        page.wait_for_timeout(400)
+        check(f"H9 幅{w}: 閉じると地図を元の大きさに戻す", page.locator("#map").bounding_box()["height"] < h_ * 0.6)
         page.evaluate("document.getElementById('panel').scrollTop = 99999")
         search_pick(page, "出島", "dejima")
-        top = page.evaluate("document.getElementById('detail').getBoundingClientRect().top")
-        check(f"H9 幅{w}: 一覧から選ぶと説明が見える所まで送る", 0 <= top < h_ - 100, str(top))
-        check(f"H9 幅{w}: 説明が出て、ボタンの高さが 32px 以上", page.locator("#detail").is_visible()
-              and min(page.eval_on_selector_all("#cats button, #d-route", "bs => bs.map(b => b.getBoundingClientRect().height)")) >= 32)
-        shot(page, f"sp{w}")
+        tb = page.locator(".hist-pop #d-title").bounding_box()
+        check(f"H9 幅{w}: 一覧の下の方から選んでも、吹き出しの説明が画面の中に見える", tb and 0 <= tb["y"] < h_ - 40, str(tb))
         page.close()
 
     # ---- H10 異常: 背景の地図（OpenStreetMap）が 503 ----
