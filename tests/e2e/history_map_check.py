@@ -1,4 +1,4 @@
-"""日本の歴史地図（/history/）を確かめる（2026-12-19）。
+"""日本の歴史地図（トップ /history/ と地図 /history/map/）を確かめる（2026-12-19）。
 
     .venv/bin/python tests/e2e/history_map_check.py                              # 手元のファイル（file://）
     .venv/bin/python tests/e2e/history_map_check.py https://immersamap.github.io/  # 公開サイト
@@ -25,7 +25,9 @@ if SHOTS in args:
     args.remove(SHOTS)
 BASE = args[0] if args else ROOT.as_uri() + "/"
 LIVE = BASE.startswith("http")
-URL = BASE + ("history/" if LIVE else "history/index.html")
+URL = BASE + ("history/map/" if LIVE else "history/map/index.html")
+TOP = BASE + ("history/" if LIVE else "history/index.html")
+TOKYO = {"latitude": 35.6812, "longitude": 139.7671}  # 東京駅
 MARKERS = "#map path.leaflet-interactive"
 TAGS = re.compile(r"<[a-z/!]", re.I)
 
@@ -42,14 +44,30 @@ def shot(page, name, **kw):
         page.screenshot(path=f"{SHOTS}_history_{name}.jpg", quality=80, **kw)
 
 
-def open_page(browser, hash_="", viewport=(1280, 800), route=None, wait=1500):
-    page = browser.new_page(service_workers="block", viewport={"width": viewport[0], "height": viewport[1]})
+def fake_geo(code=None, lat=None, lng=None):
+    """navigator.geolocation を差し替える（code があればそのエラー、無ければその位置を返す）。"""
+    if code == "none":
+        return "delete Navigator.prototype.geolocation;"
+    body = (f"err({{code: {code}, message: 'x'}})" if code
+            else f"ok({{coords: {{latitude: {lat}, longitude: {lng}, accuracy: 50}}}})")
+    return ("Object.defineProperty(Navigator.prototype, 'geolocation', {get() { return {getCurrentPosition(ok, err) {"
+            f"window.__geoCalls = (window.__geoCalls || 0) + 1; setTimeout(() => {body}, 50); }}}} }}}});")
+
+
+def open_page(browser, hash_="", viewport=(1280, 800), route=None, wait=1500, geo=None, init=None, url=None):
+    """geo: 位置を許可して渡す（dict）。init: ページより先に流すスクリプト（位置の差し替えなど）。"""
+    ctx = {"service_workers": "block", "viewport": {"width": viewport[0], "height": viewport[1]}}
+    if geo:
+        ctx.update(geolocation=geo, permissions=["geolocation"])
+    page = browser.new_context(**ctx).new_page()
+    if init:
+        page.add_init_script(init)
     page.errors = []
     page.on("pageerror", lambda e: page.errors.append(str(e)))
     if route:
         for pattern, handler in route:
             page.route(pattern, handler)
-    page.goto(URL + hash_, wait_until="domcontentloaded")
+    page.goto((url or URL) + hash_, wait_until="domcontentloaded")
     page.wait_for_timeout(wait)
     return page
 
@@ -62,6 +80,15 @@ DATA = json.loads(re.search(r"window\.HISTORY = (\{.*\});", (ROOT / "history/poi
 POINTS = DATA["points"]
 BY_ID = {p["id"]: p for p in POINTS}
 ERA = {e["id"]: e for e in DATA["eras"]}
+CATS = [c["id"] for c in DATA["cats"]]
+
+
+def zoom_center(page):
+    return page.evaluate("[HISTORY_MAP.map.getZoom(), HISTORY_MAP.map.getCenter().lat, HISTORY_MAP.map.getCenter().lng]")
+
+
+def near(zc, lat, lng, tol=0.02):
+    return abs(zc[1] - lat) < tol and abs(zc[2] - lng) < tol
 
 # ---- D データと作る道具（ブラウザなし）----
 rows = bhp.read_rows()
@@ -88,6 +115,9 @@ check("D4 異常: 日本の外の座標を止める", any("日本の外" in e fo
 check("D4 異常: 数でない年を止める", any("数でない" in e for e in bad(year="千年")))
 check("D4 異常: 長すぎる説明を止める", any("長い" in e for e in bad(desc="あ" * 200)))
 check("D4 異常: 空の題を止める", any("title が空" in e for e in bad(title=" ")))
+check("D4 異常: 無い種類を止める", any("種類" in e for e in bad(cats="castle,zoo")))
+check("D4 異常: 種類が空・重複なら止める", any("種類" in e for e in bad(cats="")) and any("種類" in e for e in bad(cats="castle,castle")))
+check("D4 どの点にも種類がある・種類はどれも点を持つ", all(p["cats"] for p in POINTS) and all(any(c in p["cats"] for p in POINTS) for c in CATS))
 check("D4 異常: id の重複を止める", any("重複" in e for e in bhp.check_shape([rows[0], dict(rows[0])])))
 
 # Wikipedia の返事を差し替えて、作る道具の異常系を確かめる（通信しない）
@@ -110,6 +140,40 @@ try:
     r = dict(rows[0], lat="35.02", lng="135.0")  # 約 2.2 km
     e, w, _ = bhp.check_wiki([r])
     check("D5 2〜20 km の離れは警告だけ", not e and any("離れている" in x for x in w), str(w))
+
+    def fake_api_year(endpoint, params):
+        if endpoint == bhp.API:
+            return fake_api(endpoint, params)
+        return {"entities": {"Q1": {"claims": {
+            "P625": [{"rank": "normal", "mainsnak": {"datavalue": {"value": {"latitude": 35.0, "longitude": 135.0}}}}],
+            "P571": [{"rank": "normal", "mainsnak": {"datavalue": {"value": {"time": "+1346-00-00T00:00:00Z"}}}}]}}}}
+    bhp.api = fake_api_year
+    r = dict(rows[0], cats="castle", year="1597", lat="35.0", lng="135.0")
+    e, w, _ = bhp.check_wiki([r])
+    check("D5 城の年が Wikidata の創設と 15 年より離れたら警告", not e and any("創設" in x for x in w), str(w))
+
+    # --fill: 空の座標を Wikidata で埋めて表に書き戻す（表は写しで試す）
+    import tempfile
+    bhp.api = fake_api
+    orig_src = bhp.SRC
+    with tempfile.TemporaryDirectory() as td:
+        bhp.SRC = Path(td) / "t.tsv"
+        rs = [dict(rows[0], lat="", lng=""), dict(rows[1])]
+        bhp.fill(rs)
+        back = bhp.read_rows()
+        check("D7 --fill で空の座標を埋めて表に書く（ほかの行は変えない）",
+              back[0]["lat"] == "35.00000" and back[0]["lng"] == "135.00000" and back[1] == rows[1], str(back[0]["lat"]))
+        try:
+            bhp.fill([dict(rows[0], lat="", lng="", coord_article="")])
+            check("D7 異常: coord_article が無いと埋めずに止まる", False)
+        except SystemExit:
+            check("D7 異常: coord_article が無いと埋めずに止まる", True)
+        try:
+            bhp.fill([dict(rows[0], lat="", lng="", coord_article="無い記事")])
+            check("D7 異常: 記事が無いと止まる", False)
+        except SystemExit as ex:
+            check("D7 異常: 記事が無いと止まる", "埋められなかった" in str(ex), str(ex))
+    bhp.SRC = orig_src
 
     calls = []
 
@@ -160,7 +224,9 @@ with sync_playwright() as p:
     page.fill("#q", "城")
     page.wait_for_timeout(500)
     ids = items(page)
-    check("H3 「城」で当てはまる出来事だけ", ids and all("城" in (BY_ID[i]["title"] + BY_ID[i]["place"] + BY_ID[i]["desc"]) for i in ids), str(len(ids)))
+    # 種類の名前（「城・城跡」）でも当たる（2026-12-19 種類を足した）
+    hay = {p["id"]: p["title"] + p["place"] + p["desc"] + ("城・城跡" if "castle" in p["cats"] else "") for p in POINTS}
+    check("H3 「城」で当てはまる出来事だけ（種類の名前も含む）", ids and sorted(ids) == sorted(i for i in hay if "城" in hay[i]), str(len(ids)))
     page.fill("#q", "京都 戦い")
     page.wait_for_timeout(500)
     ids = items(page)
@@ -239,7 +305,7 @@ with sync_playwright() as p:
         sw = page.evaluate("document.documentElement.scrollWidth")
         box = page.locator("#map").bounding_box()
         # 時代のボタンは狭い画面では横に送る作りなので、中のボタンは除き、入れ物（#eras）の右端を見る
-        right = page.evaluate("Math.max(...[...document.querySelectorAll('#panel *')].filter(e => !e.closest('#eras') || e.id === 'eras').map(e => e.getBoundingClientRect().right))")
+        right = page.evaluate("Math.max(...[...document.querySelectorAll('#panel *')].filter(e => !e.closest('#eras, #cats') || e.id === 'eras' || e.id === 'cats').map(e => e.getBoundingClientRect().right))")
         check(f"H9 幅{w}: 横にはみ出さない", sw <= w and right <= w + 0.5, f"scrollWidth={sw} right={right:.1f}")
         check(f"H9 幅{w}: 地図が上に 200px 以上の高さで出る", box and box["y"] < 120 and box["height"] >= 200, str(box))
         zz = page.evaluate("HISTORY_MAP.map.getZoom()")
@@ -277,6 +343,153 @@ with sync_playwright() as p:
     page = open_page(browser, route=[("**/points.js", lambda r: r.abort())])
     check("H12 異常: データが無いと知らせて止まる（エラーで落ちない）",
           page.locator("#mapmsg").is_visible() and "データを読み込めません" in page.inner_text("#mapmsg") and not page.errors, str(page.errors))
+    page.close()
+
+    # ---- C 種類で絞る ----
+    def ids_with(fn):
+        return [p["id"] for p in POINTS if fn(p)]
+
+    def pressed(page, sel):
+        return page.eval_on_selector_all(sel + " button[aria-pressed=true]", "bs => bs.map(b => b.dataset.cat || b.dataset.era)")
+
+    page = open_page(browser)
+    check("C1 最初は種類「すべて」が押されている", pressed(page, "#cats") == ["all"])
+    page.click('#cats button[data-cat="castle"]')
+    page.wait_for_timeout(300)
+    check("C1 全部のときに「城・城跡」を押すと城だけ", items(page) == ids_with(lambda p: "castle" in p["cats"]) and pressed(page, "#cats") == ["castle"], str(len(items(page))))
+    check("C1 地図の点も城だけ", page.locator(MARKERS).count() == len(ids_with(lambda p: "castle" in p["cats"])))
+    check("C1 アドレスに ?cat=castle", page.evaluate("location.search") == "?cat=castle")
+    page.click('#cats button[data-cat="battle"]')
+    page.wait_for_timeout(300)
+    check("C2 「古戦場」を足すと城か古戦場のどちらか", items(page) == ids_with(lambda p: {"castle", "battle"} & set(p["cats"])) and sorted(pressed(page, "#cats")) == ["battle", "castle"])
+    page.click('#cats button[data-cat="castle"]')
+    page.wait_for_timeout(300)
+    check("C2 もう一度押すと外れる（古戦場だけ）", items(page) == ids_with(lambda p: "battle" in p["cats"]))
+    page.click('#cats button[data-cat="battle"]')
+    page.wait_for_timeout(300)
+    check("C2 全部外すと「すべて」に戻る", len(items(page)) == len(POINTS) and pressed(page, "#cats") == ["all"] and page.evaluate("location.search") == "")
+    page.fill("#q", "古戦場")
+    page.wait_for_timeout(500)
+    check("C3 言葉で種類の名前も探せる", set(ids_with(lambda p: "battle" in p["cats"])) <= set(items(page)))
+    page.close()
+    page = open_page(browser, url=URL + "?cat=castle,temple&era=edo")
+    want = ids_with(lambda p: p["era"] == "edo" and {"castle", "temple"} & set(p["cats"]))
+    check("C4 ?cat=castle,temple&era=edo で開くと、その絞り込みで出る", items(page) == want and sorted(pressed(page, "#cats")) == ["castle", "temple"]
+          and pressed(page, "#eras") == ["edo"], f"{len(items(page))}/{len(want)}")
+    page.close()
+    page = open_page(browser, url=URL + "?cat=zoo&era=<b>")
+    check("C4 異常: 知らない種類・時代は無視して全部で開く", len(items(page)) == len(POINTS) and not page.errors)
+    shot(page, "cat_all")
+    page.close()
+
+    # ---- G 現在地 ----
+    page = open_page(browser, geo=TOKYO, wait=2500)
+    zc = zoom_center(page)
+    check("G1 開くと現在地を出し、その近く（ズーム 10）へ寄る", zc[0] == 10 and near(zc, TOKYO["latitude"], TOKYO["longitude"])
+          and page.locator("#map path.here-dot").count() == 1, str(zc))
+    check("G1 点は全部出ている（種類も時代も「すべて」）", page.locator(MARKERS).count() == len(POINTS) + 1)  # +1 は現在地の点
+    page.click('#list button[data-id="edojo"]')
+    page.wait_for_timeout(1200)
+    d = page.inner_text("#d-dist")
+    check("G1 説明に現在地からの距離が出る", page.locator("#d-dist").is_visible() and re.search(r"現在地から 約[0-9.]+ km", d), d)
+    shot(page, "geo_tokyo")
+    page.mouse.move(400, 400)
+    page.mouse.down()
+    page.mouse.move(700, 600, steps=5)
+    page.mouse.up()
+    page.evaluate("HISTORY_MAP.map.setZoom(6, {animate: false})")
+    page.click("#locbtn")
+    page.wait_for_timeout(1200)
+    zc = zoom_center(page)
+    check("G2 地図を動かしても、現在地ボタンで現在地へ戻る（ズーム 10 以上）", zc[0] >= 10 and near(zc, TOKYO["latitude"], TOKYO["longitude"]), str(zc))
+    check("G2 現在地ボタンはキーボードでも押せる（role=button・名前付き）", page.get_attribute("#locbtn", "role") == "button" and page.get_attribute("#locbtn", "aria-label") == "現在地を表示")
+    page.close()
+
+    page = open_page(browser, "#p=dejima", geo=TOKYO, wait=2500)
+    zc = zoom_center(page)
+    check("G3 共有アドレス（#p=）で開いたときは、現在地へ動かず出来事の場所のまま", near(zc, BY_ID["dejima"]["lat"], BY_ID["dejima"]["lng"])
+          and page.locator("#map path.here-dot").count() == 1, str(zc))
+    page.close()
+    page = open_page(browser, url=URL + "?cat=castle&era=asuka", geo=TOKYO, wait=2500)
+    zc = zoom_center(page)
+    only = [p for p in POINTS if p["era"] == "asuka" and "castle" in p["cats"]]
+    inside = page.evaluate("pts => pts.every(p => HISTORY_MAP.map.getBounds().contains([p[0], p[1]]))", [[p["lat"], p["lng"]] for p in only])
+    check("G3 絞り込みのアドレスで開いたときは、点に合わせたまま（現在地へ動かない）",
+          only and inside and not near(zc, TOKYO["latitude"], TOKYO["longitude"], 1.0), str(zc))
+    page.close()
+
+    page = open_page(browser, geo={"latitude": 48.8566, "longitude": 2.3522}, wait=2500)
+    zc = zoom_center(page)
+    check("G4 異常: 日本の外なら地図は動かさず、知らせる", zc[0] <= 6 and 25 < zc[1] < 45 and "日本の外" in page.inner_text("#locmsg"), str(zc))
+    page.close()
+
+    for code, word in ((1, "許可されていません"), (3, "時間がかかりすぎ"), (2, "分かりませんでした")):
+        page = open_page(browser, init=fake_geo(code), wait=1500)
+        calls = page.evaluate("window.__geoCalls || 0")
+        silent = page.locator("#locmsg").is_hidden() and page.evaluate("HISTORY_MAP.map.getZoom()") <= 6
+        page.click("#locbtn")
+        page.wait_for_timeout(400)
+        check(f"G5 異常: 現在地のエラー {code}：開いたときは黙って全体のまま、ボタンでは理由を出す",
+              calls == 1 and silent and word in page.inner_text("#locmsg") and not page.errors, page.inner_text("#locmsg"))
+        if code == 1:
+            shot(page, "geo_denied")
+        page.close()
+    page = open_page(browser, init=fake_geo("none"))
+    check("G6 異常: 位置の仕組みが無い端末でも開ける", page.evaluate("'geolocation' in navigator") is False and not page.errors and len(items(page)) == len(POINTS))
+    page.click("#locbtn")
+    page.wait_for_timeout(300)
+    check("G6 異常: ボタンを押すと「使えません」と出す", "使えません" in page.inner_text("#locmsg"))
+    page.close()
+    page = open_page(browser, init=fake_geo(lat=35.6812, lng=139.7671), wait=300)
+    page.mouse.move(400, 400)
+    page.mouse.wheel(0, 300)
+    page.wait_for_timeout(1200)
+    check("G7 現在地が届く前に人が地図を動かしたら、勝手に寄らない", page.evaluate("HISTORY_MAP.state.here") is not None
+          and page.evaluate("HISTORY_MAP.map.getZoom()") < 10, str(zoom_center(page)))
+    page.close()
+
+    # ---- T トップページ ----
+    page = open_page(browser, url=TOP)
+    check("T1 トップ：noindex・題", page.get_attribute('meta[name="robots"]', "content") == "noindex" and page.title().startswith("日本の歴史地図"))
+    cnt = {k: page.inner_text(f'[data-count="{k}"]') for k in CATS + ["all"]}
+    check("T1 種類ごとの件数がデータと合う", all(cnt[k] == str(len([p for p in POINTS if k in p["cats"]])) for k in CATS) and cnt["all"] == str(len(POINTS)), str(cnt))
+    hrefs = page.eval_on_selector_all(".cards a", "as => as.map(a => a.getAttribute('href'))")
+    check("T1 種類のカードは地図の ?cat= へ", hrefs == [f"map/?cat={c}" for c in CATS], str(hrefs))
+    eras = page.eval_on_selector_all("#eras a", "as => as.map(a => [a.dataset.era, a.querySelector('.n').textContent])")
+    used = [e["id"] for e in DATA["eras"] if any(p["era"] == e["id"] for p in POINTS)]
+    check("T1 時代の一覧は件数つきで、地図の ?era= へ", [e[0] for e in eras] == used
+          and all(n == f"{len([p for p in POINTS if p['era'] == e])} か所" for e, n in eras), str(eras[:3]))
+    picks = page.eval_on_selector_all(".picks a", "as => as.map(a => a.getAttribute('href'))")
+    check("T1 「まずはここから」は実在する出来事へ", picks and all(h.startswith("map/#p=") and h[7:] in BY_ID for h in picks), str(picks))
+    check("T1 トップのエラーが無い", not page.errors, str(page.errors))
+    shot(page, "top_pc", full_page=True)
+    if LIVE:
+        page.click('.cards a[data-cat="castle"]')
+    else:  # file:// はフォルダへのリンクを開けないので index.html を付けて開く
+        page.goto(URL + "?cat=castle", wait_until="domcontentloaded")
+    page.wait_for_load_state("domcontentloaded")
+    page.wait_for_timeout(800)
+    check("T2 カードから地図へ行くと城で絞られている", page.evaluate("location.search") == "?cat=castle"
+          and len(items(page)) == len([p for p in POINTS if "castle" in p["cats"]]))
+    page.close()
+    for w, h_ in ((390, 844), (320, 640)):
+        page = open_page(browser, url=TOP, viewport=(w, h_))
+        sw = page.evaluate("document.documentElement.scrollWidth")
+        right = page.evaluate("Math.max(...[...document.querySelectorAll('body *')].map(e => e.getBoundingClientRect().right))")
+        check(f"T3 トップ 幅{w}: 横にはみ出さない", sw <= w and right <= w + 0.5, f"{sw} {right:.1f}")
+        if w == 390:
+            shot(page, "top_sp", full_page=True)
+        page.close()
+    page = open_page(browser, url=TOP, route=[("**/points.js", lambda r: r.abort())])
+    check("T4 異常: データが読めなくても、カードと地図へのリンクは使える（件数は「–」）",
+          page.inner_text('[data-count="castle"]') == "–" and page.locator("#eras-fallback a").is_visible()
+          and page.locator(".cards a").count() == len(CATS) and not page.errors, str(page.errors))
+    page.close()
+    page = open_page(browser, url=TOP, hash_="#p=dejima")
+    # file:// はフォルダ（map/）を開けないので、送り先のアドレスまでを見る。公開サイトでは出島の説明まで見る
+    sent = "/history/map/" in page.url and page.url.endswith("#p=dejima")
+    check("T5 前のアドレス（/history/#p=…）で開くと地図へ送り、その出来事を出す",
+          sent and (not LIVE or page.inner_text("#d-title") == "出島"), page.url)
     page.close()
 
     # ---- H13 ほかのページからリンクしない・サイトマップに入れない ----
