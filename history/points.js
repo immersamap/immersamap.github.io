@@ -127,10 +127,6 @@ window.HISTORY = {
   {
    "id": "incident",
    "name": "事件・災害"
-  },
-  {
-   "id": "modern",
-   "name": "近代の建物"
   }
  ],
  "points": [
@@ -2322,21 +2318,6 @@ window.HISTORY = {
    "desc": "55歳で蝦夷地の測量に出発した。17年かけて歩き、正確な日本地図の元を作った。"
   },
   {
-   "id": "shuseikan",
-   "year": 1851,
-   "approx": false,
-   "era": "edo",
-   "title": "集成館",
-   "place": "鹿児島県鹿児島市",
-   "lat": 31.61731,
-   "lng": 130.57625,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "集成館事業",
-   "desc": "薩摩藩主・島津斉彬が始めた、製鉄・造船・ガラスなどの工場群。"
-  },
-  {
    "id": "perry",
    "year": 1853,
    "approx": false,
@@ -2367,21 +2348,6 @@ window.HISTORY = {
    "desc": "1855年に完成した、北海道で唯一の日本式の城。外国船に備えて築かれ、日本の城の中でも最も新しい時期のもの。"
   },
   {
-   "id": "nirayama",
-   "year": 1857,
-   "approx": false,
-   "era": "edo",
-   "title": "韮山反射炉",
-   "place": "静岡県伊豆の国市",
-   "lat": 35.03936,
-   "lng": 138.96203,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "韮山反射炉",
-   "desc": "大砲を作るために鉄を溶かした炉。実際に使われた反射炉として国内で唯一残る。"
-  },
-  {
    "id": "yokohama",
    "year": 1859,
    "approx": false,
@@ -2410,21 +2376,6 @@ window.HISTORY = {
    ],
    "wiki": "桜田門外の変",
    "desc": "大老・井伊直弼が江戸城の桜田門の外で、水戸藩の浪士らに襲われて亡くなった。"
-  },
-  {
-   "id": "glover",
-   "year": 1863,
-   "approx": false,
-   "era": "edo",
-   "title": "旧グラバー住宅",
-   "place": "長崎県長崎市",
-   "lat": 32.73444,
-   "lng": 129.86889,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "旧グラバー住宅",
-   "desc": "スコットランドの商人グラバーの家。日本に残る最も古い木造の洋風建築。"
   },
   {
    "id": "ikedaya",
@@ -2466,7 +2417,6 @@ window.HISTORY = {
    "lat": 32.73417,
    "lng": 129.87028,
    "cats": [
-    "modern",
     "temple"
    ],
    "wiki": "大浦天主堂",
@@ -2565,51 +2515,6 @@ window.HISTORY = {
    "desc": "榎本武揚や土方歳三らが立てこもった星形の城。降伏して戊辰戦争が終わった。"
   },
   {
-   "id": "shimbashi",
-   "year": 1872,
-   "approx": false,
-   "era": "meiji",
-   "title": "日本最初の鉄道（新橋駅）",
-   "place": "東京都港区（旧新橋停車場）",
-   "lat": 35.665,
-   "lng": 139.7622,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "日本の鉄道開業",
-   "desc": "新橋〜横浜のあいだに日本で最初の鉄道が開業した。"
-  },
-  {
-   "id": "tomioka",
-   "year": 1872,
-   "approx": false,
-   "era": "meiji",
-   "title": "富岡製糸場",
-   "place": "群馬県富岡市",
-   "lat": 36.2554,
-   "lng": 138.8878,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "富岡製糸場",
-   "desc": "国が建てた、生糸を作る工場。フランスの技術を取り入れた。2014年に世界遺産になった。"
-  },
-  {
-   "id": "kaichi",
-   "year": 1876,
-   "approx": false,
-   "era": "meiji",
-   "title": "旧開智学校",
-   "place": "長野県松本市",
-   "lat": 36.24333,
-   "lng": 137.96833,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "旧開智学校",
-   "desc": "地元の大工が洋風をまねて建てた小学校の校舎。近代の学校建築で初めて国宝になった。"
-  },
-  {
    "id": "taharazaka",
    "year": 1877,
    "approx": false,
@@ -2623,51 +2528,6 @@ window.HISTORY = {
    ],
    "wiki": "西南戦争",
    "desc": "西郷隆盛を担いだ士族と政府軍の、最後で最大の内戦。田原坂では17日間の激しい戦いがあった。"
-  },
-  {
-   "id": "tokeidai",
-   "year": 1878,
-   "approx": false,
-   "era": "meiji",
-   "title": "札幌市時計台",
-   "place": "北海道札幌市",
-   "lat": 43.0626,
-   "lng": 141.35368,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "札幌市時計台",
-   "desc": "札幌農学校の演武場として建てられた。今も時計が時を知らせている。"
-  },
-  {
-   "id": "rokumeikan",
-   "year": 1883,
-   "approx": false,
-   "era": "meiji",
-   "title": "鹿鳴館",
-   "place": "東京都千代田区",
-   "lat": 35.6721,
-   "lng": 139.7578,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "鹿鳴館",
-   "desc": "外国の客をもてなすための洋館。舞踏会が開かれ、欧化政策の象徴になった。建物は残っていない。"
-  },
-  {
-   "id": "hashima",
-   "year": 1890,
-   "approx": false,
-   "era": "meiji",
-   "title": "端島（軍艦島）",
-   "place": "長崎県長崎市",
-   "lat": 32.62778,
-   "lng": 129.73833,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "端島 (長崎県)",
-   "desc": "三菱が海底の石炭を掘った島。コンクリートの建物が並ぶ姿が軍艦に似ている。1974年に閉山して無人になった。"
   },
   {
    "id": "heianjingu",
@@ -2700,81 +2560,6 @@ window.HISTORY = {
    "desc": "日清戦争の講和条約を、伊藤博文と清の李鴻章がこの料亭で結んだ。"
   },
   {
-   "id": "nichigin",
-   "year": 1896,
-   "approx": false,
-   "era": "meiji",
-   "title": "日本銀行本店",
-   "place": "東京都中央区",
-   "lat": 35.68683,
-   "lng": 139.77142,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "日本銀行本店",
-   "desc": "東京駅と同じ辰野金吾が設計した、石造りの銀行の建物。"
-  },
-  {
-   "id": "miike",
-   "year": 1898,
-   "approx": false,
-   "era": "meiji",
-   "title": "三池炭鉱 宮原坑",
-   "place": "福岡県大牟田市",
-   "lat": 33.014,
-   "lng": 130.456,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "三池炭鉱",
-   "desc": "日本最大級の炭鉱の坑口の一つ。やぐらと巻揚機室が残る。2015年に世界遺産になった。"
-  },
-  {
-   "id": "yawata",
-   "year": 1901,
-   "approx": false,
-   "era": "meiji",
-   "title": "八幡製鉄所",
-   "place": "福岡県北九州市",
-   "lat": 33.8752,
-   "lng": 130.8125,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "八幡製鐵所",
-   "desc": "国が建てた製鉄所が火入れをした。日本の重工業の始まりとされる。"
-  },
-  {
-   "id": "akarenga",
-   "year": 1911,
-   "approx": false,
-   "era": "meiji",
-   "title": "横浜赤レンガ倉庫",
-   "place": "神奈川県横浜市",
-   "lat": 35.4522,
-   "lng": 139.643,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "横浜赤レンガ倉庫",
-   "desc": "国の保税倉庫として建てられたれんがの倉庫。今は店や催しの場になっている。"
-  },
-  {
-   "id": "tokyostation",
-   "year": 1914,
-   "approx": false,
-   "era": "taisho",
-   "title": "東京駅",
-   "place": "東京都千代田区",
-   "lat": 35.6812,
-   "lng": 139.7671,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "東京駅",
-   "desc": "辰野金吾が設計した赤レンガの駅舎で開業した。2012年に建てた当時の姿に戻された。"
-  },
-  {
    "id": "meijijingu",
    "year": 1920,
    "approx": false,
@@ -2803,51 +2588,6 @@ window.HISTORY = {
    ],
    "wiki": "関東大震災",
    "desc": "9月1日の大地震で東京・横浜は火の海になった。被服廠跡の空き地では、火災の旋風で約3万8千人が亡くなった。"
-  },
-  {
-   "id": "koshien",
-   "year": 1924,
-   "approx": false,
-   "era": "taisho",
-   "title": "甲子園球場",
-   "place": "兵庫県西宮市",
-   "lat": 34.7213,
-   "lng": 135.3616,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "阪神甲子園球場",
-   "desc": "全国中等学校優勝野球大会（今の夏の甲子園）のために造られた球場。"
-  },
-  {
-   "id": "subway",
-   "year": 1927,
-   "approx": false,
-   "era": "showa",
-   "title": "日本最初の地下鉄",
-   "place": "東京都台東区（浅草駅）",
-   "lat": 35.7108,
-   "lng": 139.7976,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "東京地下鉄道",
-   "desc": "上野〜浅草のあいだに、東洋で最初の地下鉄が開業した。今の東京メトロ銀座線。"
-  },
-  {
-   "id": "kokkai",
-   "year": 1936,
-   "approx": false,
-   "era": "showa",
-   "title": "国会議事堂",
-   "place": "東京都千代田区",
-   "lat": 35.67571,
-   "lng": 139.74481,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "国会議事堂",
-   "desc": "17年かけて完成した、石を使った議会の建物。中央の塔の高さは約65m。"
   },
   {
    "id": "hiroshima",
@@ -2896,66 +2636,6 @@ window.HISTORY = {
    "desc": "住民を巻き込んだ激しい地上戦で、20万人を超える人が亡くなった。6月23日は沖縄の慰霊の日。"
   },
   {
-   "id": "tokyotower",
-   "year": 1958,
-   "approx": false,
-   "era": "showa",
-   "title": "東京タワー",
-   "place": "東京都港区",
-   "lat": 35.6586,
-   "lng": 139.7454,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "東京タワー",
-   "desc": "高さ333mの電波塔が完成した。テレビ時代と高度経済成長の象徴になった。"
-  },
-  {
-   "id": "olympic1964",
-   "year": 1964,
-   "approx": false,
-   "era": "showa",
-   "title": "東京オリンピック（国立競技場）",
-   "place": "東京都新宿区",
-   "lat": 35.6781,
-   "lng": 139.7145,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "1964年東京オリンピック",
-   "desc": "アジアで最初のオリンピック。開幕の9日前に東海道新幹線も開業した。"
-  },
-  {
-   "id": "expo70",
-   "year": 1970,
-   "approx": false,
-   "era": "showa",
-   "title": "大阪万博（太陽の塔）",
-   "place": "大阪府吹田市",
-   "lat": 34.8094,
-   "lng": 135.5323,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "日本万国博覧会",
-   "desc": "「人類の進歩と調和」をテーマにした万博。6400万人を超える人が訪れた。"
-  },
-  {
-   "id": "setoohashi",
-   "year": 1988,
-   "approx": false,
-   "era": "showa",
-   "title": "瀬戸大橋",
-   "place": "岡山県倉敷市〜香川県坂出市",
-   "lat": 34.4022,
-   "lng": 133.8053,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "瀬戸大橋",
-   "desc": "本州と四国を鉄道と道路で結ぶ橋が開通した。同じ年に青函トンネルも開業した。"
-  },
-  {
    "id": "hanshin",
    "year": 1995,
    "approx": false,
@@ -2984,36 +2664,6 @@ window.HISTORY = {
    ],
    "wiki": "東日本大震災",
    "desc": "3月11日の大地震と大津波で、約1万8千人の死者・行方不明者が出た。陸前高田では7万本の松林のうち1本だけが残った。"
-  },
-  {
-   "id": "skytree",
-   "year": 2012,
-   "approx": false,
-   "era": "heisei",
-   "title": "東京スカイツリー",
-   "place": "東京都墨田区",
-   "lat": 35.7101,
-   "lng": 139.8107,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "東京スカイツリー",
-   "desc": "高さ634mの電波塔が開業した。自立式の電波塔として世界一の高さ。"
-  },
-  {
-   "id": "expo2025",
-   "year": 2025,
-   "approx": false,
-   "era": "heisei",
-   "title": "大阪・関西万博",
-   "place": "大阪府大阪市（夢洲）",
-   "lat": 34.65,
-   "lng": 135.39,
-   "cats": [
-    "modern"
-   ],
-   "wiki": "2025年日本国際博覧会",
-   "desc": "「いのち輝く未来社会のデザイン」をテーマに、大阪湾の人工島・夢洲で開かれた。"
   }
  ]
 };
