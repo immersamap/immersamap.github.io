@@ -38,6 +38,10 @@ CASTLES_SRC = ROOT / "tools" / "history_castles.tsv"   # tools/build_history_cas
 CASTLES_OUT = ROOT / "history" / "castles.js"
 CASTLE_COLUMNS = ["qid", "title", "place", "lat", "lng", "year", "approx", "rank", "wiki", "desc"]
 CASTLE_MIN = 1000  # これより少なければ表が壊れているとみなす
+BATTLES_SRC = ROOT / "tools" / "history_battles.tsv"   # tools/build_history_battles.py で作る
+BATTLES_OUT = ROOT / "history" / "battles.js"
+BATTLE_COLUMNS = ["qid", "title", "place", "lat", "lng", "year", "approx", "wiki", "desc"]
+BATTLE_MIN = 150  # これより少なければ表が壊れているとみなす
 DIFF = ROOT / "tools" / ".cache" / "history_coord_diff.tsv"
 API = "https://ja.wikipedia.org/w/api.php"
 WIKIDATA = "https://www.wikidata.org/w/api.php"
@@ -387,6 +391,55 @@ def check_castles(rows, known_titles):
     return errors
 
 
+def read_battles():
+    with BATTLES_SRC.open(encoding="utf-8") as f:
+        reader = csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+        if reader.fieldnames != BATTLE_COLUMNS:
+            raise SystemExit(f"戦いの表の列が違う: {reader.fieldnames}")
+        return list(reader)
+
+
+def check_battles(rows, known_titles, castle_titles):
+    """戦いの表を検査する。問題の一覧を返す。"""
+    errors, seen = [], set()
+    if len(rows) < BATTLE_MIN:
+        errors.append(f"戦いが少なすぎる（{len(rows)} < {BATTLE_MIN}）")
+    s, n, w, e = JP_BOUNDS
+    for i, r in enumerate(rows, start=2):
+        where = f"{BATTLES_SRC.name}:{i} {r.get('qid')}"
+        if None in r.values() or not re.match(r"^(Q\d+|jw:.+)$", r["qid"] or "") or r["qid"] in seen:
+            errors.append(f"{where}: 列の数・qid が違うか重複")
+            continue
+        seen.add(r["qid"])
+        try:
+            lat, lng = float(r["lat"]), float(r["lng"])
+            year = int(r["year"]) if r["year"] else None
+        except ValueError:
+            errors.append(f"{where}: 年・緯度・経度が数でない")
+            continue
+        if not (s <= lat <= n and w <= lng <= e):
+            errors.append(f"{where}: 座標が日本の外")
+        if year is not None and not 500 <= year <= 1945:
+            errors.append(f"{where}: 年 {year} がおかしい（500〜1945）")
+        if not r["title"] or not r["wiki"] or not r["desc"]:
+            errors.append(f"{where}: 名前・記事・説明が空")
+        if r["wiki"] in known_titles:
+            errors.append(f"{where}: 出来事の表と同じ場所（{r['wiki']}）が二重に入っている")
+        if r["wiki"] in castle_titles:
+            errors.append(f"{where}: 城の表と同じ記事（{r['wiki']}）が二重に入っている")
+    return errors
+
+
+def write_battles(rows):
+    items = [[r["qid"], int(r["year"]) if r["year"] else None, r["approx"] == "1", r["title"], r["place"],
+              round(float(r["lat"]), 5), round(float(r["lng"]), 5), r["wiki"], r["desc"]] for r in rows]
+    body = json.dumps(items, ensure_ascii=False, separators=(",", ":"))
+    BATTLES_OUT.write_text("// tools/build_history_points.py で作る。手で直さない（元は tools/history_battles.tsv）\n"
+                           "// [qid, 年 or null, ごろ, 名前, 場所, 緯度, 経度, Wikipedia の記事, 説明]\n"
+                           f"window.HISTORY_BATTLES = {body};\n", encoding="utf-8")
+    print(f"書いた: {BATTLES_OUT.relative_to(ROOT)}（{len(items)} 件）")
+
+
 def write_castles(rows):
     """地図が読む形（配列の配列。名前つきより小さい）で書く。"""
     items = [[r["qid"], int(r["year"]) if r["year"] else None, r["approx"] == "1", r["title"], r["place"],
@@ -463,8 +516,15 @@ def main():
         for e in cerr[:30]:
             print("エラー", e, file=sys.stderr)
         raise SystemExit(f"城の表に {len(cerr)} 件の問題があるので書き出さなかった")
+    battles = read_battles()
+    berr = check_battles(battles, known, {r["wiki"] for r in castles})
+    if berr:
+        for e in berr[:30]:
+            print("エラー", e, file=sys.stderr)
+        raise SystemExit(f"戦いの表に {len(berr)} 件の問題があるので書き出さなかった")
     write(rows)
     write_castles(castles)
+    write_battles(battles)
 
 
 if __name__ == "__main__":

@@ -14,15 +14,21 @@ flowchart LR
   C --> CTSV[tools/history_castles.tsv<br>リポジトリに残す]
   C --> CACHE[tools/.cache/castle_infobox.json<br>概要欄の控え]
   CTSV --> B
+  WP3[(日本語版 Wikipedia<br>戦いの概要欄 Battlebox)] --> BB[tools/build_history_battles.py]
+  SQ --> BB
+  BB --> BTSV[tools/history_battles.tsv<br>リポジトリに残す]
+  BB --> BCACHE[tools/.cache/battle_infobox.json]
+  BTSV --> B
+  B -->|検査に通ったら| BJ[history/battles.js<br>window.HISTORY_BATTLES]
   B -->|検査に通ったら| PJ[history/points.js<br>window.HISTORY]
   B -->|検査に通ったら| CJ[history/castles.js<br>window.HISTORY_CASTLES]
   subgraph トップ /history/
-    T[index.html] --> PJ & CJ
+    T[index.html] --> PJ & CJ & BJ
     T --> TJ[top.js<br>下帯の数]
     T --> IMG[images/sekiryu_map*.jpg<br>古い日本地図]
   end
   subgraph 地図 /history/map/
-    H[index.html] --> PJ & CJ
+    H[index.html] --> PJ & CJ & BJ
     H --> JS[history.js]
     H --> CSS[history.css]
     H --> LF[Leaflet 1.9.4・markercluster 1.5.3<br>cdnjs]
@@ -41,6 +47,8 @@ flowchart LR
 | `history/map/history.js` | 地図・一覧・絞り込み（種類・年代・言葉）・説明・アドレス・現在地 |
 | `history/points.js` | 出来事などのデータ（トップと地図で共有）。作る道具で作り、手で直さない |
 | `history/castles.js` | 城のデータ。作る道具で作り、手で直さない |
+| `history/battles.js` | 戦いのデータ（12回目）。作る道具で作り、手で直さない |
+| `tools/history_battles.tsv`・`tools/build_history_battles.py` | 戦いのデータの元と、それを Wikipedia・Wikidata から集める道具 |
 | `tools/history_points.tsv` | 出来事のデータの元（手で書く） |
 | `tools/history_castles.tsv` | 城のデータの元（`build_history_castles.py` が書く） |
 | `tools/build_history_castles.py` | Wikidata・Wikipedia から城を集める |
@@ -336,6 +344,33 @@ sequenceDiagram
 
 - `routeUrl(p)` = `https://www.google.com/maps/dir/?api=1&destination=` + 緯度,経度。説明の `#d-route` と札の `a.pop-route`（`target="_blank" rel="noopener"`）。札の HTML に入れるときは `esc` を通す
 
+### 12回目：戦いを集める（tools/build_history_battles.py）
+
+```mermaid
+sequenceDiagram
+  participant T as 道具
+  participant W as 日本語版 Wikipedia
+  participant Q as Wikidata SPARQL
+  participant F as ファイル
+  T->>W: Template:Battlebox を使う記事（embeddedin。2,000 件未満なら止める）
+  T->>W: 座標・Wikidata の番号（50件ずつ）
+  T->>Q: 座標（P625）・日付（P585・P580）（200件ずつ）
+  T->>T: 座標が日本のあたり（JP_BOUNDS）で、朝鮮半島・中国・沿海州の線の外
+  T->>F: 概要欄の控え（.part に書いてから入れ替え）
+  T->>W: 控えに無い記事の本文
+  T->>T: 場所・書き出しに外国の名が無い。出来事・城の表と同じ記事は外す
+  T->>F: tools/history_battles.tsv（150 件未満なら書かない）
+```
+
+- 城を集める道具の部品（`clean`・`year_of`・`place_of`・`sparql`・`known_titles`）を使い回す
+- 日本かどうかは座標で見る（`abroad_coord`）。日本の戦いの記事は場所が昔の国名だけ（「越前国一乗谷」）のことが多く、城と同じ「都道府県の名がある」では半分近くを落とした
+  - 朝鮮半島：北緯 34.8 度より北で東経 130.2 度より西／北緯 33.9 度より北で 129.15 度より西（対馬は 129.2 より東）
+  - 済州島・中国：北緯 30 度より北で東経 128 度より西（五島は 128.6 より東、与那国は北緯 24 度台）
+  - 沿海州・満洲：北緯 41 度より北で東経 139.2 度より西（北海道は 139.3 より東）
+- 場所の欄から都道府県＋市町村が取れなければ、場所の欄を 20 字まで（同じ行の次の項目 `|result=` は切る）
+- 説明：年月日。勢力1（指揮官 2 人まで）と勢力2（同）の戦い。結果：…。文末の「。」を重ねない
+- 画面：`battles.js` を城と同じように読み、種類は `battle`（古戦場）。来なければ出来事と城だけで動く
+
 ## 異常系の対処
 
 | 起きること | 対処 | テスト |
@@ -344,6 +379,9 @@ sequenceDiagram
 | Leaflet・markercluster（CDN）が来ない | `window.L` が無ければ地図を作らず、「地図を読み込めませんでした」と出す。一覧（全体から 150 件）・絞り込み・説明・前後は動く。markercluster だけ無ければ、まとめずに普通の層で出す | H11 |
 | 出来事のデータ（points.js）が来ない・壊れている | 「データを読み込めませんでした」と出して、そこで止める。エラーで落ちない | H12 |
 | 城のデータ（castles.js）だけ来ない | 出来事だけで動く | H12 |
+| 戦いのデータ（battles.js）だけ来ない | 出来事と城だけで動く | H12 |
+| 戦いを集める道具：概要欄を使う記事が 2,000 件未満・日本の戦いが 150 件未満 | 取り損ねとみなし、表を書かずに止める | B2 |
+| 作る道具：戦いの表の間違い（qid・座標・年 500〜1945 の外・空・出来事や城との重なり・150 件未満） | 1つでもあれば書き出さない | B1・B2 |
 | アドレスの `#p=` がおかしい | 形（`[\w-]+`）と実在する id の両方に合うときだけ使う。合わなければ無視して普通に開く | H8 |
 | アドレスの `?cat=`・`?era=`・`?from=`・`?to=` がおかしい | 実在する種類・時代、整数の年だけ使う。無ければ全部で開く | C4 |
 | 絞り込みで選んだ点が消えた | 説明を閉じ、`#p` を消す | H6 |

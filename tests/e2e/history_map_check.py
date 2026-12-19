@@ -131,6 +131,7 @@ def search_pick(page, word, pid):
 # ---- 期待する値（ページと同じ決まりで、Python で作る）----
 DATA = json.loads(re.search(r"window\.HISTORY = (\{.*\});", (ROOT / "history/points.js").read_text(encoding="utf-8"), re.S).group(1))
 CASTLE_ROWS = json.loads(re.search(r"window\.HISTORY_CASTLES = (\[.*\]);", (ROOT / "history/castles.js").read_text(encoding="utf-8"), re.S).group(1))
+BATTLE_ROWS = json.loads(re.search(r"window\.HISTORY_BATTLES = (\[.*\]);", (ROOT / "history/battles.js").read_text(encoding="utf-8"), re.S).group(1))
 POINTS = DATA["points"]
 ERAS = DATA["eras"]
 ERA = {e["id"]: e for e in ERAS}
@@ -147,7 +148,10 @@ def era_of(y):
 
 CASTLES = [{"id": c[0], "year": c[1], "approx": c[2], "era": era_of(c[1]), "cats": ["castle"], "title": c[3], "place": c[4],
             "lat": c[5], "lng": c[6], "wiki": c[7], "desc": c[8], "rank": c[9]} for c in CASTLE_ROWS]
-ALL = sorted(POINTS + CASTLES, key=lambda p: (p["year"] is None, p["year"] if p["year"] is not None else 0, p.get("md", 0), p["id"]))
+BATTLES = [{"id": c[0], "year": c[1], "approx": c[2], "era": era_of(c[1]), "cats": ["battle"], "title": c[3], "place": c[4],
+            "lat": c[5], "lng": c[6], "wiki": c[7], "desc": c[8], "rank": ""} for c in BATTLE_ROWS]
+YEAR_KEY = lambda p: (p["year"] is None, p["year"] if p["year"] is not None else 0, p.get("md", 0), p["id"])  # noqa: E731
+ALL = sorted(POINTS + CASTLES + BATTLES, key=YEAR_KEY)
 ALL_IDS = [p["id"] for p in ALL]
 BY_ID = {p["id"]: p for p in ALL}
 KNOTS = [(-40000, 0), (-1000, 80), (250, 170), (710, 270), (1185, 400), (1573, 610), (1868, 830), (2030, 1000)]
@@ -213,10 +217,11 @@ rows = bhp.read_rows()
 check("D1 表の形の検査に通る（id・時代・年・座標・説明の長さ）", bhp.check_shape(rows) == [], str(bhp.check_shape(rows)[:3]))
 check("D1 points.js の件数と表の行数が同じ", len(POINTS) == len(rows), f"{len(POINTS)} / {len(rows)}")
 check("D1 points.js は年の順", [p["year"] for p in POINTS] == sorted(p["year"] for p in POINTS))
-before = ((ROOT / "history/points.js").read_bytes(), (ROOT / "history/castles.js").read_bytes())
+OUTS = ("history/points.js", "history/castles.js", "history/battles.js")
+before = tuple((ROOT / f).read_bytes() for f in OUTS)
 out = subprocess.run([sys.executable, str(ROOT / "tools/build_history_points.py"), "--offline"], capture_output=True, text=True)
-check("D2 作り直しても points.js・castles.js が変わらない（表と出力がそろっている）",
-      out.returncode == 0 and ((ROOT / "history/points.js").read_bytes(), (ROOT / "history/castles.js").read_bytes()) == before, out.stderr[-200:])
+check("D2 作り直しても points.js・castles.js・battles.js が変わらない（表と出力がそろっている）",
+      out.returncode == 0 and tuple((ROOT / f).read_bytes() for f in OUTS) == before, out.stderr[-200:])
 check("D3 文字に HTML のタグが入っていない", not [p["id"] for p in ALL if any(TAGS.search(p[k]) for k in ("title", "place", "desc"))])
 check("D3 時代の色は全部ちがう", len({e["color"] for e in ERAS}) == len(ERAS))
 
@@ -254,7 +259,7 @@ check("D10 同じ年（1689）の芭蕉の旅は、旅の順に並ぶ（深川�
 _o, _k = BY_ID["oshi_siege"], BY_ID["sakitama"]
 check("D11 埼玉古墳群（丸墓山古墳）に石田三成の陣（忍城の戦い 1590）がある。三成の番号は 忍城→関ヶ原 の順（2026-12-20 オーナー指摘）",
       _o["year"] == 1590 and _o["people"] == ["石田三成"] and abs(_o["lat"] - _k["lat"]) < 0.01 and abs(_o["lng"] - _k["lng"]) < 0.01
-      and "石田三成" in _k["desc"] and "石田三成" not in (_k.get("people") or [])
+      and "石田三成" not in _k["desc"] and "石田三成" not in (_k.get("people") or [])  # 古墳の説明には書かず、戦いの点を別に出す（2026-12-20 オーナー指摘）
       and [p["id"] for p in POINTS if "石田三成" in (p.get("people") or [])] == ["oshi_siege", "sekigahara"])
 CULTURE = ["世阿弥", "雪舟", "千利休", "宮本武蔵", "近松門左衛門", "本居宣長", "杉田玄白", "伊能忠敬", "葛飾北斎", "小林一茶",
            "歌川広重", "シーボルト", "緒方洪庵", "福沢諭吉", "正岡子規", "夏目漱石", "宮沢賢治", "野口英世"]
@@ -356,8 +361,34 @@ check("K3 日本の外の城（倭城）は入れない", not [c["title"] for c 
 check("K3 所在地が都道府県で始まり、長すぎない（「…にあたる尾張国…」などを丸ごと取らない）",
       not [c["place"] for c in CASTLES if c["place"] and (len(c["place"]) > 14 or re.search(r"にあ|（|\(|、", c["place"]))],
       str([c["place"] for c in CASTLES if c["place"] and len(c["place"]) > 14][:3]))
+check("K3 名に「市」を含む市を切らない（廿日市市・四日市市が「廿日市」「四日市」になっていた。2026-12-20）",
+      bhc.place_of({"所在地": "広島県廿日市市宮島町"}) == "広島県廿日市市" and bhc.place_of({"所在地": "三重県四日市市"}) == "三重県四日市市"
+      and not [c["place"] for c in CASTLES + BATTLES if re.search(r"(廿日|四日|五日|八日)市$", c["place"])])
 check("K3 「郡」を含む市を切らない（大和郡山市・郡山市）・「町市」と読まない",
       any(c["place"].endswith("大和郡山市") for c in CASTLES) and not [c["place"] for c in CASTLES if re.search(r"郡[^郡]+[町村]市$", c["place"])])  # 「八頭郡八頭町市（場）」
+# ---- B 戦い（Wikipedia の戦いの概要欄から。2026-12-20 オーナー指摘「戦に関する情報などありませんか」）----
+import build_history_battles as bhb  # noqa: E402
+brows = bhp.read_battles()
+berr = bhp.check_battles(brows, known, {r["wiki"] for r in crows})
+check("B1 戦いの表の検査に通る（qid・座標・年・出来事や城との重なり）", berr == [], str(berr[:3]))
+check("B1 戦いは 150 か所以上・battles.js と表の件数が同じ", len(brows) >= 150 and len(BATTLES) == len(brows), f"{len(BATTLES)} / {len(brows)}")
+check("B1 よく知られた戦いが入っている（厳島・三増峠・河越城・耳川・摺上原）",
+      {"厳島の戦い", "三増峠の戦い", "河越城の戦い", "耳川の戦い", "摺上原の戦い"} <= {b["wiki"] for b in BATTLES})
+check("B1 出来事・城と同じ記事は入っていない（二重に出ない）", not {b["wiki"] for b in BATTLES} & (known | {c["wiki"] for c in CASTLES}))
+check("B1 ほとんどの戦いに年がある", sum(b["year"] is not None for b in BATTLES) >= len(BATTLES) - 5)
+check("B2 朝鮮・中国の戦い（文禄・慶長の役、日清・日露）は入れない",
+      not [b["title"] for b in BATTLES if re.search(r"釜山|露梁|鳴梁|平壌|奉天|遼陽|仁川|晋州|閑山島|白村江|鴨緑江", b["title"])])
+check("B2 日本の西の端の島は日本、朝鮮半島・済州島・沿海州は外（座標で見る）",
+      not any(bhb.abroad_coord(*c) for c in ((34.4, 129.3), (32.7, 128.8), (24.45, 123.0), (33.95, 130.9), (41.8, 140.7), (34.2, 130.1)))
+      and all(bhb.abroad_coord(*c) for c in ((35.1, 129.04), (37.5, 127.0), (33.4, 126.5), (43.1, 131.9), (39.0, 125.7))))
+check("B2 場所・説明にウィキの書き方（[[ {{ |）や「。。」が残っていない",
+      not [b["id"] for b in BATTLES if re.search(r"\[\[|\]\]|\{\{|\||。。|#", b["place"] + b["desc"])])
+_box = bhb.infobox("{{Battlebox\n|date=1560年{{Refnest|group=注\n|続く}}\n|place=相模国小田原|result=x\n|result=北条軍の勝利。\n|combatant1=北条軍\n|combatant2=上杉軍\n"
+                   "|commander1=[[北条氏康]]{{KIA}}{{Sfn|平井|2016|p=12}}\n|commander2=[[上杉謙信]]<br/>[[長尾景虎]] [[暗殺|#]]<br/>[[直江景綱]]\n}}\n'''x'''は")
+check("B2 異常: 戦いの概要欄を読む（同じ行に次の項目が続く書き方・{{Sfn|…|p=}} の中では分けない・次の行へ続く注は切る・印「#」を消す・{{KIA}}・<br>・指揮官は 2 人まで・「。」が重ならない）",
+      bhb.place_of(_box) == "相模国小田原" and bhb.describe(_box) == "1560年。北条軍（北条氏康）と上杉軍（上杉謙信・長尾景虎）の戦い。結果：北条軍の勝利。",
+      bhb.place_of(_box) + " / " + bhb.describe(_box))
+check("B2 異常: 戦いが少なすぎる表は書き出さない", any("少なすぎる" in e for e in bhp.check_battles(brows[:10], known, set())))
 check("K1 説明に中身の無い項目（「築城：。」など）が無い", not [c["id"] for c in CASTLES if re.search(r"：。|：$|：・", c["desc"])])
 
 
@@ -1038,7 +1069,10 @@ with sync_playwright() as p:
           page.locator("#mapmsg").is_visible() and "データを読み込めません" in page.inner_text("#mapmsg") and not page.errors, str(page.errors))
     page.close()
     page = open_page(browser, route=[("**/castles.js", lambda r: r.abort())])
-    check("H12 異常: 城のデータだけ読めないときは、出来事だけで使える", vis(page) == [p["id"] for p in POINTS] and not page.errors, str(page.errors))
+    check("H12 異常: 城のデータだけ読めないときは、出来事と戦いだけで使える", vis(page) == [p["id"] for p in sorted(POINTS + BATTLES, key=YEAR_KEY)] and not page.errors, str(page.errors))
+    page.close()
+    page = open_page(browser, route=[("**/battles.js", lambda r: r.abort())])
+    check("H12 異常: 戦いのデータだけ読めないときは、出来事と城だけで使える", vis(page) == [p["id"] for p in sorted(POINTS + CASTLES, key=YEAR_KEY)] and not page.errors, str(page.errors))
     page.close()
 
     # ---- C 種類で絞る ----
