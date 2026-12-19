@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 日本の歴史地図（試作）。どこからもリンクしない独立したページ。検索にも出さない（仕様 docs/spec/history_map.md） -->
+<meta name="robots" content="noindex">
+<title>日本の歴史地図（試作）</title>
+<meta name="description" content="旧石器時代から令和まで、日本の歴史の主な出来事を、起きた場所の地図で見る。">
+<link rel="icon" type="image/png" sizes="192x192" href="../favicon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="history.css">
+</head>
+<body>
+<header id="top">
+  <h1>日本の歴史地図 <small>試作</small></h1>
+  <p id="lead">旧石器時代から令和まで、<span id="total">95</span>の出来事を起きた場所で見る</p>
+</header>
+<main id="wrap">
+  <div id="map" role="region" aria-label="出来事の地図"></div>
+  <p id="mapmsg" role="status" hidden></p>
+  <aside id="panel" aria-label="出来事の一覧">
+    <div id="eras" role="group" aria-label="時代で絞る"></div>
+    <div id="tools">
+      <label for="q" class="vh">言葉で探す</label>
+      <input id="q" type="search" placeholder="言葉で探す（例：城、京都、戦い）" autocomplete="off">
+      <span id="count" aria-live="polite"></span>
+    </div>
+    <section id="detail" hidden aria-live="polite">
+      <p class="meta"><span id="d-era" class="era"></span> <span id="d-year"></span></p>
+      <h2 id="d-title"></h2>
+      <p id="d-place"></p>
+      <p id="d-desc"></p>
+      <p class="links"><a id="d-wiki" target="_blank" rel="noopener">Wikipedia で詳しく読む</a></p>
+      <div class="step">
+        <button type="button" id="prev">◀ 前の出来事</button>
+        <button type="button" id="next">次の出来事 ▶</button>
+      </div>
+    </section>
+    <ol id="list"></ol>
+    <p id="empty" hidden>当てはまる出来事はありません。時代か言葉を変えてください。</p>
+    <p id="note">説明は Wikipedia などをもとに短くまとめたものです。場所は、跡地・記念碑・代表的な地点を示しています。</p>
+  </aside>
+</main>
+<script src="points.js"></script>
+<script src="history.js"></script>
+</body>
+</html>
