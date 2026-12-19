@@ -79,7 +79,34 @@ CATS = [
 ]
 CAT_IDS = {c[0] for c in CATS}
 YEAR_WARN = 15  # 城の年と Wikidata の創設（P571）がこれより離れたら警告
-COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc"]
+COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc", "people"]
+# 人物（「坂本龍馬」と探すと、その人に関わる場所をまとめて出す）。名前 → 別の呼び方。
+# 表の people 列には、ここにある名前だけを書く（カンマ区切り）
+PEOPLE = {
+    "卑弥呼": [],
+    "聖徳太子": ["厩戸王", "厩戸皇子"],
+    "空海": ["弘法大師"],
+    "菅原道真": ["道真"],
+    "平清盛": ["清盛"],
+    "源頼朝": ["頼朝"],
+    "源義経": ["義経", "牛若丸"],
+    "足利尊氏": ["尊氏"],
+    "楠木正成": ["楠公"],
+    "武田信玄": ["信玄", "武田晴信"],
+    "上杉謙信": ["謙信", "長尾景虎"],
+    "織田信長": ["信長"],
+    "明智光秀": ["光秀"],
+    "豊臣秀吉": ["秀吉", "羽柴秀吉", "木下藤吉郎", "太閤"],
+    "徳川家康": ["家康"],
+    "伊達政宗": ["政宗", "独眼竜"],
+    "真田信繁": ["真田幸村", "幸村", "真田"],
+    "松尾芭蕉": ["芭蕉"],
+    "吉田松陰": ["松陰"],
+    "高杉晋作": ["晋作"],
+    "坂本龍馬": ["龍馬", "竜馬", "坂本竜馬"],
+    "新選組": ["新撰組", "土方歳三", "近藤勇", "沖田総司"],
+    "西郷隆盛": ["西郷", "西郷どん"],
+}
 
 
 def read_rows():
@@ -124,6 +151,9 @@ def check_shape(rows, allow_blank_coord=False):
         for k in ("title", "place", "article", "desc"):
             if not r[k].strip():
                 errors.append(f"{where}: {k} が空")
+        bad = [x for x in r["people"].split(",") if x and x not in PEOPLE]
+        if bad:
+            errors.append(f"{where}: 人物 {','.join(bad)} が PEOPLE に無い")
         if len(r["desc"]) > DESC_MAX:
             errors.append(f"{where}: 説明が長い（{len(r['desc'])} 字 > {DESC_MAX}）")
     return errors
@@ -249,11 +279,17 @@ def write(rows):
     points = sorted(
         ({"id": r["id"], "year": int(r["year"]), "approx": r["approx"] == "1", "era": r["era"],
           "title": r["title"], "place": r["place"], "lat": round(float(r["lat"]), 5), "lng": round(float(r["lng"]), 5),
-          "cats": r["cats"].split(","), "wiki": r["article"], "desc": r["desc"]} for r in rows),
+          "cats": r["cats"].split(","), "wiki": r["article"], "desc": r["desc"],
+          "people": [x for x in r["people"].split(",") if x]} for r in rows),
         key=lambda p: (p["year"], p["id"]))
     eras = [{"id": i, "name": n, "start": s, "end": e, "color": c} for i, n, s, e, c in ERAS]
     cats = [{"id": i, "name": n} for i, n in CATS]
-    body = json.dumps({"eras": eras, "cats": cats, "points": points}, ensure_ascii=False, indent=1)
+    people = [{"name": n, "aliases": a} for n, a in PEOPLE.items()]
+    used = {x for p in points for x in p["people"]}
+    unused = [n for n in PEOPLE if n not in used]
+    if unused:
+        raise SystemExit(f"場所の無い人物がいる: {unused}")
+    body = json.dumps({"eras": eras, "cats": cats, "people": people, "points": points}, ensure_ascii=False, indent=1)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("// tools/build_history_points.py で作る。手で直さない（元は tools/history_points.tsv）\n"
                    f"window.HISTORY = {body};\n", encoding="utf-8")

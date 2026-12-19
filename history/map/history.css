@@ -116,6 +116,22 @@ button { font: inherit; }
 #list .pl { grid-column: 3; font-size: .72rem; color: var(--ink-faint); }
 #list .km { color: #8fb8ff; font-weight: 500; }
 #more, #empty { font-size: .8rem; color: var(--ink-faint); }
+#empty { margin: 10px 0; padding: 10px 12px; border: 1px dashed var(--line); }
+#empty-msg { margin: 0 0 8px; line-height: 1.7; color: var(--ink-soft); }
+#empty-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+#empty-acts button, #fit, #suggest button { font-size: .78rem; padding: 4px 12px; min-height: 34px; border: 1px solid var(--gold);
+  background: rgba(201,164,106,.12); color: var(--ink); cursor: pointer; }
+#empty-acts button:hover, #fit:hover, #suggest button:hover { background: rgba(201,164,106,.26); }
+#fit { min-height: 30px; padding: 2px 10px; flex: none; }
+#suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#person { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--gold); background: rgba(201,164,106,.08); }
+#person-title { margin: 0; font-family: var(--serif); font-size: 1rem; letter-spacing: .04em; }
+#person-note { margin: 2px 0 0; font-size: .74rem; color: var(--ink-faint); }
+#d-fig { margin: 4px 0 10px; }
+#d-fig img { display: block; width: 100%; height: auto; max-height: 240px; object-fit: cover; background: var(--bg2); }
+#d-credit { margin-top: 4px; font-size: .68rem; line-height: 1.5; color: var(--ink-faint); }
+#d-credit a { color: var(--ink-faint); }
+#d-imgload { margin: 4px 0 8px; font-size: .74rem; color: var(--ink-faint); }
 #note { margin-top: 18px; font-size: .72rem; color: var(--ink-faint); line-height: 1.7; }
 
 /* 地図の上の部品 */

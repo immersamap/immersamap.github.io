@@ -32,8 +32,10 @@
   const byYear = (a, b) => (a.year == null) - (b.year == null) || (a.year - b.year) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const POINTS = DATA.points.concat(castles).sort(byYear);
   const BY_ID = Object.fromEntries(POINTS.map((p) => [p.id, p]));
+  // 人物（「龍馬」と打っても坂本龍馬にする）。keys は正規化した名前と別名
+  const PEOPLE = (DATA.people || []).map((x) => ({ name: x.name, keys: [x.name].concat(x.aliases || []).map((k) => k.normalize('NFKC').toLowerCase()) }));
   const JAPAN = { s: 20, n: 46, w: 122, e: 154 };
-  const LOC_ZOOM = 10, PICK_ZOOM = 12, NAME_ZOOM = 13, LIST_MAX = 150;
+  const LOC_ZOOM = 10, PICK_ZOOM = 12, NAME_ZOOM = 13, LIST_MAX = 150, LOOSE_MAX = 300;
   const narrow = () => window.matchMedia('(max-width: 760px)').matches;
 
   // ---- 年表（つまみの位置 0〜1000 ⇔ 西暦）。昔ほど詰め、場所の多い時代を広くとる ----
@@ -59,7 +61,7 @@
 
   // 種類は複数選べる（最初は全部）。年代は fy〜ty（西暦。null は端まで＝両方 null なら全部で、年の分からない場所も出す）
   const state = { cats: new Set(CATS.map((c) => c.id)), fy: null, ty: null, era: null, q: '', sel: null, here: null, moved: false,
-    sort: 'year', sortChosen: false };
+    sort: 'year', sortChosen: false, person: null };
   let visible = POINTS;
   const fullRange = () => state.fy == null && state.ty == null;
 
@@ -91,6 +93,7 @@
   state.ty = intParam('to');
   if (state.fy != null && state.ty != null && state.fy > state.ty) [state.fy, state.ty] = [state.ty, state.fy];
   if (ERA[params.get('era')] && params.get('era') !== 'unknown') setEraState(ERA[params.get('era')]);
+  state.q = (params.get('q') || '').trim().slice(0, 60);
   // 時代の終わりの年は次の時代の始まりなので入れない。いちばん古い・新しい時代は端まで
   function setEraState(e) {
     state.fy = e.start <= KNOTS[0][0] ? null : e.start;
@@ -99,7 +102,7 @@
   }
 
   // ---- 地図 ----
-  let map = null, cluster = null, hereLayer = null, popup = null;
+  let map = null, cluster = null, loose = null, hereLayer = null, popup = null, personLine = null;
   const markers = {};
   function mapMessage(text) { $('mapmsg').textContent = text; $('mapmsg').hidden = !text; }
   function icon(p, on) {
@@ -134,6 +137,8 @@
       },
     }) : L.layerGroup();
     cluster.addTo(map);
+    // 人物で探したときは数字の丸にまとめない（線の先が丸に隠れて、どこを結んだか分からないため）
+    loose = L.layerGroup().addTo(map);
     POINTS.forEach((p) => {
       const m = L.marker([p.lat, p.lng], { icon: icon(p, false), title: p.title, keyboard: false, riseOnHover: true });
       m.bindTooltip(esc(p.title), { className: 'hist-tip', direction: 'top' });
@@ -356,6 +361,7 @@
     if (!all) ps.set('cat', [...state.cats].join(','));
     if (fy != null) ps.set('from', fy);
     if (ty != null) ps.set('to', ty);
+    if (state.q) ps.set('q', state.q);
     const qs = ps.toString().replace(/%2C/g, ',');
     history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
   }
@@ -372,38 +378,109 @@
   }
 
   // ---- 言葉で探す ----
+  // 人物の名前・別名とぴったり同じなら、その人に関わる場所をまとめて出す（2026-12-19 オーナー要望）
+  function personFor(q) {
+    const n = norm(q).replace(/\s+/g, '');
+    return n ? PEOPLE.find((x) => x.keys.includes(n)) || null : null;
+  }
   let qTimer = 0;
+  function setQuery(q, opt) {
+    clearTimeout(qTimer);
+    state.q = q.trim().slice(0, 60);
+    if ($('q').value.trim() !== state.q) $('q').value = state.q;
+    const before = state.person;
+    state.person = personFor(state.q);
+    syncControls();
+    apply();
+    // 人物を選んだとき・Enter のときは、見つかった場所が全部入るように地図を合わせる（言葉で探すのは人が選んだ操作）
+    if ((state.person && state.person !== before) || (opt && opt.fit)) fitVisible();
+  }
   $('q').addEventListener('input', () => {
     clearTimeout(qTimer);
-    qTimer = setTimeout(() => { state.q = $('q').value.trim(); apply(); }, 150);
+    renderSuggest();
+    qTimer = setTimeout(() => setQuery($('q').value), 250);
   });
-
-  function matches(p) {
-    if (!(p.cats || []).some((c) => state.cats.has(c))) return false;
-    if (!fullRange()) {
-      if (p.year == null) return false;
-      if (state.fy != null && p.year < state.fy) return false;
-      if (state.ty != null && p.year > state.ty) return false;
-    }
-    if (!state.q) return true;
-    const hay = norm([p.title, p.place, p.desc, ERA[p.era].name, yearText(p), catNames(p).join(' '), p.rank || ''].join(' '));
-    return norm(state.q).split(/\s+/).every((w) => hay.includes(w));
+  $('q').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); setQuery($('q').value, { fit: true }); }
+  });
+  // 打っている途中で、名前の一部が合う人物を候補に出す（「坂本」→ 坂本龍馬）
+  function renderSuggest() {
+    const n = norm($('q').value).replace(/\s+/g, '');
+    const box = $('suggest');
+    box.textContent = '';
+    const hits = n && !personFor(n) ? PEOPLE.filter((x) => x.keys.some((k) => k.includes(n))).slice(0, 5) : [];
+    hits.forEach((x) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = x.name + 'ゆかりの場所';
+      b.addEventListener('click', () => { box.hidden = true; setQuery(x.name); });
+      box.appendChild(b);
+    });
+    box.hidden = !hits.length;
   }
+  function fitVisible() {
+    if (!map || !visible.length) return;
+    const tagged = state.person ? visible.filter((p) => (p.people || []).includes(state.person.name)) : [];
+    const pts = (tagged.length ? tagged : visible).map((p) => [p.lat, p.lng]);
+    state.moved = true;  // あとから届いた現在地で動かさない
+    if (pts.length === 1) map.setView(pts[0], Math.max(map.getZoom(), PICK_ZOOM), { animate: false });
+    else map.fitBounds(L.latLngBounds(pts).pad(0.12), { maxZoom: PICK_ZOOM, animate: false });
+  }
+  $('fit').addEventListener('click', fitVisible);
+
+  // over で一部の条件を差し替えて数える（当てはまる場所が無いときに、どれを外せば出るかを言うため）
+  function matches(p, over) {
+    const s = over ? Object.assign({}, state, over) : state;
+    if (!(p.cats || []).some((c) => s.cats.has(c))) return false;
+    if (s.fy != null || s.ty != null) {
+      if (p.year == null) return false;
+      if (s.fy != null && p.year < s.fy) return false;
+      if (s.ty != null && p.year > s.ty) return false;
+    }
+    if (!s.q) return true;
+    const hay = norm([p.title, p.place, p.desc, ERA[p.era].name, yearText(p), catNames(p).join(' '), p.rank || '', (p.people || []).join(' ')].join(' '));
+    const who = s.q === state.q ? state.person : personFor(s.q);
+    if (who) return (p.people || []).includes(who.name) || who.keys.some((k) => k.length >= 2 && hay.includes(k));
+    return norm(s.q).split(/\s+/).every((w) => hay.includes(w));
+  }
+  const countWith = (over) => POINTS.reduce((n, p) => n + (matches(p, over) ? 1 : 0), 0);
 
   // 絞り込みでは地図の位置も縮尺も変えない（2026-12-19 オーナー要望）
   function apply() {
     visible = POINTS.filter(matches);
     if (cluster) {
       cluster.clearLayers();
-      if (cluster.addLayers) cluster.addLayers(visible.map((p) => markers[p.id]));
-      else visible.forEach((p) => cluster.addLayer(markers[p.id]));
+      loose.clearLayers();
+      const ms = visible.map((p) => markers[p.id]);
+      if (state.person && ms.length <= LOOSE_MAX) ms.forEach((m) => loose.addLayer(m));
+      else if (cluster.addLayers) cluster.addLayers(ms);
+      else ms.forEach((m) => cluster.addLayer(m));
     }
     const hidden = fullRange() ? 0 : POINTS.filter((p) => p.year == null && (p.cats || []).some((c) => state.cats.has(c))).length;
     $('yr-note').textContent = hidden ? '年の分からない ' + hidden.toLocaleString('ja-JP') + ' か所は、年代を絞ると隠れます。' : '';
     $('yr-note').hidden = !hidden;
     if (state.sel && !visible.some((p) => p.id === state.sel)) select(null);
+    drawPerson();
     renderList();
     updateStep();
+  }
+
+  // 人物：ゆかりの場所（表で人物を付けた場所）を年の順に点線で結ぶ。説明に名前が出るだけの場所は結ばない
+  function drawPerson() {
+    if (personLine) { personLine.remove(); personLine = null; }
+    const who = state.person;
+    $('person').hidden = !who;
+    if (!who) return;
+    const tagged = visible.filter((p) => (p.people || []).includes(who.name) && p.year != null);
+    const others = visible.length - tagged.length;
+    $('person-title').textContent = who.name + 'に関わる場所 ' + visible.length.toLocaleString('ja-JP') + ' か所'
+      + (others > 0 ? '（うち説明に名前が出る場所 ' + others.toLocaleString('ja-JP') + ' か所）' : '');
+    $('person-note').hidden = tagged.length < 2;
+    if (map && tagged.length >= 2) {
+      personLine = L.polyline(tagged.map((p) => [p.lat, p.lng]), {
+        color: '#C8483A', weight: 4, opacity: 0.9, dashArray: '8 8', interactive: false, className: 'person-line',
+      }).addTo(map);
+    }
   }
 
   // 一覧は「いま地図に見えている範囲」の場所だけ（全部だと数千になる）。
@@ -411,7 +488,7 @@
   function renderList() {
     const b = map && !state.q ? map.getBounds().pad(0.02) : null;
     let inView = b ? visible.filter((p) => b.contains([p.lat, p.lng])) : visible;
-    const near = state.sort === 'near' && state.here;
+    const near = state.sort === 'near' && state.here && !state.person;  // 人物は年の順（生涯をたどる）
     if (near) {
       inView = inView.map((p) => [km(state.here, p), p]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
     }
@@ -436,7 +513,49 @@
       : state.q ? '見つかった場所 ' + n.toLocaleString('ja-JP') + ' か所' : n.toLocaleString('ja-JP') + ' か所';
     $('more').hidden = n <= LIST_MAX;
     $('more').textContent = 'ほか ' + (n - LIST_MAX).toLocaleString('ja-JP') + ' か所。' + (b ? '地図を寄せると一覧に出ます。' : '言葉を足して絞ってください。');
+    $('fit').hidden = !(state.q && visible.length);
+    renderEmpty(n, !!b);
+  }
+
+  // 当てはまる場所が無いとき、何で絞っているせいか・何を外せば出るかを言う（弥生〜古墳で寺社を選ぶと0件だった。2026-12-19）
+  function renderEmpty(n, byView) {
     $('empty').hidden = n > 0;
+    if (n > 0) return;
+    const acts = $('empty-acts');
+    acts.textContent = '';
+    const act = (label, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.addEventListener('click', fn);
+      acts.appendChild(b);
+    };
+    const num = (x) => x.toLocaleString('ja-JP');
+    if (visible.length) {  // 条件には当てはまるが、見えている範囲に無い
+      $('empty-msg').textContent = '地図に見えている範囲にはありません。全体では ' + num(visible.length) + ' か所あります。';
+      act('地図で全部見る', fitVisible);
+      return;
+    }
+    const why = [];
+    if (!allCatsOn()) {
+      const c = countWith({ cats: new Set(CATS.map((x) => x.id)) });
+      why.push('「' + [...state.cats].map((x) => CAT[x].name).join('・') + '」に絞っています。' + (c ? '種類をすべてにすると ' + num(c) + ' か所あります。' : ''));
+      if (c) act('種類をすべてに戻す', () => { state.cats = new Set(CATS.map((x) => x.id)); syncControls(); apply(); });
+    }
+    if (!fullRange()) {
+      const c = countWith({ fy: null, ty: null });
+      why.push('年代を「' + $('yr-out').textContent + '」に絞っています。' + (c ? '年代をすべてにすると ' + num(c) + ' か所あります。' : ''));
+      if (c) act('年代をすべてに戻す', () => setEra(null));
+    }
+    if (state.q) {
+      const c = countWith({ q: '' });
+      why.push('「' + state.q + '」で探しています。' + (c ? '言葉を消すと ' + num(c) + ' か所あります。' : ''));
+      if (c) act('言葉を消す', () => setQuery(''));
+    }
+    $('empty-msg').textContent = '当てはまる場所がありません。' + why.join('');
+    if (!acts.children.length) act('絞り込みをすべて戻す', () => {
+      state.cats = new Set(CATS.map((x) => x.id)); state.fy = null; state.ty = null; state.era = null; setQuery('');
+    });
   }
 
   // ---- 選ぶ ----
@@ -463,6 +582,7 @@
     $('d-place').textContent = p.place;
     $('d-desc').textContent = p.desc;
     $('d-wiki').href = wikiUrl(p.wiki);
+    showImage(p);
     updateDist();
     updateStep();
     if (map) {
@@ -484,6 +604,74 @@
   }
   $('d-close').addEventListener('click', () => select(null));
 
+  // ---- 説明の画像（Wikipedia の記事の代表画像を、ウィキメディア・コモンズから。作者とライセンスを添える）----
+  // 読めない・無い・遅いときは画像を出さないだけ（説明はそのまま）。同じ記事は2度問い合わせない
+  const IMG_TIMEOUT = 8000;
+  const imgCache = new Map();
+  async function getJson(url) {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), IMG_TIMEOUT);
+    try {
+      const res = await fetch(url, { signal: ctl.signal });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } finally { clearTimeout(t); }
+  }
+  function plain(html) {  // 作者欄は HTML で来るので、字だけにする（DOMParser はスクリプトを動かさない）
+    const t = new DOMParser().parseFromString(String(html || ''), 'text/html').body.textContent || '';
+    const one = t.replace(/\s+/g, ' ').trim().replace(/^(.+?) ?\1$/, '$1');  // 「Unknown authorUnknown author」のように2度入って来る
+    return (/^unknown author$/i.test(one) ? '作者不明' : one).slice(0, 80);
+  }
+  async function fetchImage(title) {
+    const q = (base, o) => base + '?' + new URLSearchParams(Object.assign({ format: 'json', formatversion: '2', origin: '*' }, o));
+    const a = await getJson(q('https://ja.wikipedia.org/w/api.php', { action: 'query', redirects: '1', prop: 'pageimages', piprop: 'name', titles: title }));
+    const page = a && a.query && a.query.pages && a.query.pages[0];
+    const name = page && page.pageimage;
+    if (!name || /\.svg$/i.test(name)) return null;  // 地図や紋の図は写真でないので出さない
+    const b = await getJson(q('https://commons.wikimedia.org/w/api.php', {
+      action: 'query', prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '480',
+      iiextmetadatafilter: 'Artist|LicenseShortName', titles: 'File:' + name,
+    }));
+    const f = b && b.query && b.query.pages && b.query.pages[0];
+    const ii = f && !f.missing && f.imageinfo && f.imageinfo[0];
+    if (!ii || !ii.thumburl || !/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(ii.thumburl)) return null;  // ウィキメディアの外の画像は出さない（縮小画像の配信元は thumb. に変わった。2026-12-19）
+    const m = ii.extmetadata || {};
+    return {
+      src: ii.thumburl, w: ii.thumbwidth, h: ii.thumbheight, page: ii.descriptionurl,
+      artist: plain(m.Artist && m.Artist.value) || '作者不明', license: plain(m.LicenseShortName && m.LicenseShortName.value) || 'ライセンス不明',
+    };
+  }
+  function hideImage() { $('d-fig').hidden = true; $('d-imgload').hidden = true; $('d-img').removeAttribute('src'); }
+  async function showImage(p) {
+    hideImage();
+    if (!p.wiki) return;
+    let info = imgCache.get(p.wiki);
+    if (info === undefined) {
+      $('d-imgload').hidden = false;
+      try {
+        info = await fetchImage(p.wiki);
+        imgCache.set(p.wiki, info);  // 「画像なし」も覚える。通信の失敗は覚えない（あとでまた試せる）
+      } catch (e) {
+        info = null;
+      }
+      if (state.sel !== p.id) return;  // 待つあいだに別の場所が選ばれた
+      $('d-imgload').hidden = true;
+    }
+    if (!info) return;
+    const img = $('d-img');
+    img.onerror = hideImage;
+    img.alt = p.title + 'の写真';
+    if (info.w && info.h) { img.width = info.w; img.height = info.h; }
+    img.src = info.src;
+    $('d-imglink').href = info.page;
+    $('d-credit').textContent = '';
+    const a = document.createElement('a');
+    a.href = info.page; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = '画像: ' + info.artist + '／' + info.license + '（ウィキメディア・コモンズ）';
+    $('d-credit').appendChild(a);
+    $('d-fig').hidden = false;
+  }
+
   function updateStep() {
     const i = visible.findIndex((p) => p.id === state.sel);
     $('prev').disabled = i <= 0;
@@ -498,17 +686,21 @@
   $('next').addEventListener('click', () => step(1));
 
   // ---- 始め ----
+  if (state.q) { $('q').value = state.q; state.person = personFor(state.q); }
   syncControls();
   syncSort();
   const m = /^#p=([\w-]+)$/.exec(location.hash);
   const first = m && BY_ID[m[1]] ? m[1] : null;
   apply();
   if (first) select(first, { instant: true });
+  else if (state.person) fitVisible();  // ?q=坂本龍馬 で開いたら、ゆかりの場所が全部見えるように
   // 現在地を出す（分かったら近くへ寄る。共有された場所で開いたとき・人が先に動かしたときは寄らない）
   locate(false);
   window.HISTORY_MAP = {
-    state, select, setRange, setYears, setEra, toggleCat, locate, map, cluster, posAt, yearAt,
+    state, select, setRange, setYears, setEra, toggleCat, locate, map, cluster, posAt, yearAt, setQuery,
+    personLine: () => (personLine ? personLine.getLatLngs().length : 0),
     visibleIds: () => visible.map((p) => p.id),
-    shownMarkers: () => (cluster ? cluster.getLayers().length : 0),
+    shownMarkers: () => (cluster ? cluster.getLayers().length + loose.getLayers().length : 0),
+    looseMarkers: () => (loose ? loose.getLayers().length : 0),
   };
 })();
