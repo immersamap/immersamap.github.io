@@ -204,8 +204,24 @@ def hay(p):
 PEOPLE = {x["name"]: [unicodedata.normalize("NFKC", k).lower() for k in [x["name"]] + x["aliases"]] for x in DATA["people"]}
 
 
+def is_han(ch):
+    return "\u3400" <= ch <= "\u9fff" or "\uf900" <= ch <= "\ufaff" or ch in "々〆"
+
+
+def name_in(keys, h):  # 本名はどこでも、別名は前が漢字でないとき（同じ人の長い別名の一部なら漢字でもよい）
+    for ki, k in enumerate(keys):
+        if len(k) < 2:
+            continue
+        for i in [m.start() for m in re.finditer(re.escape(k), h)]:
+            if ki == 0 or i == 0 or not is_han(h[i - 1]):
+                return True
+            if any(f != k and f.endswith(k) and h.startswith(f, i + len(k) - len(f)) and i + len(k) - len(f) >= 0 for f in keys):
+                return True
+    return False
+
+
 def person_hit(p, name):  # history.js の matches（人物のとき）と同じ
-    return name in (p.get("people") or []) or any(len(k) >= 2 and k in hay(p) for k in PEOPLE[name])
+    return name in (p.get("people") or []) or name_in(PEOPLE[name], hay(p))
 
 
 def ids_where(fn):
@@ -664,6 +680,17 @@ with sync_playwright() as p:
     want = ids_where(lambda p: person_hit(p, "織田信長"))
     check("P5 「信長」で織田信長（説明に名前が出る城も入る）", vis(page) == want
           and page.inner_text("#person-title").startswith(f"織田信長に関わる場所 {len(want)} か所"), page.inner_text("#person-title"))
+    titles = {BY_ID[i]["title"] for i in vis(page)}
+    check("P5 「信長」で別人の武田信長・南部信長の城は出ない（真里谷城・久留里城・庁南城・聖寿寺館）",
+          not titles & {"真里谷城", "久留里城", "庁南城", "聖寿寺館"} and "安土城" in titles, str(sorted(titles & {"真里谷城", "久留里城", "庁南城", "聖寿寺館"})))
+    check("P5 別名の判定の見本（前が漢字の別名は当たらない・本名と長い別名は当たる）",
+          not name_in(["織田信長", "信長"], "築城:武田信長") and name_in(["織田信長", "信長"], "城主:信長、")
+          and name_in(["織田信長", "信長"], "尾張の織田信長") and name_in(["豊臣秀吉", "秀吉", "羽柴秀吉"], "城主:羽柴秀吉")
+          and not name_in(["前田利家", "利家"], "結果:毛利家の勝利"))
+    page.fill("#q", "秀吉")
+    page.wait_for_timeout(800)
+    titles = {BY_ID[i]["title"] for i in vis(page)}
+    check("P5 「秀吉」で木下秀吉と書かれた墨俣城・横山城も出る", {"墨俣城", "横山城"} <= titles, str(len(titles)))
     check("P5 ページのエラーが無い", not page.errors, str(page.errors))
     page.close()
     page = open_page(browser, url=URL + "?q=" + "%E5%9D%82%E6%9C%AC%E9%BE%8D%E9%A6%AC", real_tiles=True, wait=3000)  # ?q=坂本龍馬
