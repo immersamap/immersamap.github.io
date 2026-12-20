@@ -495,8 +495,21 @@
     if (!s.q) return true;
     const hay = norm([p.title, p.place, p.desc, ERA[p.era].name, yearText(p), catNames(p).join(' '), p.rank || '', (p.people || []).join(' ')].join(' '));
     const who = s.q === state.q ? state.person : personFor(s.q);
-    if (who) return (p.people || []).includes(who.name) || who.keys.some((k) => k.length >= 2 && hay.includes(k));
+    if (who) return (p.people || []).includes(who.name) || nameIn(who.keys, hay);
     return norm(s.q).split(/\s+/).every((w) => hay.includes(w));
+  }
+  // 人物の名前が説明の中にあるか。本名（keys[0]）はどこでも当たる。別名は前が漢字でないときだけ
+  // （「信長」が「武田信長」に当たった。2026-12-20）。前が漢字でも、同じ人の別名の一部なら当たる（「羽柴秀吉」の「秀吉」）
+  const HAN = /\p{Script=Han}/u;
+  function nameIn(keys, hay) {
+    return keys.some((k, ki) => {
+      if (k.length < 2) return false;
+      for (let i = hay.indexOf(k); i >= 0; i = hay.indexOf(k, i + 1)) {
+        if (ki === 0 || i === 0 || !HAN.test(hay[i - 1])) return true;
+        if (keys.some((f) => f !== k && f.endsWith(k) && hay.startsWith(f, i + k.length - f.length))) return true;
+      }
+      return false;
+    });
   }
   const countWith = (over) => POINTS.reduce((n, p) => n + (matches(p, over) ? 1 : 0), 0);
 
