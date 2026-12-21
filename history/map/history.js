@@ -112,7 +112,7 @@
   }
 
   // ---- 地図 ----
-  let map = null, cluster = null, loose = null, hereLayer = null, popup = null;
+  let map = null, cluster = null, loose = null, hereLayer = null, popup = null, tripLayer = null;
   let order = new Map();  // 人物で探したとき、ゆかりの場所の年の順の番号（id → 1, 2, …）
   const markers = {};
   function mapMessage(text) { $('mapmsg').textContent = text; $('mapmsg').hidden = !text; }
@@ -150,6 +150,7 @@
     }) : L.layerGroup();
     cluster.addTo(map);
     // 人物で探したときは数字の丸にまとめない（線の先が丸に隠れて、どこを結んだか分からないため）
+    tripLayer = L.layerGroup().addTo(map);  // 旅の道すじ（点より下）
     loose = L.layerGroup().addTo(map);
     POINTS.forEach((p) => {
       const m = L.marker([p.lat, p.lng], { icon: icon(p, false), title: p.title, keyboard: false, riseOnHover: true });
@@ -546,11 +547,40 @@
       });
     }
     $('person').hidden = !who;
+    drawTrips(who);
     if (!who) return;
     const others = visible.length - tagged.length;
     $('person-title').textContent = who.name + 'に関わる場所 ' + visible.length.toLocaleString('ja-JP') + ' か所'
       + (others > 0 ? '（うち説明に名前が出る場所 ' + others.toLocaleString('ja-JP') + ' か所）' : '');
     $('person-note').hidden = tagged.length < 2;
+  }
+
+  // 旅（おくのほそ道など）：人物で探したとき、その旅の場所を旅の順に線で結び、向きの矢印を付ける。
+  // 前に外した「年の順の点線」と違い、1 つの旅の中だけを結ぶ（2026-12-22 オーナー要望）
+  const TRIPS = DATA.trips || [];
+  let tripShown = [];
+  function tripStops(t) {
+    return visible.filter((p) => (p.people || []).includes(t.person) && p.year === t.year && (p.md || 0) >= t.from && (p.md || 0) <= t.to);
+  }
+  function drawTrips(who) {
+    tripShown = who ? TRIPS.filter((t) => t.person === who.name).map((t) => ({ t, stops: tripStops(t) })).filter((x) => x.stops.length >= 2) : [];
+    const note = $('trip-note');
+    note.hidden = !tripShown.length;
+    note.textContent = tripShown.map((x) => '線は「' + x.t.name + '」の道すじ（' + x.t.label + '、' + x.stops.length + ' か所を旅の順に結んだもの。実際に歩いた道ではありません）。').join(' ');
+    if (!tripLayer) return;
+    tripLayer.clearLayers();
+    tripShown.forEach(({ stops }) => {
+      const ll = stops.map((p) => [p.lat, p.lng]);
+      L.polyline(ll, { color: '#b23a2f', weight: 3, opacity: 0.75, interactive: false, className: 'trip-line' }).addTo(tripLayer);
+      for (let i = 0; i + 1 < ll.length; i++) {
+        // 向きは投影した平面で測る（メルカトルなので縮尺を変えても角度は同じ）
+        const a = map.project(ll[i], 10), b = map.project(ll[i + 1], 10);
+        if (a.distanceTo(b) < 8) continue;  // 近すぎる区間は矢印を省く
+        const deg = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+        const mid = map.unproject(a.add(b).divideBy(2), 10);
+        L.marker(mid, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'trip-arrow', html: '<span style="transform:rotate(' + deg.toFixed(1) + 'deg)">➤</span>', iconSize: [14, 14], iconAnchor: [7, 7] }) }).addTo(tripLayer);
+      }
+    });
   }
 
   // 一覧は「いま地図に見えている範囲」の場所だけ（全部だと数千になる）。
@@ -789,6 +819,8 @@
     order: () => [...order.entries()],
     visibleIds: () => visible.map((p) => p.id),
     shownMarkers: () => (cluster ? cluster.getLayers().length + loose.getLayers().length : 0),
+    trips: () => tripShown.map((x) => ({ name: x.t.name, ids: x.stops.map((p) => p.id) })),
+    tripArrows: () => (tripLayer ? tripLayer.getLayers().length : 0),
     looseMarkers: () => (loose ? loose.getLayers().length : 0),
   };
 })();
