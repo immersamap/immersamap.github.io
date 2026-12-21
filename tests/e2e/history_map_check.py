@@ -272,6 +272,24 @@ check("D10 異常: 月日（md）が 4 桁の月日でなければ止める", an
 TRIP = ["basho", "basho_matsushima", "basho_takadachi", "risshakuji", "basho_kisakata", "basho_ogaki"]
 check("D10 同じ年（1689）の芭蕉の旅は、旅の順に並ぶ（深川→松島→平泉→立石寺→象潟→大垣。名前の順に並んでいた）",
       [i for i in ALL_IDS if i in TRIP] == TRIP, str([i for i in ALL_IDS if i in TRIP]))
+# おくのほそ道の道すじ（2026-12-22 オーナー要望。日付は曾良旅日記）
+OKU = ["basho", "basho_senju", "basho_muronoyashima", "basho_nikko", "basho_kurobane", "basho_unganji", "basho_sesshoseki",
+       "basho_shirakawa", "basho_sukagawa", "basho_iizaka", "basho_ishibumi", "basho_shiogama", "basho_matsushima", "basho_ishinomaki",
+       "basho_takadachi", "basho_hojinnoie", "basho_obanazawa", "risshakuji", "basho_oishida", "basho_haguro", "basho_gassan",
+       "basho_yudono", "basho_sakata", "basho_kisakata", "basho_izumozaki", "basho_ichiburi", "basho_kanazawa", "basho_yamanaka",
+       "basho_natadera", "basho_kehi", "basho_ogaki"]
+_trips = DATA.get("trips") or []
+_stops = [p["id"] for p in POINTS if "松尾芭蕉" in p["people"] and p["year"] == 1689 and 327 <= p.get("md", 0) <= 821]
+check("D12 おくのほそ道の旅が 1 つあり、場所は旅の順（深川→千住→日光→黒羽→白河→松島→平泉→立石寺→羽黒→象潟→出雲崎→金沢→敦賀→大垣、31 か所）",
+      [(t["person"], t["name"], t["year"]) for t in _trips] == [("松尾芭蕉", "おくのほそ道", 1689)] and _stops == OKU, str(_stops))
+check("D12 旅の場所はどれも 1689 年・月日つき・説明に「1689年」と月日がある",
+      all(BY_ID[i]["year"] == 1689 and BY_ID[i].get("md") and BY_ID[i]["desc"].startswith("1689年") for i in OKU if i not in ("basho", "risshakuji", "basho_matsushima", "basho_takadachi", "basho_kisakata", "basho_ogaki")))
+check("D12 隣どうしの場所が 250 km より離れていない（座標・月日の打ち間違いが無い）", bhp.check_trips(_trips, POINTS) == [])
+_far = [dict(p, lat=26.2, lng=127.7) if p["id"] == "basho_sesshoseki" else p for p in POINTS]
+check("D12 異常: 旅の場所の座標が飛んでいたら・場所が 1 か所しかなければ・人物がいなければ止める",
+      any("離れている" in e for e in bhp.check_trips(_trips, _far))
+      and any("少ない" in e for e in bhp.check_trips([dict(_trips[0], **{"from": 329, "to": 329})], POINTS))
+      and any("PEOPLE に無い" in e for e in bhp.check_trips([dict(_trips[0], person="誰か")], POINTS)))
 _o, _k = BY_ID["oshi_siege"], BY_ID["sakitama"]
 check("D11 埼玉古墳群（丸墓山古墳）に石田三成の陣（忍城の戦い 1590）がある。三成の番号は 忍城→関ヶ原 の順（2026-12-20 オーナー指摘）",
       _o["year"] == 1590 and _o["people"] == ["石田三成"] and abs(_o["lat"] - _k["lat"]) < 0.01 and abs(_o["lng"] - _k["lng"]) < 0.01
@@ -658,6 +676,27 @@ with sync_playwright() as p:
               and [x[0] for x in page.evaluate("HISTORY_MAP.order()")] == tg and (name != "松尾芭蕉" or [i for i in tg if i in TRIP] == TRIP)
               and page.inner_text("#person-title").startswith(f"{name}に関わる場所 {len(hit)} か所"), page.inner_text("#person-title"))
     shot(page, "person_basho")
+    # おくのほそ道の道すじ（P7）
+    page.fill("#q", "芭蕉")
+    page.wait_for_timeout(700)
+    tr = page.evaluate("HISTORY_MAP.trips()")
+    check("P7 「芭蕉」でおくのほそ道の道すじを旅の順に線で結び、向きの矢印を付ける",
+          tr == [{"name": "おくのほそ道", "ids": OKU}] and page.locator("#map path.trip-line").count() == 1
+          and page.evaluate("HISTORY_MAP.tripArrows()") >= 20, str(tr)[:200])
+    check("P7 線の意味を書く（直線で結んだもので、実際の道ではない）", page.locator("#trip-note").is_visible()
+          and "おくのほそ道" in page.inner_text("#trip-note") and "実際に歩いた道ではありません" in page.inner_text("#trip-note"))
+    page.evaluate("HISTORY_MAP.setYears(1690, 1700)")
+    page.wait_for_timeout(500)
+    check("P7 年代で旅の年（1689）を外すと線も消える", page.evaluate("HISTORY_MAP.trips()") == []
+          and page.locator("#map path.trip-line").count() == 0 and page.locator("#trip-note").is_hidden())
+    page.evaluate("HISTORY_MAP.setYears(null, null)")
+    page.fill("#q", "北斎")
+    page.wait_for_timeout(700)
+    check("P7 旅の無い人物（北斎）では線を引かない", page.evaluate("HISTORY_MAP.trips()") == []
+          and page.locator("#map path.trip-line").count() == 0 and page.locator("#trip-note").is_hidden())
+    page.fill("#q", "")
+    page.wait_for_timeout(600)
+    check("P7 言葉を消すと線と矢印が消える", page.locator("#map path.trip-line").count() == 0 and page.evaluate("HISTORY_MAP.tripArrows()") == 0)
     page.fill("#q", "坂本")
     page.wait_for_timeout(300)
     sug = page.locator("#suggest button")
@@ -698,6 +737,12 @@ with sync_playwright() as p:
     check("P6 ?q=坂本龍馬 で開くと、ゆかりの場所が全部見える", page.input_value("#q") == "坂本龍馬" and vis(page) == ryoma
           and all(b[0] <= p["lat"] <= b[2] and b[1] <= p["lng"] <= b[3] for p in tagged))
     shot(page, "person_map")
+    page.close()
+    page = open_page(browser, url=URL + "?q=" + "%E8%8A%AD%E8%95%89", real_tiles=True, wait=3000)  # ?q=芭蕉
+    b = page.evaluate("(() => { const b = HISTORY_MAP.map.getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; })()")
+    check("P7 ?q=芭蕉 で開くと、おくのほそ道の道すじが出て全部見える", page.evaluate("HISTORY_MAP.trips()") == [{"name": "おくのほそ道", "ids": OKU}]
+          and all(b[0] <= BY_ID[i]["lat"] <= b[2] and b[1] <= BY_ID[i]["lng"] <= b[3] for i in OKU))
+    shot(page, "trip_basho")
     page.close()
     # 人物でない言葉：Enter で見つかった場所に地図を合わせる・「地図で全部見る」
     page = open_page(browser)

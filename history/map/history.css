@@ -128,6 +128,9 @@ button { font: inherit; }
 #person { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--gold); background: rgba(201,164,106,.08); }
 #person-title { margin: 0; font-family: var(--serif); font-size: 1rem; letter-spacing: .04em; }
 #person-note { margin: 2px 0 0; font-size: .74rem; color: var(--ink-faint); }
+#trip-note { margin: 4px 0 0; font-size: .74rem; color: #b23a2f; }
+.trip-arrow { pointer-events: none; }
+.trip-arrow span { display: block; width: 14px; height: 14px; line-height: 14px; text-align: center; font-size: 12px; color: #b23a2f; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
 #d-fig { margin: 4px 0 10px; }
 #d-fig img { display: block; width: 100%; height: auto; max-height: 240px; object-fit: cover; background: var(--bg2); }
 #d-credit { margin-top: 4px; font-size: .68rem; line-height: 1.5; color: var(--ink-faint); }

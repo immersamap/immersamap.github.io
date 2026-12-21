@@ -83,6 +83,13 @@ CATS = [
     ("incident", "事件・災害"),
 ]
 CAT_IDS = {c[0] for c in CATS}
+# 旅（人物で探したとき、その旅の場所を旅の順に線で結ぶ）。人物・年・月日（md）の幅で場所を決める。
+# 番号だけでは「どう回ったか」が分からなかった（2026-12-22 オーナー要望。日付は曾良旅日記）
+TRIP_HOP_KM = 250  # 旅の隣の場所どうしがこれより離れていたら座標か月日の間違い
+TRIPS = [
+    {"person": "松尾芭蕉", "name": "おくのほそ道", "year": 1689, "from": 327, "to": 821,
+     "label": "1689年3月27日 深川 → 8月21日 大垣"},
+]
 YEAR_WARN = 15  # 城の年と Wikidata の創設（P571）がこれより離れたら警告
 COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc", "people", "rank", "source", "md"]
 # md: 同じ年の場所の順（月日 MMDD、並べるだけで画面には出さない。おくのほそ道は旧暦の日付。同じ年の中で暦をそろえる）。芭蕉の 1689 年の旅が名前の順に並んだ（2026-12-20）
@@ -330,6 +337,22 @@ def check_wiki(rows):
     return errors, warns, diff
 
 
+def check_trips(trips, points):
+    """旅の人物がいて、旅の場所が 2 か所以上あり、隣どうしが離れすぎていない（座標の打ち間違いを拾う）か。"""
+    errors = []
+    for t in trips:
+        stops = [p for p in points if t["person"] in p["people"] and p["year"] == t["year"] and t["from"] <= p.get("md", 0) <= t["to"]]
+        if t["person"] not in PEOPLE:
+            errors.append(f"旅「{t['name']}」の人物 {t['person']} が PEOPLE に無い")
+        if len(stops) < 2:
+            errors.append(f"旅「{t['name']}」の場所が 2 か所より少ない（{len(stops)}）")
+        for a, b in zip(stops, stops[1:]):
+            d = km((a["lat"], a["lng"]), (b["lat"], b["lng"]))
+            if d > TRIP_HOP_KM:
+                errors.append(f"旅「{t['name']}」の {a['id']} → {b['id']} が {d:.0f} km 離れている（{TRIP_HOP_KM} km まで）")
+    return errors
+
+
 def write(rows):
     points = sorted(
         ({"id": r["id"], "year": int(r["year"]), "approx": r["approx"] == "1", "era": r["era"],
@@ -345,7 +368,10 @@ def write(rows):
     unused = [n for n in PEOPLE if n not in used]
     if unused:
         raise SystemExit(f"場所の無い人物がいる: {unused}")
-    body = json.dumps({"eras": eras, "cats": cats, "people": people, "points": points}, ensure_ascii=False, indent=1)
+    errs = check_trips(TRIPS, points)
+    if errs:
+        raise SystemExit("\n".join(errs))
+    body = json.dumps({"eras": eras, "cats": cats, "people": people, "trips": TRIPS, "points": points}, ensure_ascii=False, indent=1)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("// tools/build_history_points.py で作る。手で直さない（元は tools/history_points.tsv）\n"
                    f"window.HISTORY = {body};\n", encoding="utf-8")
