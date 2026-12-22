@@ -11,7 +11,7 @@
 | 海外の空中写真・古地図（試作の表示のまま公開） | `/overseas/`, `/en/overseas/`（JS・CSS は `overseas/` に1つ。写真を残す Service Worker `overseas/sw.js`・`en/overseas/sw.js`） |
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`（`tools/build_state_pages.py` で作る。手で直さない） |
-| 日本の歴史地図（試作・独立。日本語トップのボタンからだけリンクする（2026-12-22）・`noindex`・サイトマップに入れない） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
+| 日本の歴史地図（試作。日本語トップのボタンからだけリンクし、検索に出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
 
 - 公開URL: https://immersamap.github.io/
 - リポジトリ: https://github.com/immersamap/immersamap.github.io （Organization `immersamap`／**Public**）

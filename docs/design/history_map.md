@@ -40,9 +40,9 @@ flowchart LR
 
 | ファイル | 役目 |
 |---|---|
-| `history/index.html`・`top.css`・`top.js` | トップ（1画面。ImmersaMap のトップと同じ色・書体・並び）。`noindex`。前のアドレス `#p=` を地図へ送る |
+| `history/index.html`・`top.css`・`top.js` | トップ（1画面。ImmersaMap のトップと同じ色・書体・並び）。検索に出す（canonical `/history/`・OGP。2026-12-22 まで `noindex`）。前のアドレス `#p=` を地図へ送る |
 | `history/images/sekiryu_map.jpg`（2000px）・`_1280.jpg` | トップの背景。`srcset` で幅に合わせて選ぶ。出どころは `tools/history_image_sources.md` |
-| `history/map/index.html` | 地図の骨組み。`noindex` |
+| `history/map/index.html` | 地図の骨組み。検索に出す。canonical は `/history/map/`（絞り込みのアドレスをまとめる。2026-12-22 まで `noindex`） |
 | `history/map/history.css` | 見た目（黒地・金・明朝）。760px 以下で地図を上・一覧を下にし、種類のボタンを横に送る |
 | `history/map/history.js` | 地図・一覧・絞り込み（種類・年代・言葉）・説明・アドレス・現在地 |
 | `history/points.js` | 出来事などのデータ（トップと地図で共有）。作る道具で作り、手で直さない |
