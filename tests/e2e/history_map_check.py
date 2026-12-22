@@ -537,7 +537,9 @@ with sync_playwright() as p:
     check("H1 件数の表示（この範囲・全体）", page.inner_text("#count") == f"この範囲 {len(in_view):,} か所（全体 {len(ALL):,} か所）", page.inner_text("#count"))
     check("H1 150 件を超えた分は「地図を寄せると出る」と書く", page.locator("#more").is_visible() == (len(in_view) > 150))
     check("H1 年表は「すべて」・年の分からない場所の注意は出ていない", page.inner_text("#yr-out") == "すべて" and page.locator("#yr-note").is_hidden())
-    check("H1 検索に出さない（noindex）", page.get_attribute('meta[name="robots"]', "content") == "noindex")
+    # 2026-12-22 オーナーの依頼で検索に出す（前は noindex を確かめていた）。絞り込みのアドレスは canonical で地図にまとめる
+    check("H1 検索に出す（noindex が無い・canonical は地図そのもの）", page.locator('meta[name="robots"]').count() == 0
+          and page.get_attribute('link[rel="canonical"]', "href") == "https://immersamap.github.io/history/map/")
     check("H1 背景は OpenStreetMap（出典つき）", page.locator('#map img.leaflet-tile[src*="tile.openstreetmap.org"]').count() > 0
           and "OpenStreetMap" in page.inner_text("#map .leaflet-control-attribution"))
     check("H1 説明は閉じている・地図の知らせは出ていない", page.locator("#detail").is_hidden() and page.locator("#mapmsg").is_hidden())
@@ -1415,7 +1417,10 @@ with sync_playwright() as p:
 
     # ---- T トップページ（ImmersaMap のトップと同じ作り。絞り込みのボタンや一覧は置かない）----
     page = open_page(browser, url=TOP, wait=2500)
-    check("T1 トップ：noindex・題", page.get_attribute('meta[name="robots"]', "content") == "noindex" and page.title().startswith("日本の歴史地図"))
+    check("T1 トップ：検索に出す（noindex が無い・canonical・説明）・題", page.locator('meta[name="robots"]').count() == 0
+          and page.get_attribute('link[rel="canonical"]', "href") == "https://immersamap.github.io/history/"
+          and "織田信長" in (page.get_attribute('meta[name="description"]', "content") or "")
+          and page.title().startswith("日本の歴史地図"))
     cnt = {k: page.inner_text(f'[data-count="{k}"]') for k in ("all", "castle")}
     check("T1 下帯の数がデータと合う（場所の数・城の数）", cnt == {"all": f"{len(ALL):,}", "castle": f"{len(ids_where(lambda p: 'castle' in p['cats'])):,}"}, str(cnt))
     hrefs = page.eval_on_selector_all("a[href]", "as => as.map(a => a.getAttribute('href'))")
@@ -1480,12 +1485,16 @@ with sync_playwright() as p:
           sent and (not LIVE or page.inner_text("#d-title") == "出島"), page.url)
     page.close()
 
-    # ---- H13 ほかのページからリンクしない・サイトマップに入れない ----
+    # ---- H13 リンクは日本語トップのボタンだけ・サイトマップに入れる（2026-12-22 オーナーの依頼で変えた。前は「リンク無し・サイトマップに入れない」） ----
     linked = [str(f.relative_to(ROOT)) for f in ROOT.rglob("*.html")
               if "history/" not in str(f.relative_to(ROOT)) and ".venv" not in f.parts and "docs" not in f.parts and ".claude" not in f.parts
               and re.search(r'href="[^"]*history/', f.read_text(encoding="utf-8", errors="ignore"))]
-    check("H13 ほかのページから /history/ へのリンクが無い", not linked, str(linked))
-    check("H13 サイトマップに入っていない", "/history/" not in (ROOT / "sitemap.xml").read_text(encoding="utf-8"))
+    check("H13 ほかのページから /history/ へのリンクは日本語トップ（index.html）だけ", linked == ["index.html"], str(linked))
+    sm = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
+    check("H13 サイトマップにトップと地図が入っている（絞り込みのアドレスは入れない）",
+          "<loc>https://immersamap.github.io/history/</loc>" in sm and "<loc>https://immersamap.github.io/history/map/</loc>" in sm
+          and "history/map/?" not in sm)
+    check("H13 robots.txt で /history/ を止めていない", "Disallow: /history" not in (ROOT / "robots.txt").read_text(encoding="utf-8"))
     browser.close()
 
 n = sum(ok for _, ok in results)
