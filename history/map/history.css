@@ -124,7 +124,27 @@ button { font: inherit; }
   background: rgba(201,164,106,.12); color: var(--ink); cursor: pointer; }
 #empty-acts button:hover, #fit:hover, #suggest button:hover { background: rgba(201,164,106,.26); }
 #fit { min-height: 30px; padding: 2px 10px; flex: none; }
-#suggest { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#suggest { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+#suggest .sg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#suggest .sg-h, .g-h { flex: none; width: 4.2em; font-size: .72rem; color: var(--gold); letter-spacing: .08em; margin: 0; }
+#tools { position: relative; }
+#guide { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); background: var(--bg2, #161a21); }
+#guide .g-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+#guide .g-head p { margin: 0; font-family: var(--serif); font-size: .9rem; }
+#g-close { background: none; border: 0; color: var(--ink); font-size: 1.2rem; cursor: pointer; min-width: 34px; min-height: 34px; }
+#guide .g-row { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+#guide .g-row > div { flex: 1; }
+#guide .g-h { padding-top: 6px; width: 6.2em; }
+.g-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.g-chips button { font-size: .78rem; padding: 4px 10px; min-height: 32px; border: 1px solid var(--gold); background: rgba(201,164,106,.12); color: var(--ink); cursor: pointer; }
+.g-chips button:hover { background: rgba(201,164,106,.26); }
+#guide details { margin-top: 6px; font-size: .76rem; color: var(--ink-soft); }
+#guide summary { cursor: pointer; padding: 4px 0; }
+#guide .g-tip { margin: 6px 0 0; font-size: .76rem; color: var(--ink-soft); }
+@media (max-width: 760px) {
+  /* スマホでは画面いっぱいに開く */
+  #guide { position: fixed; inset: 0; z-index: 3000; margin: 0; overflow-y: auto; padding: 16px; }
+}
 #person { margin: 0 0 10px; padding: 8px 12px; border-left: 3px solid var(--gold); background: rgba(201,164,106,.08); }
 #person-title { margin: 0; font-family: var(--serif); font-size: 1rem; letter-spacing: .04em; }
 #person-note { margin: 2px 0 0; font-size: .74rem; color: var(--ink-faint); }
