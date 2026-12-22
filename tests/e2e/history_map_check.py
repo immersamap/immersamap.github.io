@@ -16,6 +16,7 @@ import sys
 import tempfile
 import unicodedata
 import urllib.error
+import urllib.parse
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -281,7 +282,12 @@ OKU = ["basho", "basho_senju", "basho_muronoyashima", "basho_nikko", "basho_kuro
 _trips = DATA.get("trips") or []
 _stops = [p["id"] for p in POINTS if "松尾芭蕉" in p["people"] and p["year"] == 1689 and 327 <= p.get("md", 0) <= 821]
 check("D12 おくのほそ道の旅が 1 つあり、場所は旅の順（深川→千住→日光→黒羽→白河→松島→平泉→立石寺→羽黒→象潟→出雲崎→金沢→敦賀→大垣、31 か所）",
-      [(t["person"], t["name"], t["year"]) for t in _trips] == [("松尾芭蕉", "おくのほそ道", 1689)] and _stops == OKU, str(_stops))
+      [(t["person"], t["year"]) for t in _trips if t["name"] == "おくのほそ道"] == [("松尾芭蕉", 1689)] and _stops == OKU, str(_stops))
+# 1582 年の旅（中国大返し・伊賀越え。2026-12-22）。旅が増えたので、上は名前でおくのほそ道を見る
+_tr = {t["name"]: [p["id"] for p in POINTS if t["person"] in p["people"] and p["year"] == t["year"] and t["from"] <= p.get("md", 0) <= t["to"]] for t in _trips}
+check("D12 中国大返し（備中高松→沼城→姫路→兵庫→尼崎→山崎）・伊賀越え（堺→宇治田原→小川→柘植→加太→大浜→岡崎）が旅の順",
+      _tr.get("中国大返し") == ["bitchutakamatsu", "oogaeshi2_numa", "oogaeshi3_himeji", "oogaeshi4_hyogo", "oogaeshi5_amagasaki", "yamazaki"]
+      and _tr.get("伊賀越え") == ["iga1_sakai", "iga2_ujitawara", "iga3_ogawa", "iga4_tsuge", "iga5_kabuto", "iga6_ohama", "iga7_okazaki"], str(_tr)[:300])
 check("D12 旅の場所はどれも 1689 年・月日つき・説明に「1689年」と月日がある",
       all(BY_ID[i]["year"] == 1689 and BY_ID[i].get("md") and BY_ID[i]["desc"].startswith("1689年") for i in OKU if i not in ("basho", "risshakuji", "basho_matsushima", "basho_takadachi", "basho_kisakata", "basho_ogaki")))
 check("D12 隣どうしの場所が 250 km より離れていない（座標・月日の打ち間違いが無い）", bhp.check_trips(_trips, POINTS) == [])
@@ -290,6 +296,32 @@ check("D12 異常: 旅の場所の座標が飛んでいたら・場所が 1 か�
       any("離れている" in e for e in bhp.check_trips(_trips, _far))
       and any("少ない" in e for e in bhp.check_trips([dict(_trips[0], **{"from": 329, "to": 329})], POINTS))
       and any("PEOPLE に無い" in e for e in bhp.check_trips([dict(_trips[0], person="誰か")], POINTS)))
+# テーマ（旅・戦争・出来事のまとまり。2026-12-22 オーナー要望）
+THEMES = {t["id"]: t for t in DATA.get("themes") or []}
+_need = {"okunohosomichi", "genpei", "sekigahara", "osaka", "boshin"}
+check("D13 テーマがある（おくのほそ道・源平合戦・関ヶ原の戦い・大坂の陣・戊辰戦争 ほか）。どれも種類・年・説明・3 か所以上",
+      _need <= set(THEMES) and all(t["kind"] in ("旅", "戦争", "出来事") and t["years"] and t["desc"] and len(t["ids"]) >= 3 for t in THEMES.values()),
+      str(sorted(THEMES)))
+check("D13 テーマの場所はどれも地図にあり、重ならない", all(i in BY_ID for t in THEMES.values() for i in t["ids"])
+      and all(len(set(t["ids"])) == len(t["ids"]) for t in THEMES.values()),
+      str([(t["id"], [i for i in t["ids"] if i not in BY_ID]) for t in THEMES.values() if any(i not in BY_ID for i in t["ids"])]))
+check("D13 テーマの場所は起きた順（年が戻らない）", all([BY_ID[i]["year"] for i in t["ids"]] == sorted(BY_ID[i]["year"] for i in t["ids"]) for t in THEMES.values()),
+      str([t["id"] for t in THEMES.values() if [BY_ID[i]["year"] for i in t["ids"]] != sorted(BY_ID[i]["year"] for i in t["ids"])]))
+check("D13 おくのほそ道のテーマは旅の場所そのまま。源平合戦は以仁王の挙兵で始まり壇ノ浦で終わる。戊辰戦争は鳥羽・伏見で始まり五稜郭で終わる",
+      THEMES["okunohosomichi"]["ids"] == OKU and THEMES["okunohosomichi"]["trips"] == ["おくのほそ道"]
+      and BY_ID[THEMES["genpei"]["ids"][0]]["title"] == "以仁王の挙兵" and THEMES["genpei"]["ids"][-1] == "dannoura"
+      and THEMES["boshin"]["ids"][0] == "toba" and THEMES["boshin"]["ids"][-1] == "goryokaku")
+_pts = [{"id": p["id"], "people": p["people"], "year": p["year"], **({"md": p["md"]} if p.get("md") else {})} for p in POINTS]
+_other = [r[0] for r in CASTLE_ROWS] + [r[0] for r in BATTLE_ROWS]
+_t0 = bhp.THEMES[1]
+check("D13 テーマの検査に通る", bhp.check_themes(bhp.THEMES, _pts, _other) == [], str(bhp.check_themes(bhp.THEMES, _pts, _other)[:3]))
+check("D13 異常: 無い場所・人物と同じ名前・場所が少ない・種類が違う・名前が重なるテーマは止める",
+      any("場所が無い" in e for e in bhp.check_themes([dict(_t0, ids=_t0["ids"] + ["nonexistent"])], _pts, _other))
+      and any("人物の名前と同じ" in e for e in bhp.check_themes([dict(_t0, aliases=["信長"])], _pts, _other))
+      and any("か所（" in e for e in bhp.check_themes([dict(_t0, ids=_t0["ids"][:2])], _pts, _other))
+      and any("種類" in e for e in bhp.check_themes([dict(_t0, kind="合戦")], _pts, _other))
+      and any("重なっている" in e for e in bhp.check_themes([_t0, dict(_t0, id="other")], _pts, _other))
+      and any("2 回" in e for e in bhp.check_themes([dict(_t0, ids=_t0["ids"] + _t0["ids"][:1])], _pts, _other)))
 _o, _k = BY_ID["oshi_siege"], BY_ID["sakitama"]
 check("D11 埼玉古墳群（丸墓山古墳）に石田三成の陣（忍城の戦い 1590）がある。三成の番号は 忍城→関ヶ原 の順（2026-12-20 オーナー指摘）",
       _o["year"] == 1590 and _o["people"] == ["石田三成"] and abs(_o["lat"] - _k["lat"]) < 0.01 and abs(_o["lng"] - _k["lng"]) < 0.01
@@ -697,6 +729,60 @@ with sync_playwright() as p:
     page.fill("#q", "")
     page.wait_for_timeout(600)
     check("P7 言葉を消すと線と矢印が消える", page.locator("#map path.trip-line").count() == 0 and page.evaluate("HISTORY_MAP.tripArrows()") == 0)
+    # テーマ（P8）
+    for word, tid in (("源平合戦", "genpei"), ("治承・寿永の乱", "genpei"), ("おくのほそ道", "okunohosomichi"), ("関ヶ原の戦い", "sekigahara")):
+        page.fill("#q", word)
+        page.wait_for_timeout(700)
+        t = THEMES[tid]
+        check(f"P8 「{word}」でテーマ「{t['name']}」の場所だけを、起きた順の番号で出す（{len(t['ids'])} か所）",
+              sorted(vis(page)) == sorted(t["ids"]) and [x[0] for x in page.evaluate("HISTORY_MAP.order()")] == t["ids"]
+              and [n for _, n in page.evaluate("HISTORY_MAP.order()")] == list(range(1, len(t["ids"]) + 1))
+              and page.inner_text("#person-title").startswith(t["name"]) and page.inner_text("#person-note") == t["desc"]
+              and [b.get_attribute("data-id") for b in page.locator("#list button").all()][:len(t["ids"])] == t["ids"][:150],
+              page.inner_text("#person-title"))
+    check("P8 旅のテーマ（おくのほそ道）は線も引く・戦争のテーマは引かない", page.evaluate("HISTORY_MAP.trips()") == []
+          and page.locator("#map path.trip-line").count() == 0)
+    page.fill("#q", "おくのほそ道")
+    page.wait_for_timeout(600)
+    check("P8 旅のテーマ（おくのほそ道）は線も引く", page.evaluate("HISTORY_MAP.trips()") == [{"name": "おくのほそ道", "ids": OKU}])
+    page.fill("#q", "本能寺の変")
+    page.wait_for_timeout(600)
+    tr = page.evaluate("HISTORY_MAP.trips()")
+    check("P8 本能寺の変のテーマは、伊賀越えと中国大返しの 2 本の線を引く", [t["name"] for t in tr] == ["伊賀越え", "中国大返し"]
+          and page.locator("#map path.trip-line").count() == 2 and [x[0] for x in page.evaluate("HISTORY_MAP.order()")] == THEMES["honnoji"]["ids"], str(tr)[:200])
+    page.fill("#q", "秀吉")
+    page.wait_for_timeout(600)
+    check("P8 「秀吉」で探すと中国大返しの線が出る", [t["name"] for t in page.evaluate("HISTORY_MAP.trips()")] == ["中国大返し"])
+    page.fill("#q", "大坂の陣")
+    page.wait_for_timeout(600)
+    page.evaluate("HISTORY_MAP.setYears(1615, 1615)")
+    page.wait_for_timeout(500)
+    want = [i for i in THEMES["osaka"]["ids"] if BY_ID[i]["year"] == 1615]
+    check("P8 テーマ＋年代で絞れる（番号は残った場所で 1 から振り直す）", [x[0] for x in page.evaluate("HISTORY_MAP.order()")] == want
+          and [n for _, n in page.evaluate("HISTORY_MAP.order()")] == list(range(1, len(want) + 1)), str(page.evaluate("HISTORY_MAP.order()")))
+    page.evaluate("HISTORY_MAP.setYears(null, null)")
+    page.fill("#q", "")
+    page.wait_for_timeout(600)
+    check("P8 言葉を消すとテーマの番号・見出しが消える", vis(page) == ALL_IDS and page.locator("#person").is_hidden() and page.evaluate("HISTORY_MAP.order()") == [])
+    # 候補を種類ごとに分ける（P10）
+    page.fill("#q", "戊辰")
+    page.wait_for_timeout(400)
+    groups = page.eval_on_selector_all("#suggest .sg", "gs => gs.map(g => [g.querySelector('.sg-h').textContent, [...g.querySelectorAll('button')].map(b => b.textContent)])")
+    check("P10 打っている途中の候補を「人物」「テーマ」「場所」に分ける（「戊辰」→ テーマ 戊辰戦争）",
+          any(h == "テーマ" and any(b.startswith("戊辰戦争") for b in bs) for h, bs in groups) and all(len(bs) <= 5 for _, bs in groups), str(groups))
+    page.locator("#suggest .sg", has_text="テーマ").locator("button").first.click()
+    page.wait_for_timeout(700)
+    check("P10 テーマの候補を押すとそのテーマで探す", page.input_value("#q") == "戊辰戦争" and sorted(vis(page)) == sorted(THEMES["boshin"]["ids"]))
+    page.fill("#q", "五稜")
+    page.wait_for_timeout(400)
+    groups = page.eval_on_selector_all("#suggest .sg", "gs => gs.map(g => g.querySelector('.sg-h').textContent)")
+    check("P10 場所の名前も候補に出る（「五稜」→ 場所 五稜郭）", "場所" in groups, str(groups))
+    page.locator("#suggest .sg", has_text="場所").locator("button").first.click()
+    page.wait_for_timeout(1500)
+    check("P10 場所の候補を押すとその場所の説明を出す", page.evaluate("HISTORY_MAP.state.sel") == "goryokaku", str(page.evaluate("HISTORY_MAP.state.sel")))
+    page.evaluate("HISTORY_MAP.select(null)")
+    page.fill("#q", "")
+    page.wait_for_timeout(500)
     page.fill("#q", "坂本")
     page.wait_for_timeout(300)
     sug = page.locator("#suggest button")
@@ -743,6 +829,68 @@ with sync_playwright() as p:
     check("P7 ?q=芭蕉 で開くと、おくのほそ道の道すじが出て全部見える", page.evaluate("HISTORY_MAP.trips()") == [{"name": "おくのほそ道", "ids": OKU}]
           and all(b[0] <= BY_ID[i]["lat"] <= b[2] and b[1] <= BY_ID[i]["lng"] <= b[3] for i in OKU))
     shot(page, "trip_basho")
+    page.close()
+    # テーマのアドレス（?theme=）で開く（P8）
+    page = open_page(browser, url=URL + "?theme=boshin", wait=2500)
+    b = page.evaluate("(() => { const b = HISTORY_MAP.map.getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; })()")
+    check("P8 ?theme=boshin で開くと戊辰戦争の場所が番号つきで全部見える", page.input_value("#q") == "戊辰戦争"
+          and [x[0] for x in page.evaluate("HISTORY_MAP.order()")] == THEMES["boshin"]["ids"]
+          and all(b[0] <= BY_ID[i]["lat"] <= b[2] and b[1] <= BY_ID[i]["lng"] <= b[3] for i in THEMES["boshin"]["ids"]) and not page.errors, str(page.errors))
+    shot(page, "theme_boshin")
+    page.close()
+    page = open_page(browser, url=URL + "?theme=nothing", wait=1500)
+    check("P8 異常: 無いテーマのアドレスで開くと、ふつうの地図（全部）", vis(page) == ALL_IDS and page.input_value("#q") == "" and not page.errors)
+    page.close()
+    # 探し方の案内（P9）
+    page = open_page(browser, wait=1500)
+    check("P9 はじめは探し方の案内を出さない", page.locator("#guide").is_hidden())
+    page.click("#q")
+    page.wait_for_timeout(300)
+    g = {k: page.eval_on_selector_all(f"#{k} button", "bs => bs.map(b => b.textContent)") for k in ("g-people", "g-people-all", "g-trips", "g-events")}
+    check("P9 空の検索欄を押すと、人物 10 人・すべての人物・旅・戦争と出来事の案内を出す",
+          page.locator("#guide").is_visible() and len(g["g-people"]) == 10 and len(g["g-people"]) + len(g["g-people-all"]) == len(DATA["people"])
+          and [x.split("（")[0] for x in g["g-trips"]] == [t["name"] for t in DATA["themes"] if t["kind"] == "旅"]
+          and [x.split("（")[0] for x in g["g-events"]] == [t["name"] for t in DATA["themes"] if t["kind"] != "旅"]
+          and page.get_attribute("#q", "aria-expanded") == "true", str(g)[:300])
+    shot(page, "guide_pc")
+    page.locator("#g-events button", has_text="戊辰戦争").click()
+    page.wait_for_timeout(700)
+    check("P9 案内のテーマを押すと、そのテーマで探して案内を閉じる", page.locator("#guide").is_hidden() and page.input_value("#q") == "戊辰戦争"
+          and sorted(vis(page)) == sorted(THEMES["boshin"]["ids"]))
+    page.fill("#q", "")
+    page.wait_for_timeout(500)
+    page.click("#q")
+    page.wait_for_timeout(200)
+    page.locator("#g-people button", has_text="坂本龍馬").click()
+    page.wait_for_timeout(700)
+    check("P9 案内の人物を押すと、その人物で探す", page.input_value("#q") == "坂本龍馬" and page.locator("#guide").is_hidden() and vis(page) == ryoma)
+    page.fill("#q", "")
+    page.wait_for_timeout(500)
+    page.click("#q")
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(200)
+    esc_ok = page.locator("#guide").is_hidden()
+    page.click("#q")
+    page.keyboard.type("姫路")
+    page.wait_for_timeout(300)
+    type_ok = page.locator("#guide").is_hidden()
+    page.fill("#q", "")
+    page.wait_for_timeout(400)
+    page.click("#q")
+    page.mouse.click(300, 400)  # 地図を押す
+    page.wait_for_timeout(200)
+    check("P9 Esc・打ち始める・外を押す、で案内を閉じる", esc_ok and type_ok and page.locator("#guide").is_hidden(), str([esc_ok, type_ok]))
+    check("P9 ページのエラーが無い", not page.errors, str(page.errors))
+    page.close()
+    page = open_page(browser, viewport=(390, 844), wait=1500)
+    page.click("#q")
+    page.wait_for_timeout(300)
+    bb = page.locator("#guide").bounding_box()
+    check("P9 スマホ：案内は画面いっぱいに開き、× で閉じる", bb and bb["width"] >= 389 and bb["height"] >= 843, str(bb))
+    shot(page, "guide_sp")
+    page.click("#g-close")
+    page.wait_for_timeout(200)
+    check("P9 スマホ：× で閉じる", page.locator("#guide").is_hidden())
     page.close()
     # 人物でない言葉：Enter で見つかった場所に地図を合わせる・「地図で全部見る」
     page = open_page(browser)
@@ -1271,9 +1419,24 @@ with sync_playwright() as p:
     cnt = {k: page.inner_text(f'[data-count="{k}"]') for k in ("all", "castle")}
     check("T1 下帯の数がデータと合う（場所の数・城の数）", cnt == {"all": f"{len(ALL):,}", "castle": f"{len(ids_where(lambda p: 'castle' in p['cats'])):,}"}, str(cnt))
     hrefs = page.eval_on_selector_all("a[href]", "as => as.map(a => a.getAttribute('href'))")
-    check("T1 リンクは地図・トップ・画像の出典だけ（種類や時代で絞るリンクは置かない）",
-          sorted(set(hrefs)) == sorted({"./", "map/", next(h for h in hrefs if h.startswith("https://commons.wikimedia.org/"))}), str(hrefs))
-    check("T1 絞り込みのボタン・時代の一覧が無い", page.locator(".cards, #eras, .picks, #cats, button").count() == 0)
+    # 2026-12-22 オーナー要望で、トップに探し方の入口（人物・テーマ・時代）を置いた。前の「絞り込むリンクは置かない」から変えた（仕様 13回目の続き）
+    entry = {"./", "map/", next(h for h in hrefs if h.startswith("https://commons.wikimedia.org/"))} \
+        | {"map/?q=" + urllib.parse.quote(x["name"]) for x in DATA["people"]} | {"map/?theme=" + t["id"] for t in DATA["themes"]} \
+        | {"map/?era=" + e["id"] for e in DATA["eras"]}
+    check("T1 リンクは地図・トップ・画像の出典と、探し方の入口（人物・テーマ・時代の地図）だけ", set(hrefs) <= entry, str(sorted(set(hrefs) - entry)))
+    check("T1 絞り込みのボタン（種類・年表）は置かない（入口はどれも地図へのリンク）", page.locator("#eras, .picks, #cats, button").count() == 0)
+    pl = page.eval_on_selector_all("#top-people a", "as => as.map(a => [a.textContent, a.getAttribute('href')])")
+    rest = page.eval_on_selector_all("#top-people-all a", "as => as.map(a => a.textContent)")
+    cards = page.eval_on_selector_all("#top-themes a", "as => as.map(a => [a.getAttribute('href'), a.innerText])")
+    eras = page.eval_on_selector_all("#top-eras a", "as => as.map(a => a.getAttribute('href'))")
+    check("T6 入口：人物 10 人（地図の ?q=名前 へ）と、すべての人物（残りの人物が全員）",
+          len(pl) == 10 and all(h == "map/?q=" + urllib.parse.quote(n) for n, h in pl)
+          and sorted(rest + [n for n, _ in pl]) == sorted(x["name"] for x in DATA["people"]), str(pl[:3]))
+    check("T6 入口：テーマのカードがテーマの数だけあり、種類・名前・年・場所の数を書く（地図の ?theme=id へ）",
+          [c[0] for c in cards] == ["map/?theme=" + t["id"] for t in DATA["themes"]]
+          and all(t["name"] in c[1] and t["kind"] in c[1] and f"{len(t['ids'])} か所" in c[1] for t, c in zip(DATA["themes"], cards)), str(cards[:2]))
+    check("T6 入口：時代のボタンが時代の数だけある（?era=）", eras == ["map/?era=" + e["id"] for e in DATA["eras"]])
+    check("T6 入口：近くの歴史は地図へ（現在地は地図で聞く）", page.get_attribute("#go-near", "href") == "map/")
     img_ok = page.evaluate("(() => { const i = document.querySelector('.photo img'); return i.complete && i.naturalWidth > 0; })()")
     credit = page.inner_text(".credit")
     check("T1 背景の古い日本地図が出て、出典（国立国会図書館・パブリックドメイン）を書く", img_ok and "国立国会図書館" in credit and "パブリックドメイン" in credit, credit)
@@ -1292,15 +1455,20 @@ with sync_playwright() as p:
     for w, h_ in ((390, 844), (320, 640)):
         page = open_page(browser, url=TOP, viewport=(w, h_), wait=2000)
         sw = page.evaluate("document.documentElement.scrollWidth")
-        right = page.evaluate("Math.max(...[...document.querySelectorAll('body *:not(.photo):not(.photo *)')].map(e => e.getBoundingClientRect().right))")
+        # テーマのカードは横にすべらせる欄の中なので、はみ出しはその欄（.cards）で見る（2026-12-22）
+        right = page.evaluate("Math.max(...[...document.querySelectorAll('body *:not(.photo):not(.photo *):not(.cards *)')].map(e => e.getBoundingClientRect().right))")
         cta = page.locator("#open-map").bounding_box()
         check(f"T3 トップ 幅{w}: 横にはみ出さず、「地図をひらく」が押しやすい大きさ", sw <= w and right <= w + 0.5 and cta["height"] >= 44, f"{sw} {right:.1f} {cta}")
         if w == 390:
             shot(page, "top_sp", full_page=True)
+            sl = page.evaluate("(() => { const c = document.getElementById('top-themes'); return [getComputedStyle(c).overflowX, c.scrollWidth > c.clientWidth]; })()")
+            check("T6 スマホ：テーマのカードは横にすべらせる（ページは横にはみ出さない）", sl == ["auto", True], str(sl))
         page.close()
     page = open_page(browser, url=TOP, route=[("**/points.js", lambda r: r.abort()), ("**/castles.js", lambda r: r.abort())])
     check("T4 異常: データが読めなくても、地図へのリンクは使え、数は書いておいた値のまま",
           page.locator("#open-map").is_visible() and re.fullmatch(r"[\d,]+", page.inner_text('[data-count="all"]')) and not page.errors, str(page.errors))
+    check("T4 異常: データが読めなくても、人物の入口（10 人）は使え、テーマ・時代の欄は隠れる",
+          page.locator("#top-people a").count() == 10 and page.locator("#top-themes-box").is_hidden() and page.locator("#top-eras-box").is_hidden())
     page.close()
     page = open_page(browser, url=TOP, route=[("**/history/images/**", lambda r: r.abort())])
     check("T4 異常: 背景の画像が来なくても、文字と地図へのリンクは読める", page.locator("#open-map").is_visible() and page.locator("h1").is_visible() and not page.errors)

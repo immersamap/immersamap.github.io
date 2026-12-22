@@ -23,7 +23,7 @@
     <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#C9A46A" stroke-width="2.6"><path d="M14 50h36M18 50V30l14-12 14 12v20"/><path d="M26 50V38h12v12"/></g><circle cx="32" cy="27" r="3" fill="#C8483A"/></svg>
     日本の歴史地図<span class="proto">試作</span>
   </a>
-  <p id="lead"><span id="total">2,534</span> か所の歴史の場所</p>
+  <p id="lead"><span id="total">2,557</span> か所の歴史の場所</p>
 </header>
 <main id="wrap">
   <div id="mapbox">
@@ -71,8 +71,16 @@
     </section>
     <div id="tools">
       <label for="q" class="vh">言葉で探す</label>
-      <input id="q" type="search" placeholder="言葉・人物で探す（例：坂本龍馬、姫路、古墳）" autocomplete="off" enterkeyhint="search">
-      <div id="suggest" role="group" aria-label="人物の候補" hidden></div>
+      <input id="q" type="search" placeholder="人物・出来事・地名で探す" autocomplete="off" enterkeyhint="search" aria-controls="guide" aria-expanded="false">
+      <div id="suggest" role="group" aria-label="候補" hidden></div>
+      <div id="guide" role="dialog" aria-label="探し方" hidden>
+        <div class="g-head"><p>探し方</p><button type="button" id="g-close" aria-label="探し方を閉じる">×</button></div>
+        <div class="g-row"><p class="g-h">人物</p><div><div class="g-chips" id="g-people"></div>
+          <details><summary>すべての人物（<span id="g-people-n"></span>人）</summary><div class="g-chips" id="g-people-all"></div></details></div></div>
+        <div class="g-row"><p class="g-h">旅</p><div class="g-chips" id="g-trips"></div></div>
+        <div class="g-row"><p class="g-h">戦争・出来事</p><div class="g-chips" id="g-events"></div></div>
+        <div class="g-row"><p class="g-h">言葉</p><p class="g-tip">城の名前・地名・時代でも探せます（例：姫路、古墳、出島）</p></div>
+      </div>
     </div>
     <section id="person" hidden aria-live="polite">
       <p id="person-title"></p>

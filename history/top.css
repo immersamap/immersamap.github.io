@@ -50,6 +50,29 @@ h1 em { font-style: normal; color: var(--gold); }
 .credit { font-size: .7rem; color: var(--ink-faint); text-align: right; line-height: 1.8; margin: 0; }
 .credit a { text-decoration: underline; text-underline-offset: 3px; }
 
+/* 探し方の入口（1 画面目の下。2026-12-22） */
+.entry { max-width: 1100px; margin: 0 auto; padding: 56px clamp(20px,4vw,56px) 72px; }
+.entry h2 { font-family: var(--serif); font-weight: 600; font-size: 1.3rem; letter-spacing: .1em; display: flex; align-items: center; gap: 14px; margin: 0 0 22px; }
+.entry h2::before { content: ""; width: 36px; height: 1px; background: var(--gold); }
+.entry h3 { font-family: var(--serif); font-weight: 600; font-size: 1.02rem; letter-spacing: .06em; margin: 0 0 12px; }
+.entry h3 span { font-family: var(--sans); font-weight: 400; font-size: .76rem; color: var(--ink-faint); margin-left: 14px; letter-spacing: .02em; }
+.ent { border-top: 1px solid var(--line); padding: 22px 0; }
+.near { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; border: 1px solid var(--gold); padding: 14px 20px; margin-bottom: 22px; transition: background .25s; }
+.near:hover { background: rgba(201,164,106,.14); }
+.near b { font-family: var(--serif); font-size: 1.05rem; color: var(--gold); }
+.near span { font-size: .82rem; color: var(--ink-soft); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--line); padding: 6px 14px; font-size: .86rem; transition: border-color .2s, background .2s; }
+.chip:hover { border-color: var(--gold); background: rgba(201,164,106,.12); }
+.entry details { margin-top: 12px; font-size: .84rem; color: var(--ink-soft); }
+.entry summary { cursor: pointer; padding: 4px 0; }
+.entry details .chips { margin-top: 10px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.card { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); padding: 14px 16px; min-height: 108px; transition: border-color .2s, background .2s; }
+.card:hover { border-color: var(--gold); background: rgba(201,164,106,.1); }
+.card small { font-size: .7rem; color: var(--gold); letter-spacing: .16em; }
+.card b { font-family: var(--serif); font-size: 1.04rem; font-weight: 600; line-height: 1.4; }
+.card span { margin-top: auto; font-size: .76rem; color: var(--ink-faint); }
 @media (max-width: 760px) {
   .stage { height: auto; min-height: 100svh; }
   header { padding: 18px 16px; }
@@ -66,4 +89,9 @@ h1 em { font-style: normal; color: var(--gold); }
   .fact { min-width: 0; flex: 1; }
   .fact b { font-size: 1.35rem; }
   .credit { text-align: left; }
+  .entry { padding: 36px 16px 48px; }
+  .entry h3 span { display: block; margin: 4px 0 0; }
+  /* テーマのカードは横にすべらせる（リンクなので Tab でも順に届く） */
+  .cards { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; }
+  .card { flex: 0 0 62%; scroll-snap-align: start; }
 }

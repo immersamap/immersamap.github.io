@@ -85,10 +85,53 @@ CATS = [
 CAT_IDS = {c[0] for c in CATS}
 # 旅（人物で探したとき、その旅の場所を旅の順に線で結ぶ）。人物・年・月日（md）の幅で場所を決める。
 # 番号だけでは「どう回ったか」が分からなかった（2026-12-22 オーナー要望。日付は曾良旅日記）
+# テーマ（旅・戦争・出来事のまとまり）。名前（か別名）で探すか ?theme=<id> で開くと、ids の場所を ids の順の番号で出す。
+# 場所は手で並べる（年と種類だけで拾うと、同じ年の関係ない戦いまで入る）。順は起きた順。trips の旅は線も引く（2026-12-22 オーナー要望）
+# 並びは時代の順（トップのカード・探し方の案内に出る順）。ids は出来事の id・城と戦いの Wikidata の番号。ids を空にして trips を書くと、旅の場所をそのまま使う
+THEME_KINDS = ("旅", "戦争", "出来事")
+THEMES = [
+    {"id": "genpei", "kind": "戦争", "name": "源平合戦", "aliases": ["治承・寿永の乱", "源平の戦い"], "years": "1180–1185",
+     "desc": "以仁王の挙兵から壇ノ浦まで、源氏と平氏が全国で戦った内乱。起きた順に番号で示す。",
+     "ids": ["Q1887494", "Q2888010", "Q11626398", "Q650507", "Q11647758", "Q11378826", "Q1116528", "Q2890114", "Q11543398",
+             "Q3142821", "Q11613955", "kurikara", "Q11490831", "Q2889980", "Q3485893", "Q2889349", "Q3090571", "Q2888057",
+             "Q2237381", "Q11356996", "ichinotani", "Q2888964", "Q11621127", "yashima", "Q11490895", "dannoura"], "trips": []},
+    {"id": "genko", "kind": "戦争", "name": "元寇", "aliases": ["文永の役", "弘安の役", "蒙古襲来"], "years": "1274・1281",
+     "desc": "元（モンゴル）と高麗の軍が2度、九州に攻めてきた。文永の役（1274年）と弘安の役（1281年）。起きた順に番号で示す。",
+     "ids": ["genko1_komoda", "genko2_iki", "genko3_hakata", "genko", "genko4_shikanoshima", "genko5_seto", "genko6_takashima"], "trips": []},
+    {"id": "honnoji", "kind": "出来事", "name": "本能寺の変", "aliases": ["中国大返し", "伊賀越え", "神君伊賀越え"], "years": "1582",
+     "desc": "1582年6月2日、明智光秀が織田信長を討った。家康は堺から三河へ逃げ帰り、秀吉は備中高松から引き返して山崎で光秀を破った。",
+     "ids": ["honnoji", "iga1_sakai", "iga2_ujitawara", "iga3_ogawa", "iga4_tsuge", "iga5_kabuto", "iga6_ohama", "iga7_okazaki",
+             "bitchutakamatsu", "oogaeshi2_numa", "oogaeshi3_himeji", "oogaeshi4_hyogo", "oogaeshi5_amagasaki", "yamazaki"],
+     "trips": ["伊賀越え", "中国大返し"]},
+    {"id": "sekigahara", "kind": "戦争", "name": "関ヶ原の戦い", "aliases": ["関ケ原の戦い", "関ヶ原合戦"], "years": "1600",
+     "desc": "1600年、徳川家康の東軍と石田三成らの西軍の争い。関ヶ原の本戦の前後に、各地の城でも戦いがあった。起きた順に番号で示す。",
+     "ids": ["Q3275284", "Q7510439", "Q7510398", "Q11556971", "Q11142254", "Q11604415", "Q4871100", "Q17191631", "Q11390930",
+             "Q7510547", "Q11585393", "Q4871499", "sekigahara", "Q17239418", "Q17213245"], "trips": []},
+    {"id": "osaka", "kind": "戦争", "name": "大坂の陣", "aliases": ["大坂冬の陣", "大坂夏の陣", "大阪の陣"], "years": "1614–1615",
+     "desc": "徳川家康が豊臣秀頼の大坂城を攻めた戦い。冬の陣（1614年）と夏の陣（1615年）で、豊臣氏が滅んだ。起きた順に番号で示す。",
+     "ids": ["Q2274112", "Q2274135", "Q10909384", "sanadamaru", "Q687349", "Q1002716", "Q10892144", "Q2530449", "chausuyama"], "trips": []},
+    {"id": "okunohosomichi", "kind": "旅", "name": "おくのほそ道", "aliases": ["奥の細道"], "years": "1689",
+     "desc": "1689年、松尾芭蕉が弟子の曾良と江戸の深川を出て、東北・北陸を回り大垣まで歩いた約150日の旅。",
+     "ids": [], "trips": ["おくのほそ道"]},
+    {"id": "boshin", "kind": "戦争", "name": "戊辰戦争", "aliases": ["箱館戦争", "会津戦争"], "years": "1868–1869",
+     "desc": "新政府軍と旧幕府軍の内戦。鳥羽・伏見から江戸・北関東・東北を経て、箱館の五稜郭まで。起きた順に番号で示す。",
+     "ids": ["toba", "Q715567", "edokaijo", "Q715579", "Q11579958", "ueno", "Q11390454", "Q11504593", "Q2890628", "aizu",
+             "Q11652037", "Q2889525", "Q11529870", "Q2890606", "Q11371765", "hijikata_end", "goryokaku"], "trips": []},
+    {"id": "seinan", "kind": "戦争", "name": "西南戦争", "aliases": ["西南の役"], "years": "1877",
+     "desc": "1877年、西郷隆盛を立てた鹿児島の士族が起こした、日本で最後の内戦。熊本城から城山まで、起きた順に番号で示す。",
+     "ids": ["seinan1_kumamoto", "seinan2_ueki", "taharazaka", "seinan4_mifune", "seinan5_hitoyoshi", "seinan6_wadagoe",
+             "seinan7_enodake", "shiroyama"], "trips": []},
+]
+THEME_MIN = 3  # これより場所の少ないテーマは作らない
 TRIP_HOP_KM = 250  # 旅の隣の場所どうしがこれより離れていたら座標か月日の間違い
 TRIPS = [
     {"person": "松尾芭蕉", "name": "おくのほそ道", "year": 1689, "from": 327, "to": 821,
      "label": "1689年3月27日 深川 → 8月21日 大垣"},
+    # 1582 年の 2 つの旅（日付は Wikipedia「中国大返し」「伊賀越え」。説の分かれる日は説明に書く。2026-12-22）
+    {"person": "豊臣秀吉", "name": "中国大返し", "year": 1582, "from": 604, "to": 613,
+     "label": "1582年6月4日ごろ 備中高松 → 6月13日 山崎"},
+    {"person": "徳川家康", "name": "伊賀越え", "year": 1582, "from": 602, "to": 605,
+     "label": "1582年6月2日 堺 → 6月5日ごろ 岡崎"},
 ]
 YEAR_WARN = 15  # 城の年と Wikidata の創設（P571）がこれより離れたら警告
 COLUMNS = ["id", "year", "approx", "era", "cats", "title", "place", "lat", "lng", "article", "coord_article", "desc", "people", "rank", "source", "md"]
@@ -353,6 +396,53 @@ def check_trips(trips, points):
     return errors
 
 
+def theme_ids(t, points):
+    """テーマの場所の id（並び順）。ids が空なら trips の旅の場所。"""
+    if t["ids"]:
+        return list(t["ids"])
+    out = []
+    for name in t["trips"]:
+        tr = next((x for x in TRIPS if x["name"] == name), None)
+        if tr:
+            out += [p["id"] for p in points if tr["person"] in p["people"] and p["year"] == tr["year"] and tr["from"] <= p.get("md", 0) <= tr["to"]]
+    return out
+
+
+def check_themes(themes, points, other_ids):
+    """テーマの形と、場所の id が実在するか。other_ids は城・戦いの id。"""
+    errors, seen = [], set()
+    known = {p["id"] for p in points} | set(other_ids)
+    person_keys = {k for n, a in PEOPLE.items() for k in [n, *a]}
+    trip_names = {x["name"] for x in TRIPS}
+    for t in themes:
+        w = f"テーマ {t.get('id')}"
+        if not re.fullmatch(r"[a-z]+", t.get("id", "")) or t["id"] in seen:
+            errors.append(f"{w}: id は小文字の英字で重ならないこと")
+        seen.add(t.get("id"))
+        if t.get("kind") not in THEME_KINDS:
+            errors.append(f"{w}: 種類 {t.get('kind')} が違う（{'・'.join(THEME_KINDS)}）")
+        if not t.get("name") or not t.get("desc") or len(t["desc"]) > 90:
+            errors.append(f"{w}: 名前・説明が空か、説明が長い（90 字まで）")
+        for k in [t.get("name", ""), *t.get("aliases", [])]:
+            if k in person_keys:
+                errors.append(f"{w}: 名前・別名「{k}」が人物の名前と同じ")
+        for name in t.get("trips", []):
+            if name not in trip_names:
+                errors.append(f"{w}: 旅「{name}」が TRIPS に無い")
+        ids = theme_ids(t, points)
+        missing = [i for i in ids if i not in known]
+        if missing:
+            errors.append(f"{w}: 場所が無い（作り直しで消えた？）: {missing[:5]}")
+        if len(set(ids)) != len(ids):
+            errors.append(f"{w}: 同じ場所が 2 回入っている")
+        if len(ids) < THEME_MIN:
+            errors.append(f"{w}: 場所が {len(ids)} か所（{THEME_MIN} か所から）")
+    names = [k.lower() for t in themes for k in [t.get("name", ""), *t.get("aliases", [])]]
+    if len(set(names)) != len(names):
+        errors.append("テーマの名前・別名が重なっている")
+    return errors
+
+
 def write(rows):
     points = sorted(
         ({"id": r["id"], "year": int(r["year"]), "approx": r["approx"] == "1", "era": r["era"],
@@ -371,7 +461,9 @@ def write(rows):
     errs = check_trips(TRIPS, points)
     if errs:
         raise SystemExit("\n".join(errs))
-    body = json.dumps({"eras": eras, "cats": cats, "people": people, "trips": TRIPS, "points": points}, ensure_ascii=False, indent=1)
+    themes = [{"id": t["id"], "kind": t["kind"], "name": t["name"], "aliases": t["aliases"], "years": t["years"], "desc": t["desc"],
+               "ids": theme_ids(t, points), "trips": t["trips"]} for t in THEMES]
+    body = json.dumps({"eras": eras, "cats": cats, "people": people, "trips": TRIPS, "themes": themes, "points": points}, ensure_ascii=False, indent=1)
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("// tools/build_history_points.py で作る。手で直さない（元は tools/history_points.tsv）\n"
                    f"window.HISTORY = {body};\n", encoding="utf-8")
@@ -548,6 +640,13 @@ def main():
         for e in berr[:30]:
             print("エラー", e, file=sys.stderr)
         raise SystemExit(f"戦いの表に {len(berr)} 件の問題があるので書き出さなかった")
+    pts = [{"id": r["id"], "people": [x for x in r["people"].split(",") if x], "year": int(r["year"]),
+            **({"md": int(r["md"])} if r["md"] else {})} for r in rows]
+    terr = check_themes(THEMES, pts, [r["qid"] for r in castles] + [r["qid"] for r in battles])
+    if terr:
+        for e in terr:
+            print("エラー", e, file=sys.stderr)
+        raise SystemExit(f"テーマに {len(terr)} 件の問題があるので書き出さなかった")
     write(rows)
     write_castles(castles)
     write_battles(battles)

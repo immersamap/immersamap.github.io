@@ -42,6 +42,10 @@
   const BY_ID = Object.fromEntries(POINTS.map((p) => [p.id, p]));
   // 人物（「龍馬」と打っても坂本龍馬にする）。keys は正規化した名前と別名
   const PEOPLE = (DATA.people || []).map((x) => ({ name: x.name, keys: [x.name].concat(x.aliases || []).map((k) => k.normalize('NFKC').toLowerCase()) }));
+  // テーマ（旅・戦争・出来事のまとまり。「戊辰戦争」と探すか ?theme=boshin で、その場所を起きた順の番号で出す。2026-12-22）
+  const THEMES = (DATA.themes || []).map((t) => ({ ...t, keys: [t.name].concat(t.aliases || []).map((k) => k.normalize('NFKC').toLowerCase().replace(/\s+/g, '')),
+    ids: (t.ids || []).filter((i) => BY_ID[i]) }));
+  THEMES.forEach((t) => { t.set = new Set(t.ids); t.rank = new Map(t.ids.map((i, n) => [i, n])); });
   const JAPAN = { s: 20, n: 46, w: 122, e: 154 };
   const LOC_ZOOM = 10, PICK_ZOOM = 12, NAME_ZOOM = 13, LIST_MAX = 150, LOOSE_MAX = 300;
   const narrow = () => window.matchMedia('(max-width: 760px)').matches;
@@ -69,7 +73,7 @@
 
   // 種類は複数選べる（最初は全部）。年代は fy〜ty（西暦。null は端まで＝両方 null なら全部で、年の分からない場所も出す）
   const state = { cats: new Set(CATS.map((c) => c.id)), fy: null, ty: null, era: null, q: '', sel: null, here: null, moved: false,
-    sort: 'year', sortChosen: false, person: null };
+    sort: 'year', sortChosen: false, person: null, theme: null };
   let visible = POINTS;
   const fullRange = () => state.fy == null && state.ty == null;
 
@@ -104,6 +108,8 @@
   if (state.fy != null && state.ty != null && state.fy > state.ty) [state.fy, state.ty] = [state.ty, state.fy];
   if (ERA[params.get('era')] && params.get('era') !== 'unknown') setEraState(ERA[params.get('era')]);
   state.q = (params.get('q') || '').trim().slice(0, 60);
+  const qTheme = THEMES.find((t) => t.id === params.get('theme'));
+  if (qTheme && !state.q) state.q = qTheme.name;  // ?theme=boshin は「戊辰戦争」で探すのと同じ
   // 時代の終わりの年は次の時代の始まりなので入れない。いちばん古い・新しい時代は端まで
   function setEraState(e) {
     state.fy = e.start <= KNOTS[0][0] ? null : e.start;
@@ -439,17 +445,23 @@
     const n = norm(q).replace(/\s+/g, '');
     return n ? PEOPLE.find((x) => x.keys.includes(n)) || null : null;
   }
+  // テーマの名前・別名とぴったり同じなら、そのテーマの場所を出す（人物が先）
+  function themeFor(q) {
+    const n = norm(q).replace(/\s+/g, '');
+    return n && !personFor(q) ? THEMES.find((t) => t.keys.includes(n)) || null : null;
+  }
   let qTimer = 0;
   function setQuery(q, opt) {
     clearTimeout(qTimer);
     state.q = q.trim().slice(0, 60);
     if ($('q').value.trim() !== state.q) $('q').value = state.q;
-    const before = state.person;
+    const before = state.person, beforeT = state.theme;
     state.person = personFor(state.q);
+    state.theme = themeFor(state.q);
     syncControls();
     apply();
-    // 人物を選んだとき・Enter のときは、見つかった場所が全部入るように地図を合わせる（言葉で探すのは人が選んだ操作）
-    if ((state.person && state.person !== before) || (opt && opt.fit)) fitVisible();
+    // 人物・テーマを選んだとき・Enter のときは、見つかった場所が全部入るように地図を合わせる（言葉で探すのは人が選んだ操作）
+    if ((state.person && state.person !== before) || (state.theme && state.theme !== beforeT) || (opt && opt.fit)) fitVisible();
   }
   $('q').addEventListener('input', () => {
     clearTimeout(qTimer);
@@ -459,25 +471,79 @@
   $('q').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); setQuery($('q').value, { fit: true }); }
   });
-  // 打っている途中で、名前の一部が合う人物を候補に出す（「坂本」→ 坂本龍馬）
+  // 打っている途中の候補。人物（「坂本」→ 坂本龍馬）・テーマ（「戊辰」→ 戊辰戦争）・場所の名前に分けて、5 件ずつ（2026-12-22）
   function renderSuggest() {
     const n = norm($('q').value).replace(/\s+/g, '');
     const box = $('suggest');
     box.textContent = '';
-    const hits = n && !personFor(n) ? PEOPLE.filter((x) => x.keys.some((k) => k.includes(n))).slice(0, 5) : [];
-    hits.forEach((x) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = x.name + 'ゆかりの場所';
-      b.addEventListener('click', () => { box.hidden = true; setQuery(x.name); });
-      box.appendChild(b);
-    });
-    box.hidden = !hits.length;
+    const exact = personFor(n) || themeFor(n);
+    const people = n && !exact ? PEOPLE.filter((x) => x.keys.some((k) => k.includes(n))).slice(0, 5) : [];
+    const themes = n && !exact ? THEMES.filter((t) => t.keys.some((k) => k.includes(n))).slice(0, 5) : [];
+    const places = n && !exact ? POINTS.filter((p) => norm(p.title).replace(/\s+/g, '').includes(n)).slice(0, 5) : [];
+    const group = (label, items, text, fn) => {
+      if (!items.length) return;
+      const g = document.createElement('div');
+      g.className = 'sg';
+      const h = document.createElement('span');
+      h.className = 'sg-h';
+      h.textContent = label;
+      g.appendChild(h);
+      items.forEach((x) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = text(x);
+        b.addEventListener('click', () => { box.hidden = true; fn(x); });
+        g.appendChild(b);
+      });
+      box.appendChild(g);
+    };
+    group('人物', people, (x) => x.name + 'ゆかりの場所', (x) => setQuery(x.name));
+    group('テーマ', themes, (t) => t.name + '（' + t.years + '・' + t.ids.length + ' か所）', (t) => setQuery(t.name));
+    group('場所', places, (p) => p.title + '（' + yearText(p) + '）', (p) => { setQuery(''); select(p.id, { from: 'list' }); });
+    box.hidden = !box.childElementCount;
+    if (n) showGuide(false);
   }
+
+  // 探し方の案内：検索欄が空のまま押したとき、人物・旅・戦争・出来事で探せることを見せる（2026-12-22 オーナー要望）
+  const GUIDE_PEOPLE = ['織田信長', '豊臣秀吉', '徳川家康', '坂本龍馬', '松尾芭蕉', '源義経', '武田信玄', '伊達政宗', '土方歳三', '西郷隆盛'];
+  function buildGuide() {
+    const chips = (id, list, text) => {
+      const box = $(id);
+      box.textContent = '';
+      list.forEach((x) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = text(x);
+        b.addEventListener('click', () => { showGuide(false); setQuery(x.name); });
+        box.appendChild(b);
+      });
+    };
+    const pick = GUIDE_PEOPLE.map((n) => PEOPLE.find((x) => x.name === n)).filter(Boolean);
+    chips('g-people', pick, (x) => x.name);
+    chips('g-people-all', PEOPLE.filter((x) => !GUIDE_PEOPLE.includes(x.name)), (x) => x.name);
+    $('g-people-n').textContent = PEOPLE.length;
+    chips('g-trips', THEMES.filter((t) => t.kind === '旅'), (t) => t.name + '（' + t.years + '）');
+    chips('g-events', THEMES.filter((t) => t.kind !== '旅'), (t) => t.name + '（' + t.years + '）');
+  }
+  function showGuide(on) {
+    $('guide').hidden = !on;
+    $('q').setAttribute('aria-expanded', String(!!on));
+    document.body.classList.toggle('guide-open', !!on);
+  }
+  buildGuide();
+  $('q').addEventListener('focus', () => { if (!$('q').value.trim()) showGuide(true); });
+  $('q').addEventListener('click', () => { if (!$('q').value.trim()) showGuide(true); });
+  $('q').addEventListener('keydown', (e) => { if (e.key === 'Escape') showGuide(false); });
+  $('guide').addEventListener('keydown', (e) => { if (e.key === 'Escape') { showGuide(false); $('q').focus({ preventScroll: true }); } });
+  $('g-close').addEventListener('click', () => showGuide(false));
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('guide').hidden && !$('tools').contains(e.target)) showGuide(false);
+  });
   function fitVisible() {
     if (!map || !visible.length) return;
     const tagged = state.person ? visible.filter((p) => (p.people || []).includes(state.person.name)) : [];
     const pts = (tagged.length ? tagged : visible).map((p) => [p.lat, p.lng]);
+    if (!pts.length) return;
     state.moved = true;  // あとから届いた現在地で動かさない
     if (pts.length === 1) map.setView(pts[0], Math.max(map.getZoom(), PICK_ZOOM), { animate: false });
     else map.fitBounds(L.latLngBounds(pts).pad(0.12), { maxZoom: PICK_ZOOM, animate: false });
@@ -495,6 +561,8 @@
     }
     if (!s.q) return true;
     const hay = norm([p.title, p.place, p.desc, ERA[p.era].name, yearText(p), catNames(p).join(' '), p.rank || '', (p.people || []).join(' ')].join(' '));
+    const th = s.q === state.q ? state.theme : themeFor(s.q);
+    if (th) return th.set.has(p.id);
     const who = s.q === state.q ? state.person : personFor(s.q);
     if (who) return (p.people || []).includes(who.name) || nameIn(who.keys, hay);
     return norm(s.q).split(/\s+/).every((w) => hay.includes(w));
@@ -521,7 +589,7 @@
       cluster.clearLayers();
       loose.clearLayers();
       const ms = visible.map((p) => markers[p.id]);
-      if (state.person && ms.length <= LOOSE_MAX) ms.forEach((m) => loose.addLayer(m));
+      if ((state.person || state.theme) && ms.length <= LOOSE_MAX) ms.forEach((m) => loose.addLayer(m));
       else if (cluster.addLayers) cluster.addLayers(ms);
       else ms.forEach((m) => cluster.addLayer(m));
     }
@@ -536,9 +604,11 @@
 
   // 人物：ゆかりの場所（表で人物を付けた場所）に年の順の番号を付ける（地図の点と一覧）。説明に名前が出るだけの場所には付けない。
   // 線で結ぶのはやめた（向きも意味も読み取れなかった。2026-12-19 オーナー指摘）
+  const PERSON_NOTE = $('person-note').textContent;
   function markPerson() {
-    const who = state.person;
-    const tagged = who ? visible.filter((p) => (p.people || []).includes(who.name) && p.year != null) : [];
+    const who = state.person, th = state.theme;
+    const tagged = th ? visible.slice().sort((a, b) => th.rank.get(a.id) - th.rank.get(b.id))
+      : who ? visible.filter((p) => (p.people || []).includes(who.name) && p.year != null) : [];
     const before = order;
     order = new Map(tagged.map((p, i) => [p.id, i + 1]));
     if (map) {
@@ -546,12 +616,19 @@
         if (before.get(id) !== order.get(id)) markers[id].setIcon(icon(BY_ID[id], id === state.sel));
       });
     }
-    $('person').hidden = !who;
-    drawTrips(who);
+    $('person').hidden = !who && !th;
+    drawTrips(th ? th.trips.map((n) => TRIPS.find((t) => t.name === n)).filter(Boolean) : who ? TRIPS.filter((t) => t.person === who.name) : []);
+    if (th) {
+      $('person-title').textContent = th.name + '（' + th.years + '）' + visible.length.toLocaleString('ja-JP') + ' か所';
+      $('person-note').textContent = th.desc;
+      $('person-note').hidden = false;
+      return;
+    }
     if (!who) return;
     const others = visible.length - tagged.length;
     $('person-title').textContent = who.name + 'に関わる場所 ' + visible.length.toLocaleString('ja-JP') + ' か所'
       + (others > 0 ? '（うち説明に名前が出る場所 ' + others.toLocaleString('ja-JP') + ' か所）' : '');
+    $('person-note').textContent = PERSON_NOTE;
     $('person-note').hidden = tagged.length < 2;
   }
 
@@ -562,8 +639,8 @@
   function tripStops(t) {
     return visible.filter((p) => (p.people || []).includes(t.person) && p.year === t.year && (p.md || 0) >= t.from && (p.md || 0) <= t.to);
   }
-  function drawTrips(who) {
-    tripShown = who ? TRIPS.filter((t) => t.person === who.name).map((t) => ({ t, stops: tripStops(t) })).filter((x) => x.stops.length >= 2) : [];
+  function drawTrips(list) {
+    tripShown = list.map((t) => ({ t, stops: tripStops(t) })).filter((x) => x.stops.length >= 2);
     const note = $('trip-note');
     note.hidden = !tripShown.length;
     note.textContent = tripShown.map((x) => '線は「' + x.t.name + '」の道すじ（' + x.t.label + '、' + x.stops.length + ' か所を旅の順に結んだもの。実際に歩いた道ではありません）。').join(' ');
@@ -588,8 +665,9 @@
   function renderList() {
     const b = map && !state.q ? map.getBounds().pad(0.02) : null;
     let inView = b ? visible.filter((p) => b.contains([p.lat, p.lng])) : visible;
-    const near = state.sort === 'near' && state.here && !state.person;  // 人物は年の順（生涯をたどる）
-    if (near) {
+    const near = state.sort === 'near' && state.here && !state.person && !state.theme;  // 人物は年の順（生涯をたどる）・テーマは起きた順
+    if (state.theme) inView = inView.slice().sort((a, b) => state.theme.rank.get(a.id) - state.theme.rank.get(b.id));
+    else if (near) {
       inView = inView.map((p) => [km(state.here, p), p]).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
     }
     const ol = $('list');
@@ -804,14 +882,14 @@
 
 
   // ---- 始め ----
-  if (state.q) { $('q').value = state.q; state.person = personFor(state.q); }
+  if (state.q) { $('q').value = state.q; state.person = personFor(state.q); state.theme = themeFor(state.q); }
   syncControls();
   syncSort();
   const m = /^#p=([\w-]+)$/.exec(location.hash);
   const first = m && BY_ID[m[1]] ? m[1] : null;
   apply();
   if (first) select(first, { instant: true });
-  else if (state.person) fitVisible();  // ?q=坂本龍馬 で開いたら、ゆかりの場所が全部見えるように
+  else if (state.person || state.theme) fitVisible();  // ?q=坂本龍馬・?theme=boshin で開いたら、その場所が全部見えるように
   // 現在地を出す（分かったら近くへ寄る。共有された場所で開いたとき・人が先に動かしたときは寄らない）
   locate(false);
   window.HISTORY_MAP = {
@@ -822,5 +900,7 @@
     trips: () => tripShown.map((x) => ({ name: x.t.name, ids: x.stops.map((p) => p.id) })),
     tripArrows: () => (tripLayer ? tripLayer.getLayers().length : 0),
     looseMarkers: () => (loose ? loose.getLayers().length : 0),
+    themes: () => THEMES.map((t) => ({ id: t.id, name: t.name, ids: t.ids })),
+    showGuide,
   };
 })();
