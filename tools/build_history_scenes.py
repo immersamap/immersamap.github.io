@@ -95,11 +95,17 @@ def check(scenes, point_ids, theme_ids):
         for u in sc["units"]:
             if u.get("side") not in sides or not u.get("name"):
                 errs.append(f"{where}: 隊 {u.get('id')} の軍か名前がおかしい")
+            # 地図にいつも出す短い名前（名字）と、旗に入れる 1 字
+            if not (1 <= len(u.get("short", "")) <= 6 and len(u.get("flag", "")) == 1):
+                errs.append(f"{where}: 隊 {u.get('id')} の short（6 字まで）か flag（1 字）がおかしい")
+        if not sc.get("view") or any(pid not in places for pid in sc.get("view", [])):
+            errs.append(f"{where}: 地図を合わせる範囲（view）が無いか、無い場所がある")
+
         first = sc["steps"][0].get("at", {})
         missing = set(units) - set(first)
         if missing:
             errs.append(f"{where}: 1 つ目の場面に場所の無い隊 {sorted(missing)}")
-        used = set()
+        used = set(sc.get("view", []))
         for i, st in enumerate(sc["steps"], 1):
             w = f"{where} の場面 {i}"
             for k in ("time", "title", "text"):
@@ -120,9 +126,13 @@ def check(scenes, point_ids, theme_ids):
                         if pid not in places:
                             errs.append(f"{w}: {key} に無い場所 {pid}")
                         used.add(pid)
-            for pid in st.get("view", []):
-                if pid not in places:
-                    errs.append(f"{w}: view に無い場所 {pid}")
+            for r in st.get("routes", []):
+                if r.get("side") not in sides or len(r.get("path", [])) < 2 or not r.get("label"):
+                    errs.append(f"{w}: 軍の道すじ（routes）は軍・2 か所以上・説明が要る")
+                for pid in r.get("path", []):
+                    if pid not in places:
+                        errs.append(f"{w}: routes に無い場所 {pid}")
+                    used.add(pid)
             for a, b in st.get("attacks", []):
                 if a not in units or b not in units:
                     errs.append(f"{w}: 攻める矢印に無い隊 {a}→{b}")
@@ -158,7 +168,7 @@ def expand(sc):
         fighting = {x for pair in st.get("attacks", []) for x in pair}
         snap = {uid: [v[0], v[1] or ("fight" if uid in fighting else ""), v[2]] for uid, v in cur.items()}
         out = {k: st[k] for k in ("time", "title", "text") if k in st}
-        for k in ("result", "view"):
+        for k in ("result", "routes"):
             if st.get(k):
                 out[k] = st[k]
         # toward：その場に残したまま、逃げた向きだけ短い矢印で示す（遠くの山まで地図を引かないため）
@@ -166,11 +176,12 @@ def expand(sc):
                    toward=[{"unit": u, "to": p} for u, p in st.get("toward", {}).items()])
         steps.append(out)
     used = ({v[0] for s in steps for v in s["units"].values()} | {p for s in steps for m in s["moves"] for p in m["path"]}
-            | {t["to"] for s in steps for t in s["toward"]})
+            | {t["to"] for s in steps for t in s["toward"]}
+            | {p for s in steps for r in s.get("routes", []) for p in r["path"]} | set(sc["view"]))
     places = {k: v for k, v in sc["places"].items() if k in used}
     return {k: sc[k] for k in ("id", "name", "date", "desc", "sources", "sides") } | {
-        "point": sc.get("point"), "theme": sc.get("theme"), "places": places,
-        "units": [{k: u[k] for k in ("id", "name", "side", "note") if k in u} for u in sc["units"]],
+        "point": sc.get("point"), "theme": sc.get("theme"), "places": places, "view": sc["view"],
+        "units": [{k: u[k] for k in ("id", "name", "short", "flag", "side", "note") if k in u} for u in sc["units"]],
         "status": STATUS, "steps": steps}
 
 

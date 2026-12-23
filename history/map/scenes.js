@@ -11,7 +11,7 @@
   const map = H.map;
   const BY_ID = Object.fromEntries(SCENES.map((s) => [s.id, s]));
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const NAME_ZOOM = 14;   // これより引くと、名前は印に載せたとき（押したとき）だけ出す
+  const NAME_ZOOM = 14;   // これより寄ると、名字だけでなく下の名前まで出す（引いたときは名字）
   let cur = null, step = 0, layer = null, hidden = [];
 
   const forPoint = (id) => SCENES.find((s) => s.point === id);
@@ -60,6 +60,8 @@
       layer.addTo(map);
     }
     document.body.classList.add('scene-on');
+    // PC で右の欄に重ねるとき、上の帯（題）の下から始める
+    document.documentElement.style.setProperty('--scene-top', Math.round(document.getElementById('wrap').getBoundingClientRect().top) + 'px');
     if (map) map.invalidateSize({ pan: false });
     $('scene').hidden = false;
     $('sc-name').textContent = s.name + '（' + s.date + '）';
@@ -112,15 +114,16 @@
 
   // ---- 場面を描く ----
   function sideOf(id) { return cur.sides.find((x) => x.id === id); }
+  // 隊の印は旗（のぼり）：軍の色の旗に名字の 1 字。横に名前をいつも出す（寄ると下の名前まで）。2026-12-24 オーナー要望
   function unitIcon(u, v, k) {
     const [, status, side] = v;
     const tag = status && status !== 'fight' ? cur.status[status] : '';
     return L.divIcon({
       className: 'sc-unit st-' + (status || 'none') + (side !== u.side ? ' turned' : ''),
-      html: '<span class="sq" style="--c:' + sideOf(side).color + '"></span><span class="nm">' + esc(u.name)
-        + (tag ? '<em>' + esc(tag) + '</em>' : '') + '</span>',
-      // 同じ場所の隊は、名前を縦にずらして重ねない
-      iconSize: [14, 14], iconAnchor: [7, 7 - k * 18], tooltipAnchor: [0, -8 + k * 18],
+      html: '<span class="flag" style="--c:' + sideOf(side).color + '"><b>' + esc(u.flag) + '</b></span><span class="nm"><span class="sh">' + esc(u.short)
+        + '</span><span class="full">' + esc(u.name) + '</span>' + (tag ? '<em>' + esc(tag) + '</em>' : '') + '</span>',
+      // 旗の竿の根もとが陣の場所。同じ場所の隊は横にずらして重ねない
+      iconSize: [18, 26], iconAnchor: [2 - k * 22, 26], tooltipAnchor: [8 + k * 22, -26],
     });
   }
   function ll(pid) { const p = cur.places[pid]; return [p.lat, p.lng]; }
@@ -153,6 +156,19 @@
       L.polyline(pts, { color, weight: 3, opacity: 0.85, dashArray: rout ? '6 6' : null, interactive: false, className: 'sc-move' }).addTo(layer);
       head(pts[pts.length - 2], pts[pts.length - 1], color, 'mv').addTo(layer);
       if (!Object.values(st.units).some((x) => x[0] === m.path[0])) origins.add(m.path[0]);
+    });
+    // 軍の道すじ（大垣城・赤坂から関ヶ原へ）：軍ごとに太い線 1 本と、途中の向きの矢印
+    (st.routes || []).forEach((r) => {
+      const color = sideOf(r.side).color, pts = r.path.map(ll);
+      L.polyline(pts, { color, weight: 7, opacity: 0.75, lineJoin: 'round', interactive: false, className: 'sc-route' }).addTo(layer);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const a = L.latLng(pts[i]), b = L.latLng(pts[i + 1]);
+        head(a, L.latLng((a.lat + b.lat) / 2, (a.lng + b.lng) / 2), color, 'rt').addTo(layer);
+      }
+      head(pts[pts.length - 2], pts[pts.length - 1], color, 'rt').addTo(layer);
+      // 名前は終わりの 1 つ手前に置く（地図は戦場に合わせるので、出発点は画面の外になることが多い）
+      L.marker(pts[pts.length - 2], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'sc-origin route',
+        html: '<span class="dot"></span><span class="nm" style="color:' + color + '">' + esc(r.label) + '</span>', iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(layer);
     });
     // 逃げた向き：その場から目当ての方へ短い矢印（長さは地図の上で約 1.2 km）
     st.toward.forEach((t) => {
@@ -197,25 +213,17 @@
       m.addTo(layer);
     });
   }
-  // 場面で動いた・攻めた隊が見えるように合わせる（見えていれば動かさない）
-  function frame(st, force) {
+  // 地図は開いたときに 1 回だけ、戦場（view）に合わせる。場面を送っても動かさない
+  // （送るたびに位置が変わると、どこを見ていたか分からなくなる。2026-12-24 オーナー指摘）
+  function frame() {
     if (!map) return;
-    const ids = new Set();
-    st.moves.forEach((m) => m.path.forEach((p) => ids.add(p)));
-    st.attacks.forEach(([a, b]) => { ids.add(st.units[a][0]); ids.add(st.units[b][0]); });
-    (st.view || []).forEach((p) => ids.add(p));
-    if (!ids.size) Object.values(st.units).forEach((v) => ids.add(v[0]));
-    const b = L.latLngBounds([...ids].map(ll));
+    const b = L.latLngBounds(cur.view.map(ll));
     // 説明の枠に隠れる所を除いて合わせる（PC は右、スマホは下に枠がある）
     const box = $('scene').getBoundingClientRect(), mr = map.getContainer().getBoundingClientRect();
-    const right = box.left > mr.left + mr.width / 2 ? mr.right - box.left + 16 : 30;
-    const bottom = box.top > mr.top + mr.height / 2 ? mr.bottom - box.top + 16 : 30;
-    const pad = { paddingTopLeft: [50, 30], paddingBottomRight: [right, bottom], maxZoom: 15, animate: false };
-    if (!force) {
-      const tl = map.containerPointToLatLng([50, 30]), br = map.containerPointToLatLng([mr.width - right, mr.height - bottom]);
-      if (L.latLngBounds(tl, br).contains(b)) return;
-    }
-    map.fitBounds(b, pad);
+    // 枠が地図に重なっている分だけ空ける（PC は地図の外の右の欄に置くので 0）
+    const right = box.left > mr.left + mr.width / 2 ? Math.max(0, mr.right - box.left) + 30 : 30;
+    const bottom = box.top > mr.top + mr.height / 2 ? Math.max(0, mr.bottom - box.top) + 16 : 30;
+    map.fitBounds(b, { paddingTopLeft: [50, 40], paddingBottomRight: [right, bottom], maxZoom: 15, animate: false });
   }
   function go(n, opt) {
     if (!cur) return;
@@ -228,7 +236,7 @@
     $('sc-prev').disabled = step === 0;
     $('sc-next').disabled = step === cur.steps.length - 1;
     $('sc-dots').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', String(i === step)));
-    frame(st, !!(opt && opt.first));
+    if (opt && opt.first) frame();
     draw();
     setUrl();
   }
@@ -255,5 +263,6 @@
     units: () => (layer ? layer.getLayers().filter((l) => l.options.title).map((l) => l.options.title) : []),
     lines: () => (layer ? layer.getLayers().filter((l) => l instanceof L.Polyline).map((l) => l.options.className) : []),
     origins: () => document.querySelectorAll('.sc-origin').length,
+    view: () => (map ? [map.getCenter().lat, map.getCenter().lng, map.getZoom()] : null),
   };
 })();

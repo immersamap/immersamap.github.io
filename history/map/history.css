@@ -239,9 +239,9 @@ a.route:hover { background: rgba(143,184,255,.24); }
   cursor: pointer; font-weight: 500; }
 .scene-go button::before { content: "⚑"; margin-right: 6px; color: var(--gold-hi); }
 .scene-go button:hover { background: rgba(201,164,106,.28); }
-/* PC は地図の右上（左上の拡大ボタン・左下のメニューのボタンと重ねない）。地図は枠に隠れない所に合わせる */
-#scene { position: absolute; z-index: 1000; right: 12px; top: 12px; width: min(380px, calc(100% - 90px)); max-height: calc(100% - 24px);
-  overflow-y: auto; background: rgba(13,16,21,.95); border: 1px solid var(--gold); padding: 10px 14px 10px; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
+/* PC は右の欄（一覧など）の上に重ねて置き、地図を広く使う。スマホは地図の下に決まった高さで置く（2026-12-24 オーナー指摘） */
+#scene { position: fixed; z-index: 1500; right: 0; top: var(--scene-top, 49px); bottom: 0; width: 400px;
+  overflow-y: auto; background: var(--bg); border: 1px solid var(--gold); padding: 10px 14px 10px; box-shadow: 0 6px 18px rgba(0,0,0,.4); }
 #scene .sc-head { display: flex; align-items: flex-start; gap: 8px; }
 #sc-name { margin: 0; flex: 1; font-size: .74rem; letter-spacing: .08em; color: var(--gold); }
 #sc-close { border: 0; background: none; color: var(--ink-soft); font-size: 1.3rem; line-height: 1; padding: 2px 6px; min-width: 32px; min-height: 32px; cursor: pointer; }
@@ -249,7 +249,7 @@ a.route:hover { background: rgba(143,184,255,.24); }
 #sc-no { color: var(--ink-faint); }
 #sc-title { margin: 2px 0 4px; font-family: var(--serif); font-size: 1.08rem; letter-spacing: .03em; }
 #sc-text { margin: 0 0 8px; font-size: .84rem; line-height: 1.7; }
-#scene .sc-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+#scene .sc-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
 #scene .sc-nav > button { min-height: 36px; padding: 4px 12px; border: 1px solid var(--gold); background: rgba(201,164,106,.14); color: var(--ink); cursor: pointer; white-space: nowrap; }
 #scene .sc-nav > button:disabled { opacity: .35; cursor: default; }
 #sc-dots { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0 0 2px; padding: 0; order: -1; flex: 1 0 100%; }
@@ -257,34 +257,38 @@ a.route:hover { background: rgba(143,184,255,.24); }
 #sc-dots button { min-width: 32px; min-height: 32px; border: 1px solid var(--line); background: none; color: var(--ink-soft); cursor: pointer; font-size: .78rem; }
 #sc-dots button[aria-current="true"] { background: var(--gold); color: #1a1408; border-color: var(--gold); font-weight: 700; }
 .sc-legend { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .72rem; color: var(--ink-soft); }
-.sc-legend .lg i { display: inline-block; width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px; background: var(--c, #888); border: 1px solid #fff; }
+.sc-legend .lg i { display: inline-block; width: 10px; height: 13px; margin-right: 4px; vertical-align: -1px; background: var(--c, #888); border: 1px solid #fff; }
 .sc-legend .idle i { background: repeating-linear-gradient(45deg, #b8322a 0 3px, #f2ede2 3px 6px); }
 .sc-legend .rout i { background: #9a958b; border-style: dashed; }
 .sc-legend .dead i { background: #555; }
 .sc-more { margin-top: 6px; font-size: .74rem; color: var(--ink-soft); }
 .sc-more summary { cursor: pointer; padding: 4px 0; }
 .sc-more p { margin: 4px 0 0; line-height: 1.6; }
-/* 隊の印：四角の色が軍。ありさまで模様・色を変える */
-/* 印の箱（.leaflet-marker-icon）は Leaflet が absolute で置く。ここで position を変えると印がずれて並ぶ（2026-12-23） */
-.sc-unit .sq { position: absolute; left: 0; top: 0; width: 14px; height: 14px; background: var(--c); border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
-.sc-unit .nm { position: absolute; left: 18px; top: -3px; white-space: nowrap; font-size: 12px; font-weight: 700; color: #1b1b1b; display: none;
+/* 隊の印：旗（のぼり）の色が軍、旗の字は名字の 1 字。横にいつも名前。ありさまで模様・色を変える（2026-12-24） */
+.sc-unit .flag { position: absolute; left: 0; top: 0; width: 18px; height: 26px; border-left: 2px solid #3a3028; }
+.sc-unit .flag b { position: absolute; left: 0; top: 0; width: 16px; height: 18px; background: var(--c); color: #fff; font-size: 11px; line-height: 18px;
+  text-align: center; font-family: var(--serif); border: 1px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.sc-unit .nm { position: absolute; left: 20px; top: 0; white-space: nowrap; font-size: 12px; font-weight: 700; color: #1b1b1b;
   text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
-#map.sc-names .sc-unit .nm { display: block; }
+.sc-unit .nm .full { display: none; }
+#map.sc-names .sc-unit .nm .sh { display: none; }
+#map.sc-names .sc-unit .nm .full { display: inline; }
 .sc-unit .nm em { font-style: normal; font-weight: 500; font-size: 11px; margin-left: 4px; padding: 0 4px; background: #fff; border: 1px solid #999; }
-.sc-unit.st-fight .sq { box-shadow: 0 0 0 3px rgba(255,214,0,.9), 0 1px 3px rgba(0,0,0,.5); }
-.sc-unit.st-idle .sq { background: repeating-linear-gradient(45deg, var(--c) 0 3px, #f2ede2 3px 6px); }
-.sc-unit.st-rout .sq, .sc-unit.st-gone .sq { background: #9a958b; border-style: dashed; }
-.sc-unit.st-dead .sq { background: #555; }
-.sc-unit.st-dead .sq::after { content: "✕"; position: absolute; inset: -3px 0 0; color: #fff; font-size: 11px; text-align: center; }
+.sc-unit.st-fight .flag b { box-shadow: 0 0 0 3px rgba(255,214,0,.95), 0 1px 3px rgba(0,0,0,.5); }
+.sc-unit.st-idle .flag b { background: repeating-linear-gradient(45deg, var(--c) 0 3px, #f2ede2 3px 6px); color: #1b1b1b; text-shadow: 0 0 2px #fff; }
+.sc-unit.st-rout .flag b, .sc-unit.st-gone .flag b { background: #9a958b; border-style: dashed; }
+.sc-unit.st-dead .flag b { background: #555; }
+.sc-unit.st-dead .flag b::after { content: "✕"; position: absolute; inset: 0; color: #ff9b8f; font-size: 15px; line-height: 18px; }
 .sc-unit.st-rout .nm, .sc-unit.st-gone .nm, .sc-unit.st-dead .nm { color: #555; }
 .sc-unit.turned .nm em { border-color: #2b5fa8; color: #2b5fa8; }
+.sc-origin.route .nm { font-weight: 700; font-size: 13px; top: -20px; left: -10px; }
 .sc-origin .dot { position: absolute; left: 0; top: 0; width: 10px; height: 10px; border-radius: 50%; background: #fff; border: 2px solid #555; }
 .sc-origin .nm { position: absolute; left: 14px; top: -4px; white-space: nowrap; font-size: 12px; color: #333; text-shadow: 0 0 2px #fff, 0 0 3px #fff; }
 .sc-head span { display: block; font-size: 16px; line-height: 16px; text-align: center; text-shadow: 0 0 2px #fff; }
 .sc-tip { font-size: .78rem; max-width: 260px; white-space: normal; }
 @media (max-width: 760px) {
   body.scene-on #mapbox { height: 82vh; }
-  #scene { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; max-height: 48%; padding: 8px 10px; }
+  #scene { position: absolute; left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; height: 46%; padding: 8px 10px; }
   #sc-text { font-size: .8rem; line-height: 1.6; }
   #scene .sc-nav > button { padding: 4px 8px; }
 }

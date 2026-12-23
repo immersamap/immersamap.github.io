@@ -41,13 +41,14 @@
     <section id="scene" hidden aria-labelledby="sc-title">
       <div class="sc-head"><p id="sc-name"></p><button type="button" id="sc-close" aria-label="布陣と動きを閉じる">×</button></div>
       <p class="sc-time"><span id="sc-no"></span><span id="sc-time"></span></p>
-      <h2 id="sc-title" tabindex="-1"></h2>
-      <p id="sc-text" aria-live="polite"></p>
+      <!-- 前・次は文より上に置く（文の長さで位置が変わらず、同じ所を続けて押せる。2026-12-24 オーナー指摘） -->
       <div class="sc-nav">
         <button type="button" id="sc-prev" aria-label="前の場面">◀ 前</button>
         <ol id="sc-dots" aria-label="場面"></ol>
         <button type="button" id="sc-next" aria-label="次の場面">次 ▶</button>
       </div>
+      <h2 id="sc-title" tabindex="-1"></h2>
+      <p id="sc-text" aria-live="polite"></p>
       <p class="sc-legend" id="sc-legend"></p>
       <details class="sc-more"><summary>この図について</summary><p id="sc-desc"></p><p id="sc-src"></p></details>
     </section>

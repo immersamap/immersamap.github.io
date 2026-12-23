@@ -142,9 +142,8 @@ with sync_playwright() as p:
           and page.get_attribute("header .lang-btn", "hreflang") == "en")
     check("J1 海外の空中写真・古地図（試作）への入口", page.locator('.actions a[href="overseas/"]').count() == 1
           and "試作" in page.inner_text('.actions a[href="overseas/"]'))
-    # 歴史地図はオーナーの依頼でホームからリンクする（2026-12-22）。検索には出さない（noindex のまま）ので、英語トップには置かない
-    check("J1 日本の歴史地図（試作）への入口", page.locator('.actions a[href="history/"]').count() == 1
-          and "試作" in page.inner_text('.actions a[href="history/"]'))
+    # 歴史地図へのボタンは、2026-12-22 に置いたが 2026-12-24 オーナーの依頼「トップページに日本の歴史地図のリンクは不要」で外した
+    check("J1 日本語トップに歴史地図へのリンクは置かない", page.locator('a[href*="history/"]').count() == 0)
     page.evaluate("location.hash = 'support'")
     page.wait_for_timeout(300)
     check("J1 パネルの English のリンクは、英語の同じタブへ", page.get_attribute("#panel-lang", "href") == "en/#support")
@@ -158,9 +157,6 @@ with sync_playwright() as p:
             page = open_page(browser, url, viewport={"width": w, "height": h}, is_mobile=True, has_touch=True)
             r = page.evaluate("document.querySelector('.actions a[href=\"overseas/\"]').getBoundingClientRect().right")
             check(f"M1 {name} {w}px: 海外のページへのボタンが画面に入りきる（右端 {w - 16}px 以内）", r <= w - 16 + 0.5, str(r))
-            if url == JA:
-                r = page.evaluate("document.querySelector('.actions a[href=\"history/\"]').getBoundingClientRect().right")
-                check(f"M1 {name} {w}px: 歴史地図へのボタンが画面に入りきる（右端 {w - 16}px 以内）", r <= w - 16 + 0.5, str(r))
             rights = page.evaluate("[...document.querySelectorAll('header .brand, header nav > *')]"
                                    ".filter(e => e.checkVisibility()).map(e => e.getBoundingClientRect().right)")
             check(f"M1 {name} {w}px: ヘッダーが画面に入りきる（右端 {w - 16}px 以内）・横にはみ出さない",

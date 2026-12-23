@@ -541,8 +541,11 @@ check("D14 討死は次の場面にも続く・交えているは攻める矢印
       and SK["steps"][0]["units"]["ukita"][1] == "")
 check("D14 家康は場面 4 で桃配山から陣場野へ（動きの矢印 1 本）",
       [m for m in SK["steps"][3]["moves"]] == [{"unit": "ieyasu", "path": ["momokubari", "jinbano"]}])
-check("D14 場面 1 は大垣城・赤坂から関ヶ原へ（16 隊）", len(SK["steps"][0]["moves"]) == 16
-      and {m["path"][0] for m in SK["steps"][0]["moves"]} == {"ogaki", "akasaka"})
+# 場面 1 は隊ごとの 16 本の線をやめ、軍ごとの道すじ 1 本ずつにした（線が分かりにくい。2026-12-24 オーナー指摘）
+check("D14 場面 1 は軍ごとの道すじ 2 本（大垣城・赤坂から関ヶ原へ）で、隊ごとの線は引かない", SK["steps"][0]["moves"] == []
+      and [(r["side"], r["path"][0]) for r in SK["steps"][0]["routes"]] == [("w", "ogaki"), ("e", "akasaka")])
+check("D14 どの隊も名字（地図にいつも出す）と旗の 1 字を持つ", all(u["short"] and len(u["flag"]) == 1 for u in SK["units"]))
+check("D14 地図を合わせる範囲（view）は関ケ原の戦場", set(SK["view"]) <= set(SK["places"]) and "ogaki" not in SK["view"])
 check("D14 島津の退き口は、ゆかりの地を通って白拍子谷へ", SK["steps"][6]["moves"] == [{"unit": "shimazu", "path": ["shimazu", "uto", "shochi", "shimazuzuka", "shirabyoshi"]}])
 check("D14 西軍が崩れたとき、三成らは場所を動かさず伊吹山の向きだけ示す",
       SK["steps"][5]["moves"] == [] and {t["unit"] for t in SK["steps"][5]["toward"]} == {"mitsunari", "konishi", "ukita"})
@@ -568,6 +571,9 @@ check("D14 異常: 長すぎる説明を止める", any("字" in e for e in sbad
 check("D14 異常: 1 つ目の場面に場所の無い隊を止める", any("1 つ目" in e for e in sbad(lambda s: s["steps"][0]["at"].pop("ieyasu"))))
 check("D14 異常: 地図に無い場所・テーマに付けたら止める", len([e for e in sbad(lambda s: s.update(point="nothing", theme="nothing")) if "無い" in e]) == 2)
 check("D14 異常: 使っていない場所を止める", any("使っていない" in e for e in sbad(lambda s: s["places"].update(extra={"name": "x", "lat": 35.36, "lng": 136.46, "wiki": "x"}))))
+check("D14 異常: 名字・旗の字が無い隊を止める", any("short" in e for e in sbad(lambda s: s["units"][0].pop("flag"))))
+check("D14 異常: おかしな軍の道すじを止める", any("routes" in e for e in sbad(lambda s: s["steps"][0]["routes"].append({"side": "x", "path": ["ogaki"], "label": ""}))))
+check("D14 異常: 地図を合わせる範囲が無ければ止める", any("view" in e for e in sbad(lambda s: s.pop("view"))))
 check("D14 異常: id の重なり・軍の数を止める", any("重ならない" in e for e in bhs.check(SC_SRC + SC_SRC, SC_PIDS | SC_BIDS, SC_TIDS))
       and any("軍は 2 つ" in e for e in sbad(lambda s: s["sides"].append({"id": "x", "name": "x", "color": "#000"}))))
 _mt = bhs.OUT.stat().st_mtime
@@ -1551,26 +1557,34 @@ with sync_playwright() as p:
     cur = page.evaluate(UI + ".current()")
     check("S1 ?scene=sekigahara&step=1 で開くと、場面 1 を出す", cur == {"id": "sekigahara", "step": 1, "steps": 8}
           and page.is_visible("#scene") and page.inner_text("#sc-title") == SK["steps"][0]["title"], str(cur))
-    check("S1 25 隊の印・16 本の動き・出発した場所（大垣城・赤坂）を描く", len(page.evaluate(UI + ".units()")) == 25
-          and page.evaluate(UI + ".lines()").count("sc-move") == 16 and page.evaluate(UI + ".origins()") == 2)
+    check("S1 25 隊の旗・軍ごとの道すじ 2 本と名前を描く（隊ごとの線は引かない）", len(page.evaluate(UI + ".units()")) == 25
+          and page.evaluate(UI + ".lines()").count("sc-route") == 2 and "sc-move" not in page.evaluate(UI + ".lines()")
+          and page.locator(".sc-origin.route").count() == 2)
+    nm = page.evaluate("""[...document.querySelectorAll('.sc-unit')].map((e) => [e.querySelector('.flag b').textContent, e.querySelector('.nm').innerText])""")
+    check("S1 旗には名字の 1 字、横には名前がいつも出る（引いていても）", len(nm) == 25 and all(len(f) == 1 and n.strip() for f, n in nm)
+          and page.locator(".sc-unit .nm").first.is_visible(), str(nm[:3]))
     check("S1 開いているあいだは、ふつうの点を隠す", page.evaluate("HISTORY_MAP.layers().every((l) => !HISTORY_MAP.map.hasLayer(l))"))
-    check("S1 場面 1 は大垣城まで見える（動きの矢印が入りきる）",
-          page.evaluate("HISTORY_MAP.map.getBounds().contains([35.36197778, 136.61607222]) && HISTORY_MAP.map.getBounds().contains([35.3601263, 136.4505828])"))
+    check("S1 地図は関ケ原の戦場（view）が全部入るように合わせ、名前の読める縮尺（14）",
+          page.evaluate("HISTORY_SCENES[0].view.every((p) => HISTORY_MAP.map.getBounds().contains([HISTORY_SCENES[0].places[p].lat, HISTORY_SCENES[0].places[p].lng]))")
+          and page.evaluate("HISTORY_MAP.map.getZoom()") == 14, str(page.evaluate(UI + ".view()")))
     # 印の箱は Leaflet が absolute で置く。CSS で position を変えると印がずれて並んだ（作っている途中に起きた。2026-12-23）
     pos = page.evaluate("""[...document.querySelectorAll('.sc-unit')].map((e) => getComputedStyle(e).position)""")
     check("S1 隊の印は absolute で置かれる（ずれて並ばない）", pos and all(x == "absolute" for x in pos), str(set(pos)))
     off = page.evaluate("""(() => { const m = HISTORY_MAP.map, out = [];
         document.querySelectorAll('.sc-unit').forEach((e) => { const r = e.getBoundingClientRect(), c = m.getContainer().getBoundingClientRect();
-          out.push([r.left - c.left + 7, r.top - c.top + 7]); }); return out; })()""")
+          out.push([r.left - c.left + 2, r.top - c.top + 26]); }); return out; })()""")
     want = page.evaluate("""Object.values(HISTORY_SCENES[0].steps[0].units).map((v) => { const p = HISTORY_SCENES[0].places[v[0]];
         const q = HISTORY_MAP.map.latLngToContainerPoint([p.lat, p.lng]); return [q.x, q.y]; })""")
     # 同じ場所に重なった隊は名前を縦にずらすので、横の位置と、一番上の印の縦の位置で比べる
-    check("S1 印は陣の場所に出る（地図の上の位置が座標と 2px 以内）",
-          len(off) == len(want) and sum(1 for a, b in zip(sorted(off), sorted(want)) if abs(a[0] - b[0]) <= 2) == len(want), str(off[:3]) + str(want[:3]))
+    check("S1 旗の竿の根もとが陣の場所（地図の上の位置が座標と 2px 以内）",
+          len(off) == len(want) and all(abs(a[0] - b[0]) <= 2 and abs(a[1] - b[1]) <= 2 for a, b in zip(sorted(off), sorted(want))), str(sorted(off)[:3]) + str(sorted(want)[:3]))
     check("S1 エラーが無い", not page.errors, str(page.errors))
     shot(page, "scene_sekigahara_1")
+    # 次へを押しても、地図の位置とボタンの位置は変わらない（同じ所を続けて押せる。2026-12-24 オーナー指摘）
+    v0 = page.evaluate(UI + ".view()")
     page.click("#sc-next")
     page.wait_for_timeout(300)
+    check("S14 次へで地図を動かさない（中心・縮尺が同じ）", page.evaluate(UI + ".view()") == v0, str(v0))
     check("S2 次へで場面 2・アドレスも step=2・番号のボタンも 2", page.evaluate(UI + ".current().step") == 2 and "step=2" in page.url
           and page.get_attribute("#sc-dots li:nth-child(2) button", "aria-current") == "true" and not page.is_disabled("#sc-prev"))
     check("S2 場面 2 は攻める矢印 6 本（動きは無い）", page.evaluate(UI + ".lines()").count("sc-attack") == 6 and "sc-move" not in page.evaluate(UI + ".lines()"))
@@ -1608,9 +1622,12 @@ with sync_playwright() as p:
     page.wait_for_timeout(300)
     check("S7 押すと場面 1 から開き、説明の吹き出しは閉じる", page.evaluate(UI + ".current()") == {"id": "sekigahara", "step": 1, "steps": 8}
           and page.locator(".hist-pop").count() == 0)
-    page.click("#list button >> nth=0") if page.locator("#list button").count() else None
+    # PC では枠が右の欄（一覧）の上に重なるので、一覧は押せない（× で閉じる）。ほかから場所を選んだときは閉じる
+    check("S7 PC：開いているあいだ、一覧は枠の下に隠れる", not page.locator("#list button").first.is_visible() or
+          page.evaluate("(() => { const b = document.querySelector('#list button').getBoundingClientRect(); const e = document.elementFromPoint(b.left + 5, b.top + 5); return !!e.closest('#scene'); })()"))
+    page.evaluate("HISTORY_MAP.select('honnoji')")
     page.wait_for_timeout(300)
-    check("S7 開いたまま一覧の場所を選ぶと、布陣と動きを閉じる", page.evaluate(UI + ".current()") is None)
+    check("S7 開いたまま場所を選ぶと、布陣と動きを閉じる", page.evaluate(UI + ".current()") is None)
     page.close()
     page = open_page(browser, "#p=honnoji")
     check("S7 場面の無い場所の説明には出さない", page.is_hidden("#d-scene"))
@@ -1647,6 +1664,21 @@ with sync_playwright() as p:
     shot(page, "scene_sekigahara_sp_2")
     page.close()
 
+
+    for vp, label in (((1280, 800), "PC"), ((390, 844), "スマホ")):
+        page = open_page(browser, url=URL + SCN + "1", viewport=vp, wait=1500)
+        v0, seen = page.evaluate(UI + ".view()"), set()
+        for _ in range(7):
+            bb = page.locator("#sc-next").bounding_box()
+            seen.add((round(bb["x"]), round(bb["y"])))
+            page.click("#sc-next")
+            page.wait_for_timeout(150)
+        check(f"S14 {label}：場面 1〜8 で次へのボタンはいつも同じ位置・地図も動かない", len(seen) == 1 and page.evaluate(UI + ".view()") == v0, str(seen))
+        if label == "PC":
+            sb, mb = page.locator("#scene").bounding_box(), page.locator("#map").bounding_box()
+            check("S14 PC：説明の枠は地図に重ねず、右の欄の上に置く", sb["x"] >= mb["x"] + mb["width"] - 1, f"{sb} {mb}")
+        page.close()
+
     # 異常
     page = open_page(browser, url=URL + "?scene=nothing&step=3")
     check("S11 異常: 無い場面の名前は開かず、アドレスから消す", page.evaluate(UI + ".current()") is None and "scene=" not in page.url and not page.errors, page.url)
@@ -1671,7 +1703,8 @@ with sync_playwright() as p:
     linked = [str(f.relative_to(ROOT)) for f in ROOT.rglob("*.html")
               if "history/" not in str(f.relative_to(ROOT)) and ".venv" not in f.parts and "docs" not in f.parts and ".claude" not in f.parts
               and re.search(r'href="[^"]*history/', f.read_text(encoding="utf-8", errors="ignore"))]
-    check("H13 ほかのページから /history/ へのリンクは日本語トップ（index.html）だけ", linked == ["index.html"], str(linked))
+    # 2026-12-24 オーナーの依頼でトップのボタンを外した（検索に出す設定・サイトマップはそのまま）
+    check("H13 ほかのページから /history/ へのリンクが無い", linked == [], str(linked))
     sm = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
     check("H13 サイトマップにトップと地図が入っている（絞り込みのアドレスは入れない）",
           "<loc>https://immersamap.github.io/history/</loc>" in sm and "<loc>https://immersamap.github.io/history/map/</loc>" in sm
