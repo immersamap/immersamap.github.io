@@ -11,7 +11,7 @@
 | 海外の空中写真・古地図（試作の表示のまま公開） | `/overseas/`, `/en/overseas/`（JS・CSS は `overseas/` に1つ。写真を残す Service Worker `overseas/sw.js`・`en/overseas/sw.js`） |
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`（`tools/build_state_pages.py` で作る。手で直さない） |
-| 日本の歴史地図（試作。日本語トップのボタンからだけリンクし、検索に出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
+| 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
 
 - 公開URL: https://immersamap.github.io/
 - リポジトリ: https://github.com/immersamap/immersamap.github.io （Organization `immersamap`／**Public**）
@@ -57,6 +57,7 @@
 - 歴史地図の人物の印（people）は、その人物の出来事の年を持つ場所だけに付ける。番号は場所の年の順なので、築城の年などを持つ場所に付けると、その人の生まれる前が 1 番になる（芭蕉の 1 番が義経の最期 1189年。2026-12-20）
 - 歴史地図のテーマ（戊辰戦争・おくのほそ道など）と旅は `tools/build_history_points.py` の `THEMES`・`TRIPS` で手で決める。テーマの場所は戦いの表の Wikidata の番号も使うので、戦いの表を作り直したら `check_themes` が通るか見る。旅の場所は出来事の表に年と月日（md）つきで置く。城の記事は出来事の表で使えない（城の表と二重になる）ので、記事を旅の記事にして座標を手で写す（2026-12-22）
 - 歴史地図の戦いの布陣と動き（関ヶ原など）は `tools/history_scenes.json` を手で書き、`tools/build_history_scenes.py` で `history/scenes.js` を作る（手で直さない）。陣の場所は岐阜の旅ガイドなど自治体側の資料か Wikipedia の座標で、通説と別の説があるところは文に書く。地図の点のデータを作り直したら、これも流し直して検査を通す（2026-12-23）
+- 歴史地図の布陣と動きは、場面を送っても地図を動かさない（開いたときに戦場に 1 回だけ合わせる）。前・次のボタンは文より上に置き、位置を変えない（次へのたびにずれるとオーナー指摘。2026-12-24）
 - Leaflet の divIcon に付けたクラスで `position` を変えない。`.leaflet-marker-icon` は absolute で置かれ、relative にすると印が流れて並んでずれた（布陣の印、2026-12-23）
 - 歴史地図の人物の別名（下の名前だけの「信長」）は、前の字が漢字のとき当てない。「武田信長」の城が「織田信長」で出た。判定を変えたら全員の当たる場所を前後で数える（2026-12-20）
 - 歴史地図の人物（「坂本龍馬」で関わる場所をまとめて出す）は、表の `people` 列と `tools/build_history_points.py` の `PEOPLE`（名前→別名）で決める。人物を選んだとき・Enter のときだけ地図を合わせる（2026-12-19）
