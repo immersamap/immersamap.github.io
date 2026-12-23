@@ -195,6 +195,25 @@ with sync_playwright() as p:
                 shot(page, "en_pc")
             page.close()
 
+    # ---- L ロゴとアイコン（2026-12-23 作り直し：三つ折りの地図。左の面が古地図の等高線、赤い点が場所）----
+    import struct
+    for f in ("index.html", "en/index.html", "legal.html"):
+        html = (ROOT / f).read_text(encoding="utf-8")
+        check(f"L1 {f}：ヘッダーのロゴは新しい形（三つ折りの地図）で、前の輪の形が残っていない",
+              'clipPath id="imL"' in html and "M32 12c10 0 16 7 16 14" not in html)
+    page = open_page(browser, JA)
+    lb = page.locator("header .brand svg").bounding_box()
+    check("L1 日本語トップのロゴは 26px で見える", lb and round(lb["width"]) == 26 and page.locator("header .brand svg path").count() >= 3, str(lb))
+    page.close()
+    png = (ROOT / "favicon.png").read_bytes()
+    check("L2 favicon.png は 192×192 の PNG", png[:8] == b"\x89PNG\r\n\x1a\n" and struct.unpack(">II", png[16:24]) == (192, 192))
+    ico = (ROOT / "favicon.ico").read_bytes()
+    n = struct.unpack("<H", ico[4:6])[0]
+    sizes = {(ico[6 + 16 * i] or 256, ico[7 + 16 * i] or 256) for i in range(n)}
+    check("L2 favicon.ico は 16・32・48px を持つ", ico[:4] == b"\x00\x00\x01\x00" and {(16, 16), (32, 32), (48, 48)} <= sizes, str(sizes))
+    legal = (ROOT / "legal.html").read_text(encoding="utf-8")
+    check("L2 規約のページもサイトのアイコン（/favicon.ico・/favicon.png）を使う", 'href="/favicon.ico"' in legal and 'href="/favicon.png"' in legal and not re.search(r'rel="icon" href="data:', legal))
+
     # ---- T 試作のアドレスは新しいアドレスへ転送する ----
     for src, want in (("overseas-test.html", "overseas/"), ("overseas-test.html?lang=en", "en/overseas/"),
                       ("top-test.html", "/"), ("top-test.html?lang=en#faq", "en/#faq")):
