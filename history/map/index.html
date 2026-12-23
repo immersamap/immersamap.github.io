@@ -38,6 +38,19 @@
     <div id="map" role="region" aria-label="歴史の場所の地図"></div>
     <p id="mapmsg" role="status" hidden></p>
     <p id="locmsg" role="status" hidden></p>
+    <section id="scene" hidden aria-labelledby="sc-title">
+      <div class="sc-head"><p id="sc-name"></p><button type="button" id="sc-close" aria-label="布陣と動きを閉じる">×</button></div>
+      <p class="sc-time"><span id="sc-no"></span><span id="sc-time"></span></p>
+      <h2 id="sc-title" tabindex="-1"></h2>
+      <p id="sc-text" aria-live="polite"></p>
+      <div class="sc-nav">
+        <button type="button" id="sc-prev" aria-label="前の場面">◀ 前</button>
+        <ol id="sc-dots" aria-label="場面"></ol>
+        <button type="button" id="sc-next" aria-label="次の場面">次 ▶</button>
+      </div>
+      <p class="sc-legend" id="sc-legend"></p>
+      <details class="sc-more"><summary>この図について</summary><p id="sc-desc"></p><p id="sc-src"></p></details>
+    </section>
   </div>
   <aside id="panel" aria-label="説明・絞り込み・一覧">
     <section id="detail" hidden aria-live="polite">
@@ -59,6 +72,7 @@
       <p class="links"><a id="d-route" class="route" target="_blank" rel="noopener">この場所へ行く（Google マップ）</a>
         <a id="d-wiki" target="_blank" rel="noopener">Wikipedia で詳しく読む ↗</a>
         <a id="d-src" target="_blank" rel="noopener" hidden>出典の資料を読む ↗</a></p>
+      <p class="scene-go" id="d-scene-box" hidden><button type="button" id="d-scene">布陣と動きを見る</button></p>
     </section>
     <section class="block" aria-labelledby="cats-label">
       <h2 class="flabel" id="cats-label">種類</h2>
@@ -87,6 +101,7 @@
           <details><summary>すべての人物（<span id="g-people-n"></span>人）</summary><div class="g-chips" id="g-people-all"></div></details></div></div>
         <div class="g-row"><p class="g-h">旅</p><div class="g-chips" id="g-trips"></div></div>
         <div class="g-row"><p class="g-h">戦争・出来事</p><div class="g-chips" id="g-events"></div></div>
+        <div class="g-row" id="g-scenes-row" hidden><p class="g-h">布陣と動き</p><div class="g-chips" id="g-scenes"></div></div>
         <div class="g-row"><p class="g-h">言葉</p><p class="g-tip">城の名前・地名・時代でも探せます（例：姫路、古墳、出島）</p></div>
       </div>
     </div>
@@ -94,6 +109,7 @@
       <p id="person-title"></p>
       <p id="person-note">番号は、ゆかりの場所を年の順に並べたものです（1 がいちばん古い）。</p>
       <p id="trip-note" hidden></p>
+      <p class="scene-go" id="person-scene-box" hidden><button type="button" id="person-scene">関ヶ原の布陣と動きを見る</button></p>
     </section>
     <div id="listhead">
       <p id="count" aria-live="polite"></p>
@@ -114,6 +130,8 @@
 <script src="../points.js"></script>
 <script src="../castles.js"></script>
 <script src="../battles.js"></script>
+<script src="../scenes.js"></script>
 <script src="history.js"></script>
+<script src="scenes.js"></script>
 </body>
 </html>

@@ -1,0 +1,259 @@
+// 日本の歴史地図（試作）：戦いの布陣と動き。設計: docs/design/history_map.md（15 章）
+// データ: ../scenes.js（tools/build_history_scenes.py が場面ごとに全部の隊の場所・ありさまを書き出したもの）
+// 場面を順に送り、隊の印・動いた矢印・攻めた矢印を描く。開いているあいだは、ほかの点を隠す。
+(function () {
+  'use strict';
+  const SCENES = window.HISTORY_SCENES || [];
+  const H = window.HISTORY_MAP;
+  const DETAIL = document.getElementById('detail');
+  const $ = (id) => document.getElementById(id) || (DETAIL && DETAIL.querySelector('#' + id));
+  if (!H || !SCENES.length) return;
+  const map = H.map;
+  const BY_ID = Object.fromEntries(SCENES.map((s) => [s.id, s]));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const NAME_ZOOM = 14;   // これより引くと、名前は印に載せたとき（押したとき）だけ出す
+  let cur = null, step = 0, layer = null, hidden = [];
+
+  const forPoint = (id) => SCENES.find((s) => s.point === id);
+  const forTheme = (id) => SCENES.find((s) => s.theme === id);
+
+  // ---- 入口：説明の吹き出し・テーマの見出し・探し方の案内 ----
+  function syncSelect(id) { $('d-scene-box').hidden = !forPoint(id); }
+  function syncTheme(id) {
+    const s = id && forTheme(id);
+    $('person-scene-box').hidden = !s;
+    if (s) $('person-scene').textContent = s.name.replace(/の戦い$/, '') + 'の布陣と動きを見る';
+  }
+  // 開いているあいだに一覧などで場所を選んだら、布陣と動きを閉じてふだんの地図に戻す
+  document.addEventListener('hist:select', (e) => { syncSelect(e.detail.id); if (cur) close(); });
+  document.addEventListener('hist:theme', (e) => syncTheme(e.detail.id));
+  syncSelect(H.state.sel);
+  syncTheme(H.state.theme && H.state.theme.id);
+  $('d-scene').addEventListener('click', () => { const s = forPoint(H.state.sel); if (s) open(s.id, 0); });
+  $('person-scene').addEventListener('click', () => { const s = forTheme(H.state.theme && H.state.theme.id); if (s) open(s.id, 0); });
+  const chips = $('g-scenes');
+  SCENES.forEach((s) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = s.name;
+    b.addEventListener('click', () => { H.showGuide(false); open(s.id, 0); });
+    chips.appendChild(b);
+  });
+  $('g-scenes-row').hidden = false;
+
+  // ---- 開く・閉じる ----
+  function setUrl() {
+    const u = new URLSearchParams(location.search);
+    if (cur) { u.set('scene', cur.id); u.set('step', String(step + 1)); } else { u.delete('scene'); u.delete('step'); }
+    const q = u.toString();
+    history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
+  }
+  function open(id, n) {
+    const s = BY_ID[id];
+    if (!s) return false;
+    if (H.state.sel) H.select(null);
+    cur = s;
+    if (map) {
+      if (!layer) layer = L.layerGroup();
+      hidden = H.layers().filter((l) => map.hasLayer(l));
+      hidden.forEach((l) => map.removeLayer(l));
+      layer.addTo(map);
+    }
+    document.body.classList.add('scene-on');
+    if (map) map.invalidateSize({ pan: false });
+    $('scene').hidden = false;
+    $('sc-name').textContent = s.name + '（' + s.date + '）';
+    $('sc-desc').textContent = s.desc;
+    const src = $('sc-src');
+    src.textContent = '出典：';
+    s.sources.forEach((u, i) => {
+      const a = document.createElement('a');
+      a.href = u; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = /wikipedia/.test(u) ? 'Wikipedia「' + s.name + '」' : /kankou-gifu/.test(u) ? '岐阜県観光公式サイト「岐阜の旅ガイド」（陣跡の場所）' : u;
+      if (i) src.appendChild(document.createTextNode('・'));
+      src.appendChild(a);
+    });
+    $('sc-legend').innerHTML = s.sides.map((x) => '<span class="lg" style="--c:' + x.color + '"><i></i>' + esc(x.name) + '</span>').join('')
+      + '<span class="lg idle"><i></i>動かない</span><span class="lg rout"><i></i>敗走・退いた</span><span class="lg dead"><i></i>討死</span>';
+    const dots = $('sc-dots');
+    dots.textContent = '';
+    s.steps.forEach((st, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = String(i + 1);
+      b.setAttribute('aria-label', '場面 ' + (i + 1) + '：' + st.title);
+      b.addEventListener('click', () => go(i));
+      li.appendChild(b);
+      dots.appendChild(li);
+    });
+    go(Math.max(0, Math.min(n || 0, s.steps.length - 1)), { first: true });
+    return true;
+  }
+  function close() {
+    if (!cur) return;
+    cur = null;
+    if (layer) { layer.clearLayers(); map.removeLayer(layer); }
+    hidden.forEach((l) => l.addTo(map));
+    hidden = [];
+    $('scene').hidden = true;
+    document.body.classList.remove('scene-on');
+    if (map) map.invalidateSize({ pan: false });
+    setUrl();
+  }
+  $('sc-close').addEventListener('click', close);
+  $('sc-prev').addEventListener('click', () => go(step - 1));
+  $('sc-next').addEventListener('click', () => go(step + 1));
+  $('scene').addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(step - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); go(step + 1); }
+    else if (e.key === 'Escape') close();
+  });
+
+  // ---- 場面を描く ----
+  function sideOf(id) { return cur.sides.find((x) => x.id === id); }
+  function unitIcon(u, v, k) {
+    const [, status, side] = v;
+    const tag = status && status !== 'fight' ? cur.status[status] : '';
+    return L.divIcon({
+      className: 'sc-unit st-' + (status || 'none') + (side !== u.side ? ' turned' : ''),
+      html: '<span class="sq" style="--c:' + sideOf(side).color + '"></span><span class="nm">' + esc(u.name)
+        + (tag ? '<em>' + esc(tag) + '</em>' : '') + '</span>',
+      // 同じ場所の隊は、名前を縦にずらして重ねない
+      iconSize: [14, 14], iconAnchor: [7, 7 - k * 18], tooltipAnchor: [0, -8 + k * 18],
+    });
+  }
+  function ll(pid) { const p = cur.places[pid]; return [p.lat, p.lng]; }
+  // 矢印の先：線の終わりの向きに回した ➤ を置く
+  function head(a, b, color, cls) {
+    const pa = map.project(a, 12), pb = map.project(b, 12);
+    const deg = Math.atan2(pb.y - pa.y, pb.x - pa.x) * 180 / Math.PI;
+    return L.marker(b, { interactive: false, keyboard: false, icon: L.divIcon({ className: 'sc-head ' + cls,
+      html: '<span style="color:' + color + ';transform:rotate(' + deg.toFixed(1) + 'deg)">➤</span>', iconSize: [16, 16], iconAnchor: [8, 8] }) });
+  }
+  // 攻める矢印は、印に重ならないよう両端を少し縮める（地図の上の長さで）
+  function shrink(a, b, px) {
+    const z = map.getZoom(), pa = map.project(a, z), pb = map.project(b, z);
+    const d = pa.distanceTo(pb);
+    if (d < px * 2.5) return [a, b];
+    const t = px / d;
+    return [map.unproject(pa.add(pb.subtract(pa).multiplyBy(t)), z), map.unproject(pb.add(pa.subtract(pb).multiplyBy(t)), z)];
+  }
+  function draw() {
+    if (!map) return;
+    layer.clearLayers();
+    const st = cur.steps[step];
+    // 動き（前の場面の場所から、今の場所へ）
+    const origins = new Set(), labels = new Set();
+    st.moves.forEach((m) => {
+      const v = st.units[m.unit];
+      const color = sideOf(v[2]).color;
+      const pts = m.path.map(ll);
+      const rout = v[1] === 'rout' || v[1] === 'gone';
+      L.polyline(pts, { color, weight: 3, opacity: 0.85, dashArray: rout ? '6 6' : null, interactive: false, className: 'sc-move' }).addTo(layer);
+      head(pts[pts.length - 2], pts[pts.length - 1], color, 'mv').addTo(layer);
+      if (!Object.values(st.units).some((x) => x[0] === m.path[0])) origins.add(m.path[0]);
+    });
+    // 逃げた向き：その場から目当ての方へ短い矢印（長さは地図の上で約 1.2 km）
+    st.toward.forEach((t) => {
+      const v = st.units[t.unit];
+      const a = L.latLng(ll(v[0])), b = L.latLng(ll(t.to));
+      const d = a.distanceTo(b), k = Math.min(1, 1200 / d);
+      const e = L.latLng(a.lat + (b.lat - a.lat) * k, a.lng + (b.lng - a.lng) * k);
+      L.polyline([a, e], { color: '#6f6a60', weight: 3, opacity: 0.9, dashArray: '6 6', interactive: false, className: 'sc-toward' }).addTo(layer);
+      head(a, e, '#6f6a60', 'tw').addTo(layer);
+      labels.add(t.to + '|' + e.lat + '|' + e.lng);
+    });
+    // 通った所（島津の退き口ゆかりの地など）にも名前
+    st.moves.forEach((m) => m.path.slice(1, -1).forEach((pid) => origins.add(pid)));
+    labels.forEach((x) => {
+      const [pid, lat, lng] = x.split('|');
+      L.marker([+lat, +lng], { interactive: false, keyboard: false, icon: L.divIcon({ className: 'sc-origin to',
+        html: '<span class="nm">' + esc(cur.places[pid].name) + '</span>', iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(layer);
+    });
+    // 出発した場所（大垣城など、今は隊がいない所）は小さな丸と名前
+    origins.forEach((pid) => {
+      L.marker(ll(pid), { interactive: false, keyboard: false, icon: L.divIcon({ className: 'sc-origin',
+        html: '<span class="dot"></span><span class="nm">' + esc(cur.places[pid].name) + '</span>', iconSize: [10, 10], iconAnchor: [5, 5] }) }).addTo(layer);
+    });
+    // 攻める矢印
+    st.attacks.forEach(([a, b]) => {
+      const va = st.units[a], vb = st.units[b];
+      if (va[0] === vb[0]) return;
+      const color = sideOf(va[2]).color;
+      const [p, q] = shrink(ll(va[0]), ll(vb[0]), 12);
+      L.polyline([p, q], { color, weight: 4, opacity: 0.9, dashArray: '9 6', interactive: false, className: 'sc-attack' }).addTo(layer);
+      head(p, q, color, 'at').addTo(layer);
+    });
+    // 隊の印（同じ場所の隊は縦に並べる）
+    const count = {};
+    cur.units.forEach((u) => {
+      const v = st.units[u.id];
+      const k = count[v[0]] = (count[v[0]] || 0) + 1;
+      const m = L.marker(ll(v[0]), { icon: unitIcon(u, v, k - 1), keyboard: false, title: u.name, zIndexOffset: v[1] === 'fight' ? 500 : 0 });
+      const tag = v[1] && v[1] !== 'fight' ? '（' + cur.status[v[1]] + '）' : v[1] === 'fight' ? '（戦っている）' : '';
+      m.bindTooltip('<b>' + esc(u.name) + '</b>' + esc(tag) + '<br>' + esc(sideOf(v[2]).name) + (v[2] !== u.side ? '（' + esc(sideOf(u.side).name) + 'から寝返り）' : '')
+        + '・' + esc(cur.places[v[0]].name) + '<br>' + esc(u.note || ''), { className: 'sc-tip', direction: 'top' });
+      m.addTo(layer);
+    });
+  }
+  // 場面で動いた・攻めた隊が見えるように合わせる（見えていれば動かさない）
+  function frame(st, force) {
+    if (!map) return;
+    const ids = new Set();
+    st.moves.forEach((m) => m.path.forEach((p) => ids.add(p)));
+    st.attacks.forEach(([a, b]) => { ids.add(st.units[a][0]); ids.add(st.units[b][0]); });
+    (st.view || []).forEach((p) => ids.add(p));
+    if (!ids.size) Object.values(st.units).forEach((v) => ids.add(v[0]));
+    const b = L.latLngBounds([...ids].map(ll));
+    // 説明の枠に隠れる所を除いて合わせる（PC は右、スマホは下に枠がある）
+    const box = $('scene').getBoundingClientRect(), mr = map.getContainer().getBoundingClientRect();
+    const right = box.left > mr.left + mr.width / 2 ? mr.right - box.left + 16 : 30;
+    const bottom = box.top > mr.top + mr.height / 2 ? mr.bottom - box.top + 16 : 30;
+    const pad = { paddingTopLeft: [50, 30], paddingBottomRight: [right, bottom], maxZoom: 15, animate: false };
+    if (!force) {
+      const tl = map.containerPointToLatLng([50, 30]), br = map.containerPointToLatLng([mr.width - right, mr.height - bottom]);
+      if (L.latLngBounds(tl, br).contains(b)) return;
+    }
+    map.fitBounds(b, pad);
+  }
+  function go(n, opt) {
+    if (!cur) return;
+    step = Math.max(0, Math.min(n, cur.steps.length - 1));
+    const st = cur.steps[step];
+    $('sc-no').textContent = '場面 ' + (step + 1) + ' / ' + cur.steps.length;
+    $('sc-time').textContent = st.time;
+    $('sc-title').textContent = st.title + (st.result ? '（' + st.result + '）' : '');
+    $('sc-text').textContent = st.text;
+    $('sc-prev').disabled = step === 0;
+    $('sc-next').disabled = step === cur.steps.length - 1;
+    $('sc-dots').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', String(i === step)));
+    frame(st, !!(opt && opt.first));
+    draw();
+    setUrl();
+  }
+  if (map) {
+    const names = () => map.getContainer().classList.toggle('sc-names', map.getZoom() >= NAME_ZOOM);
+    map.on('zoomend', names);
+    names();
+    // 縮尺を変えると攻める矢印の縮め方が変わるので描き直す
+    map.on('zoomend', () => { if (cur) draw(); });
+  }
+
+  // ---- 始め：?scene=sekigahara&step=3 で開いたら、その場面を出す ----
+  const u = new URLSearchParams(location.search);
+  if (u.get('scene') && BY_ID[u.get('scene')]) {
+    const n = parseInt(u.get('step') || '1', 10);
+    open(u.get('scene'), Number.isFinite(n) ? n - 1 : 0);
+  } else if (u.has('scene')) {
+    setUrl();
+  }
+
+  window.HISTORY_SCENES_UI = {
+    open, close, go,
+    current: () => (cur ? { id: cur.id, step: step + 1, steps: cur.steps.length } : null),
+    units: () => (layer ? layer.getLayers().filter((l) => l.options.title).map((l) => l.options.title) : []),
+    lines: () => (layer ? layer.getLayers().filter((l) => l instanceof L.Polyline).map((l) => l.options.className) : []),
+    origins: () => document.querySelectorAll('.sc-origin').length,
+  };
+})();

@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import build_history_castles as bhc  # noqa: E402
 import build_history_points as bhp  # noqa: E402
+import build_history_scenes as bhs  # noqa: E402
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 SHOTS = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
@@ -522,6 +523,63 @@ try:
         bhc.sparql, sys.argv = orig_sparql, orig_argv
 finally:
     bhc.urllib.request.urlopen, bhc.time.sleep = orig_urlopen, orig_csleep
+
+# ---- D14 戦いの布陣と動き（場面）のデータと作る道具（2026-12-23 オーナー要望「最初の布陣から時間ごとにどう移動し、最終的にどうなったか」）----
+SC_SRC = json.loads((ROOT / "tools/history_scenes.json").read_text(encoding="utf-8"))["scenes"]
+SCENES = json.loads(re.search(r"window\.HISTORY_SCENES = (\[.*\]);", (ROOT / "history/scenes.js").read_text(encoding="utf-8"), re.S).group(1))
+SC_PIDS, SC_TIDS = bhs.js_ids(bhs.POINTS, "HISTORY")
+SC_BIDS, _ = bhs.js_ids(bhs.BATTLES, "HISTORY_BATTLES")
+check("D14 元の表は検査を通る", bhs.check(SC_SRC, SC_PIDS | SC_BIDS, SC_TIDS) == [], str(bhs.check(SC_SRC, SC_PIDS | SC_BIDS, SC_TIDS)[:5]))
+check("D14 scenes.js は元の表から作り直したものと同じ（手で直していない・作り直し忘れが無い）", SCENES == [bhs.expand(s) for s in SC_SRC])
+SK = next(s for s in SCENES if s["id"] == "sekigahara")
+check("D14 関ヶ原：8 場面・25 隊・東軍と西軍", len(SK["steps"]) == 8 and len(SK["units"]) == 25 and {x["name"] for x in SK["sides"]} == {"東軍", "西軍"})
+check("D14 どの場面も全部の隊の場所を持つ", all(set(st["units"]) == {u["id"] for u in SK["units"]} and all(v[0] in SK["places"] for v in st["units"].values()) for st in SK["steps"]))
+_kob = [st["units"]["kobayakawa"] for st in SK["steps"]]
+check("D14 寝返った隊は、その場面から東軍の色になり、そのまま続く", [v[2] for v in _kob] == ["w"] * 4 + ["e"] * 4 and all(v[1] == "turn" for v in _kob[4:]), str(_kob))
+check("D14 討死は次の場面にも続く・交えているは攻める矢印から決める",
+      all(SK["steps"][i]["units"]["otani"][1] == "dead" for i in (5, 6, 7)) and SK["steps"][1]["units"]["ukita"][1] == "fight"
+      and SK["steps"][0]["units"]["ukita"][1] == "")
+check("D14 家康は場面 4 で桃配山から陣場野へ（動きの矢印 1 本）",
+      [m for m in SK["steps"][3]["moves"]] == [{"unit": "ieyasu", "path": ["momokubari", "jinbano"]}])
+check("D14 場面 1 は大垣城・赤坂から関ヶ原へ（16 隊）", len(SK["steps"][0]["moves"]) == 16
+      and {m["path"][0] for m in SK["steps"][0]["moves"]} == {"ogaki", "akasaka"})
+check("D14 島津の退き口は、ゆかりの地を通って白拍子谷へ", SK["steps"][6]["moves"] == [{"unit": "shimazu", "path": ["shimazu", "uto", "shochi", "shimazuzuka", "shirabyoshi"]}])
+check("D14 西軍が崩れたとき、三成らは場所を動かさず伊吹山の向きだけ示す",
+      SK["steps"][5]["moves"] == [] and {t["unit"] for t in SK["steps"][5]["toward"]} == {"mitsunari", "konishi", "ukita"})
+check("D14 陣の場所の出典は https（岐阜県観光公式サイト）か Wikipedia の記事",
+      all((p.get("src") or "").startswith("https://www.kankou-gifu.jp/spot/detail_") or p.get("wiki") for p in SK["places"].values()))
+check("D14 説明は 200 字まで・説が分かれることを書いている", all(len(st["text"]) <= 200 for st in SK["steps"]) and "別の説" in SK["desc"])
+
+
+def sbad(mut):
+    s = json.loads(json.dumps(SC_SRC))
+    mut(s[0])
+    return bhs.check(s, SC_PIDS | SC_BIDS, SC_TIDS)
+
+
+check("D14 異常: 無い場所を書いたら止める", any("無い場所" in e for e in sbad(lambda s: s["steps"][1].setdefault("at", {}).update(ieyasu="nowhere"))))
+check("D14 異常: 無い隊を書いたら止める", any("無い隊" in e for e in sbad(lambda s: s["steps"][1]["attacks"].append(["ieyasu", "nobody"]))))
+check("D14 異常: ありさまの打ち間違いを止める", any("ありさま" in e for e in sbad(lambda s: s["steps"][1].setdefault("status", {}).update(ieyasu="fight"))))
+check("D14 異常: 日本の外の座標を止める", any("日本の外" in e for e in sbad(lambda s: s["places"]["ogaki"].update(lat=0))))
+check("D14 異常: 戦場から遠すぎる座標（打ち間違い）を止める", any("中心から" in e for e in sbad(lambda s: s["places"]["ogaki"].update(lat=36.6))))
+check("D14 異常: 出典の無い場所を止める", any("出典" in e for e in sbad(lambda s: s["places"]["sasao"].pop("src"))))
+check("D14 異常: http の出典を止める", any("https" in e for e in sbad(lambda s: s["sources"].append("http://example.com/"))))
+check("D14 異常: 長すぎる説明を止める", any("字" in e for e in sbad(lambda s: s["steps"][0].update(text="あ" * 201))))
+check("D14 異常: 1 つ目の場面に場所の無い隊を止める", any("1 つ目" in e for e in sbad(lambda s: s["steps"][0]["at"].pop("ieyasu"))))
+check("D14 異常: 地図に無い場所・テーマに付けたら止める", len([e for e in sbad(lambda s: s.update(point="nothing", theme="nothing")) if "無い" in e]) == 2)
+check("D14 異常: 使っていない場所を止める", any("使っていない" in e for e in sbad(lambda s: s["places"].update(extra={"name": "x", "lat": 35.36, "lng": 136.46, "wiki": "x"}))))
+check("D14 異常: id の重なり・軍の数を止める", any("重ならない" in e for e in bhs.check(SC_SRC + SC_SRC, SC_PIDS | SC_BIDS, SC_TIDS))
+      and any("軍は 2 つ" in e for e in sbad(lambda s: s["sides"].append({"id": "x", "name": "x", "color": "#000"}))))
+_mt = bhs.OUT.stat().st_mtime
+_orig_src = bhs.SRC
+bhs.SRC = ROOT / "tools" / "_no_such_scenes.json"
+try:
+    bhs.main([])
+    check("D14 異常: 元の表が無ければ止まる", False)
+except FileNotFoundError:
+    check("D14 異常: 元の表が無ければ止まり、scenes.js を書かない", bhs.OUT.stat().st_mtime == _mt)
+finally:
+    bhs.SRC = _orig_src
 
 with sync_playwright() as p:
     browser = p.chromium.launch()
@@ -1483,6 +1541,130 @@ with sync_playwright() as p:
     sent = "/history/map/" in page.url and page.url.endswith("#p=dejima")
     check("T5 前のアドレス（/history/#p=…）で開くと地図へ送り、その出来事を出す",
           sent and (not LIVE or page.inner_text("#d-title") == "出島"), page.url)
+    page.close()
+
+
+    # ---- S 戦いの布陣と動き（2026-12-23 オーナー要望）----
+    SCN = "?scene=sekigahara&step="
+    UI = "window.HISTORY_SCENES_UI"
+    page = open_page(browser, url=URL + SCN + "1", real_tiles=True, wait=3000)
+    cur = page.evaluate(UI + ".current()")
+    check("S1 ?scene=sekigahara&step=1 で開くと、場面 1 を出す", cur == {"id": "sekigahara", "step": 1, "steps": 8}
+          and page.is_visible("#scene") and page.inner_text("#sc-title") == SK["steps"][0]["title"], str(cur))
+    check("S1 25 隊の印・16 本の動き・出発した場所（大垣城・赤坂）を描く", len(page.evaluate(UI + ".units()")) == 25
+          and page.evaluate(UI + ".lines()").count("sc-move") == 16 and page.evaluate(UI + ".origins()") == 2)
+    check("S1 開いているあいだは、ふつうの点を隠す", page.evaluate("HISTORY_MAP.layers().every((l) => !HISTORY_MAP.map.hasLayer(l))"))
+    check("S1 場面 1 は大垣城まで見える（動きの矢印が入りきる）",
+          page.evaluate("HISTORY_MAP.map.getBounds().contains([35.36197778, 136.61607222]) && HISTORY_MAP.map.getBounds().contains([35.3601263, 136.4505828])"))
+    # 印の箱は Leaflet が absolute で置く。CSS で position を変えると印がずれて並んだ（作っている途中に起きた。2026-12-23）
+    pos = page.evaluate("""[...document.querySelectorAll('.sc-unit')].map((e) => getComputedStyle(e).position)""")
+    check("S1 隊の印は absolute で置かれる（ずれて並ばない）", pos and all(x == "absolute" for x in pos), str(set(pos)))
+    off = page.evaluate("""(() => { const m = HISTORY_MAP.map, out = [];
+        document.querySelectorAll('.sc-unit').forEach((e) => { const r = e.getBoundingClientRect(), c = m.getContainer().getBoundingClientRect();
+          out.push([r.left - c.left + 7, r.top - c.top + 7]); }); return out; })()""")
+    want = page.evaluate("""Object.values(HISTORY_SCENES[0].steps[0].units).map((v) => { const p = HISTORY_SCENES[0].places[v[0]];
+        const q = HISTORY_MAP.map.latLngToContainerPoint([p.lat, p.lng]); return [q.x, q.y]; })""")
+    # 同じ場所に重なった隊は名前を縦にずらすので、横の位置と、一番上の印の縦の位置で比べる
+    check("S1 印は陣の場所に出る（地図の上の位置が座標と 2px 以内）",
+          len(off) == len(want) and sum(1 for a, b in zip(sorted(off), sorted(want)) if abs(a[0] - b[0]) <= 2) == len(want), str(off[:3]) + str(want[:3]))
+    check("S1 エラーが無い", not page.errors, str(page.errors))
+    shot(page, "scene_sekigahara_1")
+    page.click("#sc-next")
+    page.wait_for_timeout(300)
+    check("S2 次へで場面 2・アドレスも step=2・番号のボタンも 2", page.evaluate(UI + ".current().step") == 2 and "step=2" in page.url
+          and page.get_attribute("#sc-dots li:nth-child(2) button", "aria-current") == "true" and not page.is_disabled("#sc-prev"))
+    check("S2 場面 2 は攻める矢印 6 本（動きは無い）", page.evaluate(UI + ".lines()").count("sc-attack") == 6 and "sc-move" not in page.evaluate(UI + ".lines()"))
+    shot(page, "scene_sekigahara_2")
+    page.click("#sc-dots li:nth-child(5) button")
+    page.wait_for_timeout(300)
+    check("S3 番号を押すとその場面（小早川の寝返り）", page.inner_text("#sc-title") == "小早川秀秋の寝返り" and page.locator(".sc-unit.turned").count() == 2)
+    page.hover(".sc-unit.turned >> nth=0", force=True)
+    page.wait_for_timeout(300)
+    check("S3 寝返った隊の札に「西軍から寝返り」", "西軍から寝返り" in page.inner_text(".sc-tip"), page.inner_text(".sc-tip") if page.locator(".sc-tip").count() else "")
+    shot(page, "scene_sekigahara_5")
+    page.click("#sc-next")
+    page.wait_for_timeout(300)
+    check("S4 場面 6：三成らは伊吹山の向きの矢印 3 本・討死の印", page.evaluate(UI + ".lines()").count("sc-toward") == 3
+          and page.locator(".sc-unit.st-dead").count() == 3)
+    page.focus("#sc-title")
+    page.keyboard.press("ArrowRight")
+    page.wait_for_timeout(300)
+    check("S5 右の矢印キーで次の場面（島津の退き口・動き 1 本）", page.evaluate(UI + ".current().step") == 7 and page.evaluate(UI + ".lines()").count("sc-move") == 1)
+    shot(page, "scene_sekigahara_7")
+    page.click("#sc-next")
+    page.wait_for_timeout(300)
+    check("S5 最後の場面は「東軍の勝ち」で、次へは押せない", "東軍の勝ち" in page.inner_text("#sc-title") and page.is_disabled("#sc-next"))
+    page.click("#sc-close")
+    page.wait_for_timeout(300)
+    check("S6 × で閉じると、ふつうの点に戻り、アドレスから scene が消える", page.is_hidden("#scene") and page.evaluate(UI + ".current()") is None
+          and "scene=" not in page.url and page.evaluate("HISTORY_MAP.map.hasLayer(HISTORY_MAP.cluster)") and page.evaluate("HISTORY_MAP.shownMarkers()") == len(POINTS + CASTLES + BATTLES))
+    check("S6 エラーが無い", not page.errors, str(page.errors))
+    page.close()
+
+    # 入口：説明の吹き出し・テーマ・探し方の案内
+    page = open_page(browser, "#p=sekigahara")
+    check("S7 関ヶ原の戦いの説明に「布陣と動きを見る」", page.is_visible("#d-scene"))
+    page.click("#d-scene")
+    page.wait_for_timeout(300)
+    check("S7 押すと場面 1 から開き、説明の吹き出しは閉じる", page.evaluate(UI + ".current()") == {"id": "sekigahara", "step": 1, "steps": 8}
+          and page.locator(".hist-pop").count() == 0)
+    page.click("#list button >> nth=0") if page.locator("#list button").count() else None
+    page.wait_for_timeout(300)
+    check("S7 開いたまま一覧の場所を選ぶと、布陣と動きを閉じる", page.evaluate(UI + ".current()") is None)
+    page.close()
+    page = open_page(browser, "#p=honnoji")
+    check("S7 場面の無い場所の説明には出さない", page.is_hidden("#d-scene"))
+    page.close()
+    page = open_page(browser, url=URL + "?theme=sekigahara")
+    check("S8 テーマ「関ヶ原の戦い」の見出しに「関ヶ原の布陣と動きを見る」", page.is_visible("#person-scene") and page.inner_text("#person-scene") == "関ヶ原の布陣と動きを見る")
+    page.click("#person-scene")
+    page.wait_for_timeout(300)
+    check("S8 押すと開き、アドレスに theme と scene が並ぶ", page.evaluate(UI + ".current().step") == 1 and "scene=sekigahara" in page.url)
+    page.close()
+    page = open_page(browser, url=URL + "?theme=boshin")
+    check("S8 場面の無いテーマには出さない", page.is_hidden("#person-scene"))
+    page.close()
+    # 案内は検索欄が空のときだけ開く（テーマで開いたページは欄に名前が入っている）
+    page = open_page(browser)
+    page.click("#q")
+    page.wait_for_timeout(200)
+    check("S9 探し方の案内に「布陣と動き」の行", page.is_visible("#g-scenes-row") and page.inner_text("#g-scenes") == "関ヶ原の戦い")
+    page.click("#g-scenes button")
+    page.wait_for_timeout(300)
+    check("S9 押すと案内を閉じて開く", page.is_hidden("#guide") and page.evaluate(UI + ".current().id") == "sekigahara")
+    page.close()
+
+    # スマホ
+    page = open_page(browser, url=URL + SCN + "2", viewport=(390, 844), real_tiles=True, wait=3000)
+    box = page.locator("#scene").bounding_box()
+    mb = page.locator("#mapbox").bounding_box()
+    check("S10 スマホ 390px：説明の枠は画面に入りきり、地図は高くなる", box["x"] >= 0 and box["x"] + box["width"] <= 390 and box["y"] + box["height"] <= mb["y"] + mb["height"]
+          and mb["height"] > 844 * 0.7 and page.evaluate("document.documentElement.scrollWidth") <= 390, f"{box} {mb}")
+    vis_units = page.evaluate("""(() => { const s = document.getElementById('scene').getBoundingClientRect(), m = HISTORY_MAP.map.getContainer().getBoundingClientRect();
+        return [...document.querySelectorAll('.sc-unit.st-fight')].filter((e) => { const r = e.getBoundingClientRect();
+          return r.top >= m.top && r.bottom <= s.top && r.left >= m.left && r.right <= m.right; }).length; })()""")
+    check("S10 スマホ：場面 2 で戦っている隊は、説明の枠に隠れずに見える", vis_units == page.locator(".sc-unit.st-fight").count(), str(vis_units))
+    shot(page, "scene_sekigahara_sp_2")
+    page.close()
+
+    # 異常
+    page = open_page(browser, url=URL + "?scene=nothing&step=3")
+    check("S11 異常: 無い場面の名前は開かず、アドレスから消す", page.evaluate(UI + ".current()") is None and "scene=" not in page.url and not page.errors, page.url)
+    page.close()
+    for q, want_step in (("99", 8), ("abc", 1), ("0", 1), ("-3", 1)):
+        page = open_page(browser, url=URL + SCN + q, wait=1200)
+        check(f"S11 異常: step={q} は {want_step} に丸める", page.evaluate(UI + ".current().step") == want_step and not page.errors, str(page.errors))
+        page.close()
+    page = open_page(browser, "#p=sekigahara", route=[("**/history/scenes.js", lambda r: r.abort())])
+    check("S12 異常: 場面のデータが読めなくても、地図はふだんどおり（入口を出さない・エラー無し）",
+          page.is_hidden("#d-scene") and page.is_hidden("#g-scenes-row") and vis(page) and not page.errors, str(page.errors))
+    page.close()
+    # H11 と同じく CDN をまとめて止める（Leaflet だけ止めると、数字の丸の部品が L を探して落ちる。部品どうしの話で、ページの不具合ではない）
+    page = open_page(browser, url=URL + SCN + "3", route=[("**/cdnjs.cloudflare.com/**", lambda r: r.abort())])
+    check("S13 異常: 地図の部品が読めなくても、場面の説明は読め、前・次で送れる",
+          page.is_visible("#scene") and page.inner_text("#sc-title") == SK["steps"][2]["title"] and not page.errors, str(page.errors))
+    page.click("#sc-next")
+    check("S13 異常: 地図なしでも次の場面へ", page.inner_text("#sc-title") == SK["steps"][3]["title"])
     page.close()
 
     # ---- H13 リンクは日本語トップのボタンだけ・サイトマップに入れる（2026-12-22 オーナーの依頼で変えた。前は「リンク無し・サイトマップに入れない」） ----

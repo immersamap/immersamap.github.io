@@ -446,3 +446,53 @@ flowchart LR
 
 - 作る道具は手で動かすものなので、cron・常駐は無い
 - 問い合わせは 40〜50 件ずつまとめ、2 秒あけて送る（Wikimedia の決まり）。User-Agent に連絡先（サイトの URL）を書く
+
+
+## 15. 戦いの布陣と動き（2026-12-23）
+
+```mermaid
+flowchart LR
+  J["tools/history_scenes.json<br>（手で書く：場所・隊・場面）"] --> B["tools/build_history_scenes.py<br>検査 → 場面ごとに全部の隊を引き継ぐ"]
+  P["history/points.js・battles.js"] -.id とテーマを確かめる.-> B
+  B --> S["history/scenes.js<br>window.HISTORY_SCENES"]
+  S --> U["history/map/scenes.js<br>描く・送る"]
+  H["history/map/history.js"] -- "hist:select・hist:theme の知らせ<br>HISTORY_MAP（map・select・layers）" --> U
+```
+
+| 部品 | 役目 |
+|---|---|
+| `tools/history_scenes.json` | 場面の組（id・名前・日付・説明・出典・2 つの軍・場所・隊・場面）。場面は `time`・`title`・`text`（200 字まで）と、変わったところだけ：`at`（場所）・`from`（矢印の出発点）・`via`（通った所）・`status`（idle 動かない・turn 寝返り・rout 敗走・dead 討死・gone 退いた）・`attacks`（攻める矢印）・`toward`（その場から向きだけ）・`view`（合わせる範囲に足す場所） |
+| `tools/build_history_scenes.py` | 検査（無い場所・隊・ありさま、日本の外・戦場の中心から 60 km 超、出典の無い場所・http、長すぎる文、1 つ目の場面に場所の無い隊、地図に無い場所・テーマ、使っていない場所、id の重なり、軍が 2 つでない）。1 つでもあれば書かずに終了コード 1。通れば場面ごとに全部の隊の `[場所, ありさま, 軍]` を書き出す。寝返ったら軍を相手に替え、idle・turn・rout・dead・gone は次の場面に引き継ぐ。fight は攻める矢印の両端から決める |
+| `history/map/scenes.js` | 入口のボタン（説明・テーマ・案内）、開く・閉じる、場面を描く、アドレス `?scene=&step=` |
+
+```mermaid
+sequenceDiagram
+  participant 人
+  participant S as scenes.js
+  participant H as history.js
+  participant M as 地図（Leaflet）
+  人->>S: 「布陣と動きを見る」
+  S->>H: select(null)（吹き出しを閉じる）
+  S->>M: ふつうの点の層を外し、場面の層を足す
+  S->>M: 場面 1 の動き・攻め・隊を描き、枠に隠れない所へ合わせる
+  人->>S: 次へ（ボタン・番号・→ キー）
+  S->>M: 描き直す（見えていなければ合わせる）
+  人->>S: × ／ 一覧で場所を選ぶ
+  S->>M: 場面の層を外し、ふつうの点の層を戻す
+```
+
+- 同じ場所の隊は、印を縦に 18px ずつずらして重ねない
+- 名前はズーム 14 以上で印の横に出す。引いたときは印に載せる（押す）と札が出る
+- 攻める矢印は、印に重ならないよう両端を 12px 縮める（ズームを変えたら描き直す）
+- 隊の印の箱（`.leaflet-marker-icon`）の `position` を CSS で変えない（relative にすると印が流れて並び、ずれた。作っている途中に起きた）
+- `history.js` は絞り込みのたびにアドレスを作り直すので、`?scene=`・`?step=` は残す
+
+異常系：
+
+| 起きること | 対処 | テスト |
+|---|---|---|
+| 場面のデータ（scenes.js）が来ない | 入口のボタン・案内の行を出さない。地図はふだんどおり | S12 |
+| 地図の部品（Leaflet）が来ない | 枠の文と前・次は使える（描くところだけ飛ばす） | S13 |
+| `?scene=` が無い名前 | 開かず、アドレスから消す | S11 |
+| `?step=` が範囲の外・数でない | 1〜最後に丸める | S11 |
+| 表の間違い | 作る道具が止める（上の検査） | D14 |

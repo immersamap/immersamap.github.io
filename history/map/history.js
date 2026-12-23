@@ -424,6 +424,9 @@
     if (fy != null) ps.set('from', fy);
     if (ty != null) ps.set('to', ty);
     if (state.q) ps.set('q', state.q);
+    // 布陣と動き（scenes.js）を開いているときの ?scene=・?step= は消さない
+    const now = new URLSearchParams(location.search);
+    ['scene', 'step'].forEach((k) => { if (now.has(k)) ps.set(k, now.get(k)); });
     const qs = ps.toString().replace(/%2C/g, ',');
     history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
   }
@@ -617,6 +620,7 @@
       });
     }
     $('person').hidden = !who && !th;
+    document.dispatchEvent(new CustomEvent('hist:theme', { detail: { id: th ? th.id : null } }));
     drawTrips(th ? th.trips.map((n) => TRIPS.find((t) => t.name === n)).filter(Boolean) : who ? TRIPS.filter((t) => t.person === who.name) : []);
     if (th) {
       $('person-title').textContent = th.name + '（' + th.years + '）' + visible.length.toLocaleString('ja-JP') + ' か所';
@@ -783,6 +787,8 @@
       }
     }
     history.replaceState(null, '', location.pathname + location.search + '#p=' + p.id);
+    // 布陣と動き（scenes.js）が、この場所に場面があるかで「布陣と動きを見る」を出す
+    document.dispatchEvent(new CustomEvent('hist:select', { detail: { id: p.id } }));
     // 地図が無いときは、説明は欄のいちばん上に出るので、そこまで戻す
     if (!map && opt.from === 'list') $('panel').scrollTo({ top: 0 });
   }
@@ -900,6 +906,7 @@
     trips: () => tripShown.map((x) => ({ name: x.t.name, ids: x.stops.map((p) => p.id) })),
     tripArrows: () => (tripLayer ? tripLayer.getLayers().length : 0),
     looseMarkers: () => (loose ? loose.getLayers().length : 0),
+    layers: () => [cluster, loose, tripLayer].filter(Boolean),
     themes: () => THEMES.map((t) => ({ id: t.id, name: t.name, ids: t.ids })),
     showGuide,
   };
