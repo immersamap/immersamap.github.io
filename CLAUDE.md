@@ -10,7 +10,7 @@
 | 物語追体験（制作途中。`_config.yml` で配信から外してあり、公開サイトでは 404） | `/okunohosomichi/`, `/ryoma/` |
 | 海外の空中写真・古地図（試作の表示のまま公開） | `/overseas/`, `/en/overseas/`（JS・CSS は `overseas/` に1つ。写真を残す Service Worker `overseas/sw.js`・`en/overseas/sw.js`） |
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
-| アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`（`tools/build_state_pages.py` で作る。手で直さない） |
+| アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`・`washington-dc/`（`tools/build_state_pages.py` で作る。手で直さない） |
 | 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
 
 - 公開URL: https://immersamap.github.io/
@@ -75,6 +75,7 @@
 - **海外ページの写真を fetch で読む層（`blankBytes`）は、配信元の CORS が毎回付くか確かめる。** ニュージャージー州の配信は2回目から `Access-Control-Allow-Origin` を付けずに返し、同じタイルが毎回断られた。付かない配信は `blankBytes` を持たせず画像として読む（2026-12-10。調査 9 章）
 - 海外ページの Service Worker（`overseas/sw.js`）が受け持つのはアメリカの3ホストだけ。中身の形を変えたら `CACHE` の版を上げる。テストは https が要るのでマージ前は `overseas_photo_cache_check.py --local`（設計 `docs/design/overseas_photo_cache.md`。2026-12-10）
 - 海外に州・国を足すときに直す所：`overseas/overseas.js`（範囲の線・年・出典・旗の街）、`overseas/lost.js` の `FILE_OF`、`tools/build_lost_places_overseas.py`（同じ線。流し直す）、`tools/build_state_pages.py`（流し直す）、日英の海外ページの州のリンクと「◯州」の文、英語トップの注記、`sitemap.xml`。隣の州と線が重なるときは、判定の順（`USA` の並び）で決まる（ウェスタリーがコネチカット州になった。2026-12-24）
+- 海外の写真の層の種類は 3 つ：作り置きのタイル（`tile`）、WMS（`wms`）、ArcGIS の ImageServer にその場で絵を作らせる（`image`。ワシントン D.C.）。`image` を足したら `overseas/lost.js` の `probeUrl` も同じ式で頼めるか確かめる。写真の無い所が黒で返る配信は `noData` で透明にしてもらう（2026-12-24）
 - 海外の写真は、配信元に作り置きのタイル（ArcGIS の `/tile/{z}/{y}/{x}`）があればそれを使う。WMS は毎回絵を作らせるので遅く（1枚 1〜3秒）、ブラウザにも残らない（2026-12-10。調査 9.1）
 - **検索の候補（打つたびの問い合わせ）に Nominatim を使わない**（利用規約で禁止）。候補は Photon、Nominatim は Enter のときだけ。入力が変わったら前の問い合わせをすぐ取り消す（前の言葉の候補が遅れて出た。2026-12-07）
 

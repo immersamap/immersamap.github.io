@@ -756,8 +756,8 @@ with sync_playwright() as p:
                 pop = page.locator("#flag-pop").bounding_box()
                 ub = page.locator("#flagbar [data-flag=us]").bounding_box()
                 items = page.locator("#flag-pop").get_by_role("menuitem").count()
-                check(f"F3 {tag}: アメリカの旗で街の一覧（6つ。ロードアイランドの 2 つを 2026-12-24 に足した）が旗の下に出て、画面に収まる",
-                      page.is_visible("#flag-pop") and items == 6 and pop["y"] >= ub["y"] + ub["height"] and pop["x"] >= 0
+                check(f"F3 {tag}: アメリカの旗で街の一覧（7つ。ロードアイランドの 2 つとワシントン D.C. を 2026-12-24 に足した）が旗の下に出て、画面に収まる",
+                      page.is_visible("#flag-pop") and items == 7 and pop["y"] >= ub["y"] + ub["height"] and pop["x"] >= 0
                       and pop["x"] + pop["width"] <= w and page.get_attribute("#flagbar [data-flag=us]", "aria-expanded") == "true", f"{items} {pop} {ub}")
                 check(f"F3 {tag}: 一覧を開いても年のバーは動かない（重ねて出す）", page.locator("#era").bounding_box() == era_before)
                 shot(page, f"flagbar_{'en' if en else 'ja'}_us")
@@ -828,7 +828,7 @@ with sync_playwright() as p:
     page = new_page(browser)
     ids = page.evaluate("window.__overseasApi.countries.map(c => c.id)")
     # ロードアイランド州は 2026-12-24（オーナーの依頼「他の海外の過去の航空写真」で州を足した）
-    check("U2 本番のページにアメリカ4州が出る", {"us_de", "us_nj", "us_ct", "us_ri"} <= set(ids), ",".join(ids))
+    check("U2 本番のページにアメリカ4州とワシントン D.C. が出る", {"us_de", "us_nj", "us_ct", "us_ri", "us_dc"} <= set(ids), ",".join(ids))
     page.close()
 
     URL_TEST_JA, URL_TEST_EN = URL_JA, URL_EN   # 本番のページで確かめる（前は確認用ページ）
@@ -844,10 +844,14 @@ with sync_playwright() as p:
                                  ("ニューヘイブン", 41.308, -72.925, "us_ct"), ("ミスティック", 41.354, -71.966, "us_ct"),
                                  ("プロビデンス", 41.824, -71.4128, "us_ri"), ("ニューポート", 41.4901, -71.3128, "us_ri"),
                                  ("ウェスタリー", 41.3776, -71.8273, "us_ri"), ("ブロック島", 41.172, -71.558, "us_ri"),
-                                 ("フォールリバー（マサチューセッツ州）", 41.70, -71.155, None), ("マンハッタン", 40.758, -73.985, None),
+                                 ("フォールリバー（マサチューセッツ州）", 41.70, -71.155, None),
+                                 ("連邦議会議事堂", 38.8899, -77.0091, "us_dc"), ("ジョージタウン", 38.9076, -77.065, "us_dc"),
+                                 ("アナコスティア", 38.864, -76.987, "us_dc"), ("ペンタゴン（バージニア州）", 38.871, -77.056, None),
+                                 ("シルバースプリング（メリーランド州）", 39.0, -77.02, None), ("マンハッタン", 40.758, -73.985, None),
                                  ("スタテン島", 40.58, -74.15, None), ("フィラデルフィア", 39.952, -75.165, None),
                                  ("ボルチモア", 39.29, -76.61, None)]:
-        page.evaluate(f"window.__overseasMap.setView([{lat}, {lon}], 13)")
+        # 近い点どうし（D.C. の中と川向こう）は Leaflet が滑らかに動かすので、動き終わる前に読んでしまう。animate を切る（2026-12-24）
+        page.evaluate(f"window.__overseasMap.setView([{lat}, {lon}], 13, {{ animate:false }})")
         got = st(page)["country"]
         check(f"U3 {name} は {want or '対象外'}", got == want, str(got))
     # 場所ごとに、写る年は読めて（範囲外の年は「写真なし」で、読み込みの失敗にはならない）
@@ -859,7 +863,9 @@ with sync_playwright() as p:
             ("ハートフォード", "us_ct", ["ct_1934", "ct_1990", "ct_2004", "ct_2012", "ct_2016", "ct_2019", "ct_current"]),
             ("プロビデンス", "us_ri", ["ri_1939", "ri_1951", "ri_1962", "ri_1972", "ri_1981", "ri_1985", "ri_1988", "ri_1997",
                                              "ri_2008", "ri_2011", "ri_2014", "ri_2018", "ri_current"]),
-            ("ニューポート", "us_ri", ["ri_1939", "ri_1972", "ri_current"])]
+            ("ニューポート", "us_ri", ["ri_1939", "ri_1972", "ri_current"]),
+            ("ワシントン D.C.", "us_dc", ["dc_1927", "dc_1995", "dc_1999", "dc_2002", "dc_2005", "dc_2009", "dc_2013", "dc_2015",
+                                                "dc_2017", "dc_2019", "dc_2021", "dc_2023", "dc_current"])]
     for place, cid, layers in plan:
         go(page, place)
         s = st(page)
@@ -869,10 +875,10 @@ with sync_playwright() as p:
             pick(page, lid)
             t = wait_tiles(page, 40000)
             check(f"U4 {place} の {lid} が読める", t["ok"] > 0 and t["err"] == 0 and t["blank"] < t["ok"], str(t))
-            if lid in ("de_1937", "de_1954", "nj_1930", "nj_1920", "ct_1934", "ri_1939", "ri_1985") and place != "ニューポート":
+            if lid in ("de_1937", "de_1954", "nj_1930", "nj_1920", "ct_1934", "ri_1939", "ri_1985", "dc_1927", "dc_1995") and place != "ニューポート":
                 shot(page, "us_" + lid)
         src = page.inner_text("#src-layer")
-        want_src = {"us_de": "Delaware FirstMap", "us_nj": "Office of GIS", "us_ct": "MAGIC", "us_ri": "RIGIS"}[cid]
+        want_src = {"us_de": "Delaware FirstMap", "us_nj": "Office of GIS", "us_ct": "MAGIC", "us_ri": "RIGIS", "us_dc": "Open Data DC"}[cid]
         check(f"U5 {place} の出典に {want_src}", want_src in src, src[:120])
     # ニューヨーク市（州の外）で写真が無いことを、読み込みの失敗ではなく「写真なし」と伝える
     go(page, "ジャージーシティ")
@@ -897,6 +903,44 @@ with sync_playwright() as p:
     pick(page, "ct_1934")
     wait_tiles(page, 40000)
     check("U10 WMS のまま使う年（コネチカット 1934年）は 512px で頼む", sizes and all("width=512" in u for u in sizes), f"{len(sizes)}")
+    # ワシントン D.C.（2026-12-24）は、頼んだ四角の絵をその場で作ってもらう（ArcGIS の exportImage）。512px・EPSG:3857 で頼む
+    go(page, "ワシントン D.C.")
+    dc = []
+    page.on("request", lambda r: dc.append(r.url) if "imagery.dcgis.dc.gov" in r.url else None)
+    pick(page, "dc_1927")
+    t = wait_tiles(page, 40000)
+    u27 = [u for u in dc if "Ortho_1927" in u]
+    check("U11 ワシントン D.C. 1927年は exportImage を 512px・EPSG:3857 で頼み、写真の無い所を透明にしてもらう（noData）",
+          u27 and all("/ImageServer/exportImage?" in u and "size=512,512" in u and "bboxSR=3857" in u and "imageSR=3857" in u
+                      and "noData=0" in u for u in u27) and t["ok"] > 0 and t["err"] == 0, f"{len(u27)} {t} {u27[:1]}")
+    def box(u):
+        b = [float(v) for v in u.split("bbox=")[1].split("&")[0].split(",")]
+        return b
+    sq = [box(u) for u in u27]
+    check("U11 頼む四角は正方形で、連邦議会議事堂（-8572400, 4705900 付近）を含むものがある",
+          all(abs((b[2] - b[0]) - (b[3] - b[1])) < 0.01 for b in sq)
+          and any(b[0] <= -8572410 <= b[2] and b[1] <= 4705870 <= b[3] for b in sq), str(sq[:2]))
+    del dc[:]
+    pick(page, "dc_2013")
+    t = wait_tiles(page, 40000)
+    check("U11 ほかの年は noData を付けない", dc and all("Ortho_2013" in u and "noData" not in u for u in dc) and t["ok"] > 0, f"{len(dc)} {t}")
+    # 異常系：範囲の外（メリーランド州側）は透明な小さい PNG。「写真なし」と数えて失敗にしない
+    # 北の角（州の線の中で、写真はメリーランド州側が無い）。線のすぐ内側なので、画面の外側のタイルは透明で返る
+    page.evaluate("window.__overseasMap.setView([38.9925, -77.0405], 16, { animate:false })")
+    t = wait_tiles(page, 40000)
+    check("U11 範囲の外の絵（透明な小さい PNG）は「写真なし」で、読み込みの失敗にしない", t["err"] == 0 and t["ok"] + t["blank"] > 0, str(t))
+    # 異常系：配信元が 500 を返したら 1 回だけ頼み直し、それでもだめなら読み込みの失敗と伝える
+    hits = []
+    def fail(route):
+        hits.append(route.request.url)
+        route.fulfill(status=500, body="x", headers={"Access-Control-Allow-Origin": "*"})
+    page.route("**/Ortho_1999/ImageServer/exportImage*", fail)
+    go(page, "ワシントン D.C.")
+    pick(page, "dc_1999")
+    t = wait_tiles(page, 40000)
+    check("U11 配信元が 500 のとき、同じ絵を 1 回だけ頼み直し、読み込みの失敗と数える",
+          t["ok"] == 0 and t["err"] > 0 and hits and max(hits.count(u) for u in set(hits)) == 2, f"{t} {len(hits)} {len(set(hits))}")
+    page.unroute("**/Ortho_1999/ImageServer/exportImage*")
     check("U7 画面のエラーなし", not page.errors, "; ".join(page.errors[:3]))
     page.close()
 

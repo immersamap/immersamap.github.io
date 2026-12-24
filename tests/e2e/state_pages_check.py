@@ -23,7 +23,8 @@ BASE = args[0] if args else ROOT.as_uri() + "/"
 LIVE = BASE.startswith("http")
 SITE = "https://immersamap.github.io/"
 STATES = {"delaware": ("Delaware", "us_de", "de"), "new-jersey": ("New Jersey", "us_nj", "nj"), "connecticut": ("Connecticut", "us_ct", "ct"),
-          "rhode-island": ("Rhode Island", "us_ri", "ri")}   # ロードアイランドは 2026-12-24
+          "rhode-island": ("Rhode Island", "us_ri", "ri"),
+          "washington-dc": ("Washington, D.C.", "us_dc", "dc")}   # ロードアイランドは 2026-12-24
 JA = re.compile(r"[぀-ヿ一-鿿]")
 
 results = []
