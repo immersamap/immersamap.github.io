@@ -1,4 +1,4 @@
-"""アメリカ3州の紹介ページ（英語）を作る。/en/overseas/<州>/index.html
+"""アメリカの州（4州。ロードアイランドは 2026-12-24）の紹介ページ（英語）を作る。/en/overseas/<州>/index.html
 
 検索で「1930 aerial photos New Jersey」のように探す人に、見られる年・街・出典を文章で読ませ、地図のその場所へ案内する。
 地図（/en/overseas/）は JavaScript で中身を作るので、検索エンジンが読める文章がほとんど無い（2026-12-13 オーナー確認で作成）。
@@ -84,6 +84,33 @@ STATES = {
         "source": ("CT ECO (University of Connecticut)", "https://cteco.uconn.edu/",
                    "The 1934 photos were scanned and mosaicked by UConn MAGIC from originals at the Connecticut State Library."),
         "note": "The 1934 photos cover the whole state, so you can start from any town.",
+    },
+    # 2026-12-24。年は overseas.js の us_ri と同じ（1951 は 1951〜52年の層）
+    "rhode-island": {
+        "name": "Rhode Island", "abbr": "RI", "first": 1939, "last": 2020, "start_year": 1939,
+        "years": [
+            (1939, "Black & white", "Statewide"),
+            (1951, "Black & white", "Statewide (flown 1951–52)"),
+            (1962, "Black & white", "Statewide"),
+            (1972, "Black & white", "Statewide"),
+            (1981, "Black & white", "Statewide"),
+            (1985, "Infrared (colors differ)", "Statewide"),
+            (1988, "Black & white", "Statewide"),
+            (1997, "Black & white", "Statewide"),
+            (2008, "Color", "Statewide"),
+            (2011, "Color", "Statewide"),
+            (2014, "Color", "Statewide"),
+            (2018, "Color", "Statewide"),
+            (2020, "Color", "Statewide (latest)"),
+        ],
+        "towns": [
+            ("Providence", 41.8240, -71.4128), ("Newport", 41.4901, -71.3128), ("Pawtucket", 41.8787, -71.3826),
+            ("Warwick", 41.7001, -71.4162), ("Woonsocket", 42.0029, -71.5148), ("Westerly", 41.3776, -71.8273),
+            ("Block Island", 41.1720, -71.5580),
+        ],
+        "source": ("RIGIS and the University of Rhode Island Environmental Data Center", "https://www.rigis.org/",
+                   "The 1939–1988 photos were scanned from originals held by the Rhode Island Statewide Planning Program. Licensed under CC BY 4.0."),
+        "note": "Every year covers the whole state, including Block Island, so you can start from any town.",
     },
 }
 

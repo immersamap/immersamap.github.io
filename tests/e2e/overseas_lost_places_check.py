@@ -33,7 +33,7 @@ CITIES = {
     "fr": ("パリ", 48.8566, 2.3522), "es": ("マドリード", 40.4169, -3.7035), "us": ("ウィルミントン", 39.7400, -75.5500),
 }
 FILE_OF = {"jp": "jp", "tpe": "tw", "tw": "tw", "ch": "ch", "wien": "wien", "berlin": "berlin", "nrw": "nrw", "ruhr": "nrw",
-           "vl": "vl", "fr": "fr", "es": "es", "cat": "es", "eus": "es", "us_de": "us", "us_nj": "us", "us_ct": "us"}
+           "vl": "vl", "fr": "fr", "es": "es", "cat": "es", "eus": "es", "us_de": "us", "us_nj": "us", "us_ct": "us", "us_ri": "us"}
 SPORTPALAST = "Q686156"   # ベルリン・スポーツ宮殿（1910〜1973年）
 KORAKUEN = "Q473519"      # 後楽園球場（1937〜1987年）
 CHECKPOINT = "Q68689"     # チェックポイント・チャーリー（1961〜1990年）
@@ -447,10 +447,11 @@ with sync_playwright() as p:
         .map(x => x.name)""")
     raw = page.evaluate("window.LOST_PLACES_OV.us.items.length")
     check("O15 どの点もページの州の線の中（ツールの線とページの線が同じ）", not outside and raw == len(us_items), f"{raw} {len(us_items)} {outside[:5]}")
-    check("O15 3州ともに点がある", {"us_de", "us_nj", "us_ct"} <= {i["region"] for i in us_items},
+    check("O15 4州ともに点がある（ロードアイランドは 2026-12-24）", {"us_de", "us_nj", "us_ct", "us_ri"} <= {i["region"] for i in us_items},
           str(sorted({i["region"] for i in us_items})))
     check("O15 なくなった年は 1920年より後（いちばん古い写真）", all(i["end"] > 1920 for i in us_items))
-    for name, lat, lng in [("ウィルミントン", 39.7400, -75.5500), ("ジャージーシティ", 40.7178, -74.0350), ("ハートフォード", 41.7640, -72.6830)]:
+    for name, lat, lng in [("ウィルミントン", 39.7400, -75.5500), ("ジャージーシティ", 40.7178, -74.0350), ("ハートフォード", 41.7640, -72.6830),
+                           ("プロビデンス", 41.8240, -71.4128)]:
         goto_view(page, lat, lng, 12)
         out = page.evaluate(f"""(async () => {{
           const all = window.__lostOv().items().filter(x => x.region.startsWith('us_'))
