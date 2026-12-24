@@ -21,7 +21,8 @@
 - **`main` への push・マージは、そのまま本番公開**（Pages が `main` を直接配信）。「試しに」の push も即公開になる
 - **サイトのファイルはリポジトリ直下から動かさない。** 共通ルールの `src/` 分離は適用しない。HTML・画像・`*.sql` を移すと公開URLが404になり、共有済みリンクも壊れる。ドキュメントは `docs/`（`_config.yml` の `exclude` で非配信）
 - 非公開にしたいファイルは `_config.yml` の `exclude` に足す。ただし Public なので**配信されないだけで、GitHub 上では誰でも読める**。秘密の値を置かない
-- **`historical_maps_setup.sql` を本番に流し直さない。** insert/update/delete を `true` で許す古いポリシーが残っていて、流すと全開放に戻る。本番の Supabase は閲覧のみ（2026-10-19 ユーザー確認）
+- **`historical_maps_setup.sql`・`schema_v2.sql` を本番に流し直さない。** 前のファイルは insert/update/delete を `true` で許す古いポリシーが残っていて、流すと全開放に戻る。後のファイルはレビュー・購入の表に誰でも書き込めるポリシーを作る。本番の Supabase は閲覧のみ（2026-10-19 ユーザー確認。`schema_v2.sql` は 2026-12-24）
+- **書き込み用の編集ページ（`create.html`・`map-editor.html`・`polygon-editor.html`）は配信しない**（`_config.yml` の `exclude`。2026-12-24 オーナー承認）。`robots.txt` の Disallow で隠さない（場所を教えるだけ）。画面に「権限を開く SQL を流して」と書かない
 - 各HTMLの `sb_publishable_...` は公開前提の鍵で、漏洩ではない。守りは RLS ポリシー側
 
 ## オーナーが決めたこと
