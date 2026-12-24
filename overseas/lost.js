@@ -180,7 +180,8 @@
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.layer = e.id;
-      b.textContent = api.tr(e.name).replace(/年$/, '');
+      // 英語のページでは英語の年の名前（「1928年頃」でなく「c. 1928」。2026-12-24）
+      b.textContent = EN ? api.eraName(e) : api.tr(e.name).replace(/年$/, '');
       b.title = api.tr(e.sub) || '';
       b.classList.toggle('on', now.kind === 'photo' && now.era && now.era.id === e.id);
       b.addEventListener('click', () => showOn(p, e.id, box));
@@ -261,7 +262,9 @@
       const keep = p.qid === lost.forcedQid || p.qid === lost.openQid;
       if (!keep && !passes(p, era)) continue;
       if (bounds && !keep && !bounds.contains([p.lat, p.lng])) continue;
-      want.set(p.qid, useIcon ? pinOf(p) : dotOf(p));
+      // 説明を開いている印は、丸と絵の印の切り替わり（ズーム 13）でも取り替えない（取り替えると説明が閉じた。2026-12-24）
+      const open = p.qid === lost.openQid && lost.shown.get(p.qid);
+      want.set(p.qid, open || (useIcon ? pinOf(p) : dotOf(p)));
     }
     for (const [qid, mk] of lost.shown) {
       if (want.get(qid) !== mk) { lost.layer.removeLayer(mk); lost.shown.delete(qid); }
@@ -275,7 +278,7 @@
   function updatePanel(era) {
     const c = api.current();
     $('lost-era-note').textContent = era
-      ? T(`いま：${api.tr(c.era.name)}の写真に建っていたもの`, `Now: places standing in the ${api.tr(c.era.name)} photos`)
+      ? T(`いま：${api.tr(c.era.name)}の写真に建っていたもの`, `Now: places standing in the ${api.eraName(c.era)} photos`)
       : T('昔の空中写真を選んでいるときに効きます', 'Works while an old aerial photo is selected');
     const file = c.country && FILE_OF[c.country.id];
     const counts = {};
@@ -346,9 +349,11 @@
     const changed = id !== lost.region;
     lost.region = id;
     if (!lost.master && $('lost-panel').hidden) return;
-    if (!changed && !force) return;
     const file = id && FILE_OF[id];
-    if (file && lost.files[file] === 'failed') delete lost.files[file];
+    // 読めなかったときは、同じ地域の中で地図を動かしても読み直す（画面に「地図を動かすと、もう一度読みます」と出している。2026-12-24）
+    const failed = !!file && lost.files[file] === 'failed';
+    if (!changed && !force && !failed) return;
+    if (failed) delete lost.files[file];
     ensureFile(file);
   }
 

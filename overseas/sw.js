@@ -57,7 +57,9 @@ async function fromCache(req, url) {
     const headers = new Headers(res.headers);
     headers.set(STAMP, String(Date.now()));
     await cache.put(key, new Response(body, { status:res.status, statusText:res.statusText, headers }));
-    if (++puts % TRIM_EVERY === 0) trim(cache);
+    // 起動して最初の 1 枚でも整える（ブラウザは使っていない Service Worker を約 30 秒で止め、puts が 0 に戻る。
+    // 50 枚に届く前に止まり続けると、いつまでも整えず MAX_ENTRIES を超えた。2026-12-24）
+    if (puts++ % TRIM_EVERY === 0) trim(cache);
   } catch (_) {
     // 容量が足りない（QuotaExceededError）など。写真は出せるので、そのまま返す
   }

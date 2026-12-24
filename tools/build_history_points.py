@@ -486,7 +486,8 @@ def check_castles(rows, known_titles):
     s, n, w, e = JP_BOUNDS
     for i, r in enumerate(rows, start=2):
         where = f"{CASTLES_SRC.name}:{i} {r.get('qid')}"
-        if None in r.values() or not r["qid"].startswith("Q") or r["qid"] in seen:
+        # Wikidata に無い記事は build_history_castles.py が jw:記事名 を付ける（戦いの表と同じ形。Q だけ許すと作り直したとき全体が止まる。2026-12-24）
+        if None in r.values() or not re.match(r"^(Q\d+|jw:.+)$", r["qid"] or "") or r["qid"] in seen:
             errors.append(f"{where}: 列の数・qid が違うか重複")
             continue
         seen.add(r["qid"])

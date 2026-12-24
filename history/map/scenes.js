@@ -46,14 +46,20 @@
     const u = new URLSearchParams(location.search);
     if (cur) { u.set('scene', cur.id); u.set('step', String(step + 1)); } else { u.delete('scene'); u.delete('step'); }
     const q = u.toString();
-    history.replaceState(null, '', location.pathname + (q ? '?' + q : ''));
+    // #p=（選んだ場所）は消さない（開いたまま場所を選ぶと、共有のアドレスから場所が落ちた。2026-12-24）
+    history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
   }
   function open(id, n) {
     const s = BY_ID[id];
     if (!s) return false;
     if (H.state.sel) H.select(null);
+    // 開いたままもう一度開いたとき（スマホのテーマの見出し・案内から）は、隠した点を覚え直さない
+    // （覚え直すと空になり、閉じたあと地図の点が戻らなかった。2026-12-24）
+    const again = !!cur;
     cur = s;
-    if (map) {
+    // 戦場に合わせたあと、遅れて届いた現在地で地図を動かさない（東京にいると関ヶ原から東京へ飛んだ。2026-12-24）
+    H.state.moved = true;
+    if (map && !again) {
       if (!layer) layer = L.layerGroup();
       hidden = H.layers().filter((l) => map.hasLayer(l));
       hidden.forEach((l) => map.removeLayer(l));

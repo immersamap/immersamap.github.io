@@ -458,6 +458,87 @@ def main():
               and pg5.locator(".leaflet-tooltip img, .lost-popup img, .lost-popup i:not(.ti)").count() == 0)
         ctx5.close()
 
+        # ---- 2026-12-24 の見直しで見つけた 4 件 ----
+        # V1 字を足してすぐ Enter を押しても、前の言葉の候補へ飛ばない
+        ctx6 = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block")
+        pg = ctx6.new_page()
+        pg.goto(URL)
+        pg.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+        search(pg, "後楽園球場")
+        held = []
+        for host in ("https://msearch.gsi.go.jp/**", "https://photon.komoot.io/**", "https://nominatim.openstreetmap.org/**"):
+            pg.route(host, lambda r: held.append(r))   # 返事を返さない（探している最中のまま）
+        c0 = st(pg)["center"]
+        pg.type("#search-input", "ほげ", delay=10)
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(1800)
+        c1 = st(pg)["center"]
+        check("V1 字を足してすぐ Enter：前の言葉（後楽園球場）へ飛ばない", c0 == c1 and pg.locator(".lost-popup").count() == 0, f"{c0} {c1}")
+        pg.fill("#search-input", "")
+        pg.type("#search-input", "東", delay=10)
+        check("V1 1 文字まで消したら、前の候補は消える", not pg.locator("#search-results.show").count())
+        for r in held:
+            try:
+                r.abort()
+            except Exception:
+                pass
+        ctx6.close()
+
+        # V2 Supabase の返事が来なくても、使い方・共有のボタンは押せる
+        ctx7 = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block")
+        pg = ctx7.new_page()
+        hung = []
+        pg.route("**/*.supabase.co/**", lambda r: hung.append(r))
+        pg.goto(URL)
+        pg.wait_for_function("typeof window.__lost === 'function'", timeout=20000)
+        pg.wait_for_timeout(500)
+        pg.click("#info-btn")
+        pg.wait_for_timeout(300)
+        check("V2 注入が効いている（Supabase の返事を止めた）", len(hung) > 0, f"{len(hung)}件")
+        check("V2 返事を待たずに「このサイトについて」が開く", pg.locator("#info-modal-title").is_visible())
+        for r in hung:
+            try:
+                r.abort()
+            except Exception:
+                pass
+        ctx7.close()
+
+        # V3 サイトのデータを止めたブラウザ（localStorage が例外）でも起動する
+        ctx8 = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block")
+        pg = ctx8.new_page()
+        perr = []
+        pg.on("pageerror", lambda e: perr.append(str(e)))
+        pg.add_init_script("Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('denied', 'SecurityError'); } });")
+        pg.goto(URL)
+        try:
+            pg.wait_for_function("typeof window.__lost === 'function'", timeout=10000)
+            started = True
+        except Exception:
+            started = False
+        check("V3 注入が効いている（localStorage が例外）", pg.evaluate("(() => { try { window.localStorage; return false; } catch (e) { return true; } })()"))
+        check("V3 localStorage が使えなくても起動する", started and not perr, "; ".join(perr[:2]))
+        ctx8.close()
+
+        # V4 説明を開いたまま、丸と絵の印が切り替わる縮尺（13）をまたいでも説明が閉じない
+        ctx9 = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block")
+        pg = ctx9.new_page()
+        open_page(pg)
+        search(pg, "後楽園球場")
+        pick(pg, "後楽園球場")
+        popup_buttons(pg)
+        for _ in range(8):   # 地図の − を押して、絵の印（13 以上）から丸（12 以下）へ
+            if st(pg)["zoom"] <= 12:
+                break
+            pg.click("#zoom-out")
+            pg.wait_for_timeout(500)
+        check("V4 引いても（ズーム 12）説明が開いたまま", pg.locator(".lost-popup-name").count() == 1 and st(pg)["zoom"] <= 12, str(st(pg)["zoom"]))
+        for _ in range(3):
+            pg.click("#zoom-in")
+            pg.wait_for_timeout(500)
+        check("V4 寄り直しても説明が開いたまま", pg.locator(".lost-popup-name").count() == 1)
+        ctx9.close()
+        pg = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers="block").new_page()
+
         # R1 本番の /map/ は検索に出る設定のまま（確認用の noindex が混ざっていない）・説明に出典がある
         pg.goto(MAIN_URL)
         pg.wait_for_selector("#search-input")

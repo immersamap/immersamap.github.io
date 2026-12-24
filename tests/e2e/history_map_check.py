@@ -466,6 +466,9 @@ def cbad(**kw):
 
 
 check("K2 異常: 城の数が少なすぎたら止める", any("少なすぎる" in e for e in bhp.check_castles(crows[:10], known)))
+check("K2 Wikidata に無い城（qid が jw:記事名）も通す（城を集める道具が付ける形）",
+      not any("qid" in e for e in bhp.check_castles(crows + [dict(crows[0], qid="jw:試しの城", wiki="試しの城（無い記事）")], known)))
+check("K2 異常: おかしな qid を止める", any("qid" in e for e in bhp.check_castles(crows + [dict(crows[0], qid="x1")], known)))
 check("K2 異常: qid の重複を止める", any("重複" in e for e in bhp.check_castles([crows[0], dict(crows[0])], known)))
 check("K2 異常: 日本の外の座標を止める", any("日本の外" in e for e in cbad(lat="10.0")))
 check("K2 異常: おかしい年（2500）を止める", any("おかしい" in e for e in cbad(year="2500")))
@@ -1628,6 +1631,24 @@ with sync_playwright() as p:
     page.evaluate("HISTORY_MAP.select('honnoji')")
     page.wait_for_timeout(300)
     check("S7 開いたまま場所を選ぶと、布陣と動きを閉じる", page.evaluate(UI + ".current()") is None)
+    check("S15 そのとき、選んだ場所がアドレスに残る（#p=）", page.evaluate("location.hash") == "#p=honnoji" and "scene" not in page.url, page.url[-40:])
+    page.close()
+    # 2026-12-24 の見直しで見つけた 3 件
+    page = open_page(browser, url=URL + SCN + "1", geo=TOKYO, wait=2500)
+    check("S15 現在地（東京）が届いても、布陣の地図は戦場のまま動かない", page.evaluate("HISTORY_MAP.state.here") is not None
+          and near(zoom_center(page), 35.36, 136.47, 0.05)
+          and page.evaluate("HISTORY_MAP.map.getZoom()") == 14, str(page.evaluate(UI + ".view()")))
+    page.close()
+    page = open_page(browser, url=URL + "?theme=sekigahara", viewport=(390, 844))
+    page.click("#person-scene")
+    page.wait_for_timeout(300)
+    page.click("#person-scene")  # スマホでは開いたままもう一度押せる
+    page.wait_for_timeout(300)
+    check("S15 開いたままもう一度開いても、場面 1 から出る", page.evaluate(UI + ".current()")["step"] == 1 and len(page.evaluate(UI + ".units()")) == 25)
+    page.click("#sc-close")
+    page.wait_for_timeout(300)
+    check("S15 そのあと閉じると、地図の点が戻る", all(page.evaluate("HISTORY_MAP.layers().map((l) => HISTORY_MAP.map.hasLayer(l))"))
+          and page.evaluate("HISTORY_MAP.shownMarkers()") > 0)
     page.close()
     page = open_page(browser, "#p=honnoji")
     check("S7 場面の無い場所の説明には出さない", page.is_hidden("#d-scene"))

@@ -986,13 +986,15 @@
 
     // ============ サイドバー折りたたみ（localStorage） ============
     function applySidebarState() {
-      const collapsed = localStorage.getItem('immersamap.sidebar') === 'collapsed';
+      // サイトのデータを止めているブラウザでは localStorage が例外になる。起動を止めない（2026-12-24）
+      let collapsed = false;
+      try { collapsed = localStorage.getItem('immersamap.sidebar') === 'collapsed'; } catch (e) { /* 覚えないだけ */ }
       document.body.classList.toggle('sidebar-collapsed', collapsed);
       if (map) setTimeout(() => map.invalidateSize(), 260);
     }
     $('sidebar-toggle').addEventListener('click', () => {
       const collapsed = !document.body.classList.contains('sidebar-collapsed');
-      localStorage.setItem('immersamap.sidebar', collapsed ? 'collapsed' : 'open');
+      try { localStorage.setItem('immersamap.sidebar', collapsed ? 'collapsed' : 'open'); } catch (e) { /* 覚えないだけ */ }
       applySidebarState();
     });
 
@@ -1463,8 +1465,12 @@
       search.wrap.classList.toggle('has-value', q.length > 0);
       clearTimeout(search.timer);
       if (search.ctrl) { search.ctrl.abort(); search.ctrl = null; }
+      // 字が変わったら、前の言葉の候補は捨てる（「東京」の候補が出たあと「東京ドーム」と打ってすぐ Enter を押すと、
+      // 前の言葉の 1 番目へ飛んだ。2026-12-24）
+      search.items = [];
+      search.highlighted = -1;
       if (q.length === 0) { hideResults(); removeSearchMarker(); return; }
-      if (q.length < 2) return; // 1文字では検索しない
+      if (q.length < 2) { hideResults(); return; } // 1文字では検索しない（前の候補も消す）
       search.timer = setTimeout(() => runSearch(q), SUGGEST_DELAY_MS);
     }
 
@@ -2011,7 +2017,9 @@
         const keep = p.qid === lost.forcedQid || p.qid === lost.openQid;
         if (!keep && !passesFilters(p, era)) continue;
         if (bounds && !keep && !bounds.contains([p.lat, p.lng])) continue;
-        want.set(p.qid, useIcon ? pinOf(p) : dotOf(p));
+        // 説明を開いている印は、丸と絵の印の切り替わり（ズーム 13）でも取り替えない（取り替えると説明が閉じた。2026-12-24）
+        const open = p.qid === lost.openQid && lost.shown.get(p.qid);
+        want.set(p.qid, open || (useIcon ? pinOf(p) : dotOf(p)));
       }
       for (const [qid, mk] of lost.shown) {
         if (want.get(qid) !== mk) { lost.layer.removeLayer(mk); lost.shown.delete(qid); }
@@ -2112,6 +2120,7 @@
         shown: lost.shown.size, shownQids: Array.from(lost.shown.keys()),
         pins: document.querySelectorAll('.lost-pin').length,
         category: state.category, activeId: state.activeId, opacity: state.opacity, zoom: map.getZoom(),
+        center: [map.getCenter().lat, map.getCenter().lng],
       });
 
       btn.addEventListener('click', () => {
@@ -2332,6 +2341,11 @@
 
       initLostPlaces();
       initSearch();
+      // 外のサービス（Supabase）の返事を待つ前に、画面のボタンを全部動くようにする
+      // （使い方・共有のボタンが、返事が来るまで押しても動かなかった。2026-12-24）
+      initInfoModal();
+      initFilterDebugPanel();
+      initShare();
 
       // 古地図は非同期取得後に復元
       await loadHistoricalMaps();
@@ -2339,10 +2353,6 @@
         const exists = LAYERS.historical.items.some(i => i.id === urlState.layer);
         if (exists) selectItem(urlState.layer);
       }
-
-      initInfoModal();
-      initFilterDebugPanel();
-      initShare();
     });
 
     // リサイズで地図を再計算
