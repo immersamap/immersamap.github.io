@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 神社の地図（試作）。オーナーが画面で確かめるまで、どこからもリンクせず検索にも出さない（noindex。仕様 docs/spec/shrines.md） -->
+<title>神社の地図（試作）｜神様とご利益・歴史で探す</title>
+<meta name="description" content="全国の神社を地図で探せる無料のWeb地図。祀られている神様と、その神様に一般に言われるご利益（縁結び・学問・商売繁盛など）、神社の歴史が分かります。">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="192x192" href="../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="shrines.css">
+</head>
+<body>
+<header id="top">
+  <h1 class="brand">
+    <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#C8483A" stroke-width="4" stroke-linecap="round"><path d="M8 16c16 4 32 4 48 0M12 28h40M20 18v36M44 18v36"/></g></svg>
+    神社の地図<span class="proto">試作</span>
+  </h1>
+  <p id="lead"><span id="total"></span>の神社</p>
+</header>
+<main id="wrap">
+  <div id="mapbox">
+    <div id="map" role="region" aria-label="神社の地図"></div>
+    <p id="mapmsg" role="status" hidden></p>
+    <p id="locmsg" role="status" hidden></p>
+    <p id="zoomhint" role="status" hidden></p>
+  </div>
+  <aside id="panel" aria-label="説明・絞り込み・一覧">
+    <section id="detail" hidden aria-live="polite">
+      <button type="button" id="d-close" aria-label="説明を閉じる">×</button>
+      <p class="meta"><span id="d-place"></span><span id="d-her"></span></p>
+      <h2 id="d-title"></h2>
+      <div id="d-official" hidden>
+        <h3>この神社が掲げるご利益</h3>
+        <p id="d-official-words"></p>
+        <p class="src"><a id="d-official-src" target="_blank" rel="noopener">神社の公式サイトで確かめる ↗</a></p>
+      </div>
+      <div id="d-gods">
+        <h3>祀られている神様（祭神）</h3>
+        <ul id="d-godlist"></ul>
+        <p id="d-nogods" hidden>祭神の記録がありません。</p>
+        <p id="d-godnote" class="small" hidden>ご利益は、その神様に一般に言われるものです。この神社のご利益とは限りません。</p>
+      </div>
+      <div id="d-hist">
+        <h3>歴史</h3>
+        <p id="d-load" hidden>Wikipedia の説明を読み込んでいます…</p>
+        <div id="d-wp" hidden>
+          <p id="d-extract"></p>
+          <p class="src">Wikipedia より（CC BY-SA）</p>
+        </div>
+        <p id="d-nohist" hidden></p>
+      </div>
+      <p class="links"><a id="d-route" class="route" target="_blank" rel="noopener">この神社へ行く（Google マップ）</a>
+        <a id="d-wiki" target="_blank" rel="noopener" hidden>Wikipedia で詳しく読む ↗</a>
+        <a id="d-bunka" target="_blank" rel="noopener" hidden>文化財を文化庁のデータベースで調べる ↗</a></p>
+    </section>
+    <div id="tools">
+      <label for="q" class="vh">神社の名前・神様で探す</label>
+      <input id="q" type="search" placeholder="神社の名前・神様で探す（例：八幡、出雲）" autocomplete="off" enterkeyhint="search">
+      <div id="suggest" role="group" aria-label="候補" hidden></div>
+    </div>
+    <section class="block" aria-labelledby="ben-label">
+      <h2 class="flabel" id="ben-label">ご利益で探す</h2>
+      <div id="benefits" class="chips" role="group" aria-labelledby="ben-label"></div>
+    </section>
+    <section class="block" aria-labelledby="god-label">
+      <h2 class="flabel" id="god-label">神様で探す</h2>
+      <div id="gods" class="chips" role="group" aria-labelledby="god-label"></div>
+      <details id="gods-more"><summary>すべての神様（<span id="gods-n"></span>柱）</summary><div id="gods-all" class="chips"></div></details>
+    </section>
+    <section id="filter" hidden aria-live="polite">
+      <div class="f-head"><p id="f-title"></p><button type="button" id="f-clear">絞り込みをやめる</button></div>
+      <p id="f-kana"></p>
+      <p id="f-desc"></p>
+      <p id="f-ben"></p>
+      <p class="src" id="f-src-box"><a id="f-src" target="_blank" rel="noopener"></a></p>
+    </section>
+    <div id="listhead">
+      <p id="count" aria-live="polite"></p>
+      <button type="button" id="fit" hidden>地図で全部見る</button>
+    </div>
+    <ol id="list"></ol>
+    <p id="more" hidden></p>
+    <p id="empty" hidden></p>
+    <div id="note">
+      <p>朱の丸は祭神か歴史の説明がある神社、灰色の小さな丸は名前と場所だけの神社です（拡大すると出ます）。金の縁は、選んだご利益・神様に当たる神社です。</p>
+      <p><strong>ご利益について：</strong>「ご利益で探す」と神様の説明にあるご利益は、その神様に一般に言われるもので、神様を祀る代表的な神社の公式サイトなどをもとにまとめました（神様の説明の「出典」から開けます）。神社ごとのご利益は「この神社が掲げるご利益」にだけ、公式サイトの言葉で載せています。お参りの前に、神社の案内で確かめてください。</p>
+      <p><strong>データの出どころ：</strong>神社の場所・祭神は <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a>（CC0）、名前と場所だけの神社は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（ODbL）、歴史は <a href="https://ja.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a>（CC BY-SA）です。祭神の記録は一部の神社にしかなく、抜けや古い情報があります。場所は境内の代表的な一点です。</p>
+      <p class="back"><a href="../">ImmersaMap トップ</a> ・ <a href="../legal.html#privacy">プライバシーポリシー</a></p>
+    </div>
+  </aside>
+</main>
+<script src="deities.js"></script>
+<script src="main.js"></script>
+<script src="shrines.js"></script>
+</body>
+</html>
