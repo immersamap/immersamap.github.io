@@ -29,6 +29,10 @@
     <p id="mapmsg" role="status" hidden></p>
     <p id="locmsg" role="status" hidden></p>
     <p id="zoomhint" role="status" hidden></p>
+    <ul id="legend" aria-label="印の見方">
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#D2382B" stroke="#fff" stroke-width="2"/><g fill="#fff"><rect x="5.5" y="6.8" width="13" height="2"/><rect x="6.8" y="10.3" width="10.4" height="1.6"/><rect x="7.8" y="8.6" width="1.8" height="9"/><rect x="14.4" y="8.6" width="1.8" height="9"/></g></svg>祭神・歴史の説明あり</li>
+      <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.5" fill="#2C3440" stroke="#fff" stroke-width="1.5"/></svg>名前と場所だけ<small>（拡大で出ます）</small></li>
+    </ul>
   </div>
   <aside id="panel" aria-label="説明・絞り込み・一覧">
     <section id="detail" hidden aria-live="polite">
@@ -88,7 +92,7 @@
     <p id="more" hidden></p>
     <p id="empty" hidden></p>
     <div id="note">
-      <p>朱の丸は祭神か歴史の説明がある神社、灰色の小さな丸は名前と場所だけの神社です（拡大すると出ます）。金の縁は、選んだご利益・神様に当たる神社です。</p>
+      <p>朱の丸に鳥居の印は祭神か歴史の説明がある神社、紺の小さな丸は名前と場所だけの神社です（拡大すると出ます）。金の縁は、選んだご利益・神様に当たる神社です。</p>
       <p><strong>ご利益について：</strong>「ご利益で探す」と神様の説明にあるご利益は、その神様に一般に言われるもので、神様を祀る代表的な神社の公式サイトなどをもとにまとめました（神様の説明の「出典」から開けます）。神社ごとのご利益は「この神社が掲げるご利益」にだけ、公式サイトの言葉で載せています。お参りの前に、神社の案内で確かめてください。</p>
       <p><strong>データの出どころ：</strong>神社の場所・祭神は <a href="https://www.wikidata.org/" target="_blank" rel="noopener">Wikidata</a>（CC0）、名前と場所だけの神社は <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>（ODbL）、歴史は <a href="https://ja.wikipedia.org/" target="_blank" rel="noopener">Wikipedia</a>（CC BY-SA）です。祭神の記録は一部の神社にしかなく、抜けや古い情報があります。場所は境内の代表的な一点です。</p>
       <p class="back"><a href="../">ImmersaMap トップ</a> ・ <a href="../legal.html#privacy">プライバシーポリシー</a></p>

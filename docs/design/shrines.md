@@ -176,3 +176,15 @@ sequenceDiagram
 | 6 | C | Wikipedia の書き出しを `innerHTML` に入れると危ない | `textContent` に入れる（テスト W4） |
 
 2 巡目：追加の指摘なし。**全員 LGTM**。
+
+## 印の描き方（2026-12-25 に変えた）
+
+| 印 | 描き方 |
+|---|---|
+| 説明のある神社 | `Torii`（`L.CircleMarker` を継いで `_updatePath` だけ差し替え、canvas に朱の丸・白い縁・外の細い影・白い鳥居（横木 2 本と柱 2 本）を描く）。押せる範囲と描き直す範囲は CircleMarker のまま。半径は 10px（言語版の数が 10 以上は 12px）、ズーム 11 からは +1px。絞り込みに当たるときは金（`#FFD34D`）の太い縁 |
+| 名前と場所だけの神社 | `L.circleMarker` 半径 5.5px・紺（`#2C3440`）・白い縁 |
+| 印の見方 | `#legend`（地図の右上。`pointer-events: none` で地図を押すじゃまをしない）。絵は canvas と同じ形の SVG |
+| 背景 | `#map .leaflet-tile-pane` に `filter: saturate(.4)`（印の canvas は別の pane なので色は落ちない） |
+
+テスト用に `__shrinesApi.marks(minor)`（いま描いている印の場所・半径・色）を足した。
+

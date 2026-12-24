@@ -33,6 +33,13 @@ button { font: inherit; }
 #locmsg { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 1001; margin: 0;
   width: max-content; max-width: min(90%, 460px); background: rgba(13,16,21,.94); color: var(--ink); border: 1px solid var(--line);
   padding: 9px 14px; font-size: .86rem; line-height: 1.6; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+/* 背景の地図の色を少し落として、印を目立たせる（道や緑の色に朱の印が埋もれた。2026-12-25） */
+#map .leaflet-tile-pane { filter: saturate(.4) brightness(1.03); }
+#legend { position: absolute; right: 10px; top: 10px; z-index: 1000; margin: 0; padding: 6px 10px; list-style: none;
+  background: rgba(13,16,21,.9); border: 1px solid var(--line); color: var(--ink); font-size: .78rem; line-height: 1.5; pointer-events: none; }
+#legend li { display: flex; align-items: center; gap: 6px; }
+#legend svg { width: 20px; height: 20px; flex: none; }
+#legend small { color: var(--ink-faint); font-size: .72rem; }
 .loc-btn { display: flex !important; align-items: center; justify-content: center; color: #333 !important; }
 .here { display: block; width: 16px; height: 16px; border-radius: 50%; background: #2f7bff; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(47,123,255,.4); }
 .sel-ring { display: block; width: 30px; height: 30px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 3px var(--vermilion), 0 2px 6px rgba(0,0,0,.5);
