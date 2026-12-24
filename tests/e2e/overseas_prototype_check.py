@@ -238,6 +238,35 @@ with sync_playwright() as p:
         t = wait_tiles(page, 30000)
         check(f"N11 {place} の写真 {lid} が読める", t["ok"] > 0 and t["err"] == 0 and t["blank"] < t["ok"], str(t))
         shot(page, lid)
+    # ---- T カナダ・トロント（2026-12-24。市の作り置きのタイル・Open Government Licence – Toronto）----
+    for name, lat, lon, want in [("トロント市庁舎", 43.6534, -79.3841, "toronto"), ("スカボロー", 43.776, -79.257, "toronto"),
+                                 ("エトビコ", 43.62, -79.52, "toronto"), ("トロント島", 43.62, -79.38, "toronto"),
+                                 ("ピアソン空港（ミシサガ）", 43.68, -79.63, None), ("ミシサガ", 43.59, -79.64, None),
+                                 ("マーカム", 43.875, -79.26, None), ("ピカリング", 43.83, -79.09, None)]:
+        page.evaluate(f"window.__overseasMap.setView([{lat}, {lon}], 13, {{ animate:false }})")
+        got = st(page)["country"]
+        check(f"T1 {name} は {want or '対象外'}", got == want, str(got))
+    go(page, "トロント")
+    s = st(page)
+    tor = ["tor_1939", "tor_1954", "tor_1965", "tor_1978", "tor_1999", "tor_2005", "tor_2009", "tor_2011", "tor_2015", "tor_2018", "tor_2022", "tor_current"]
+    check("T2 トロントは toronto・写真は年の順で最後が最新", s["country"] == "toronto" and s["stops"] == tor, f'{s["country"]} {s["stops"]}')
+    tq = []
+    page.on("request", lambda r: tq.append(r.url) if "gis.toronto.ca" in r.url else None)
+    for lid in tor:
+        pick(page, lid)
+        t = wait_tiles(page, 40000)
+        check(f"T3 トロントの {lid} が読める", t["ok"] > 0 and t["err"] == 0 and t["blank"] == 0, str(t))
+        if lid in ("tor_1939", "tor_1965"):
+            shot(page, lid)
+    check("T4 作り置きのタイル（/tile/）だけを頼む", tq and all("/MapServer/tile/" in u for u in tq), f"{len(tq)} {tq[:1]}")
+    src = page.inner_text("#src-layer")
+    check("T4 出典に City of Toronto と Open Government Licence – Toronto", "City of Toronto" in src and "Open Government Licence – Toronto" in src, src)
+    # 異常系：市の東の端（ルージュ川の先はピカリング）。市の外のタイルは 404 か空の絵で、「写真なし」と数えて失敗にしない
+    pick(page, "tor_1954")
+    wait_tiles(page, 40000)
+    page.evaluate("window.__overseasMap.setView([43.835, -79.160], 15, { animate:false })")   # 市の北東の角の内側。東はピカリング
+    t = wait_tiles(page, 40000)
+    check("T5 市の外のタイル（404・空の絵）は「写真なし」で、読み込みの失敗にしない", t["err"] == 0 and t["blank"] > 0, str(t))
     # ---- B ブリュッセル首都圏（2026-12-24。urban.brussels の WMS・CC0）----
     go(page, "ブリュッセル")
     s = st(page)
@@ -532,7 +561,7 @@ with sync_playwright() as p:
     go(page, "東京")
     page.click("#where")
     n_flags = page.locator("#place-list .pl-country svg.flag").count()
-    check("M3 一覧は国ごと（国旗付きで9か国。台湾を 2026-12-07、アメリカを 2026-12-10 に足した）", n_flags == 9, str(n_flags))
+    check("M3 一覧は国ごと（国旗付きで10か国。台湾を 2026-12-07、アメリカを 2026-12-10、カナダを 2026-12-24 に足した）", n_flags == 10, str(n_flags))
     check("M3 一覧で今いる国（日本）に印が付く",
           page.locator("#place-list .pl-group.here").count() == 1 and "日本" in page.inner_text("#place-list .pl-group.here"))
     lb = page.locator("#place-list").bounding_box()
@@ -792,8 +821,8 @@ with sync_playwright() as p:
                        bottom: Math.max(...bs.map(b => b.bottom)), barH: r('#bar').bottom,
                        scroll: document.getElementById('flagbar').scrollWidth - document.getElementById('flagbar').clientWidth,
                        names: [...document.querySelectorAll('#flagbar .fb-name')].some(e => e.checkVisibility()) }; })()""")
-            check(f"F1 {tag} {w}px: 上のバーに国旗が9つ並び、ロゴ・右の操作と重ならず、バーの中に収まる",
-                  n == 9 and lay["first"] >= lay["brand"] and lay["last"] <= lay["right"] and lay["scroll"] <= 0 and lay["bottom"] <= lay["barH"]
+            check(f"F1 {tag} {w}px: 上のバーに国旗が10（カナダを 2026-12-24 に足した）並び、ロゴ・右の操作と重ならず、バーの中に収まる",
+                  n == 10 and lay["first"] >= lay["brand"] and lay["last"] <= lay["right"] and lay["scroll"] <= 0 and lay["bottom"] <= lay["barH"]
                   and page.evaluate("document.documentElement.scrollWidth") <= w, f"{n} {lay}")
             check(f"F1 {tag} {w}px: 操作板には場所のボタンを出さない（国旗と二重にしない）",
                   page.is_hidden("#places-group") and page.is_visible("#era"))

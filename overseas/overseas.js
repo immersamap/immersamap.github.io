@@ -72,6 +72,11 @@
   const DC_IMAGE = (y) => `https://imagery.dcgis.dc.gov/dcgis/rest/services/Ortho/Ortho_${y}/ImageServer`;
   const SRC_DC = [`${a('https://opendata.dc.gov/', 'Open Data DC')}・Office of the Chief Technology Officer（CC BY 4.0）。1927〜30年の写真の原本は National Archives（NARA ID 139056920）`,
                   `${a('https://opendata.dc.gov/', 'Open Data DC')}, Office of the Chief Technology Officer (CC BY 4.0); 1927–1930 originals: National Archives (NARA ID 139056920)`];
+  // カナダ・トロント（2026-12-24）：市の作り置きのタイル（EPSG:3857）。市のオープンデータ「Web Map Services」に
+  // Open Government Licence – Toronto で載っている配信。CORS は頼んだ元を返し、1 日ブラウザに残る。市の外は 404 か空の小さい絵（873〜876 バイト）
+  const TOR_TILE = (name) => `https://gis.toronto.ca/arcgis/rest/services/basemap/${name}/MapServer/tile/{z}/{y}/{x}`;
+  const SRC_TOR = [`${a('https://open.toronto.ca/dataset/web-map-services/', 'City of Toronto')}（Open Government Licence – Toronto の下で提供された情報を含む）`,
+                   `Contains information licensed under the Open Government Licence – Toronto (${a('https://open.toronto.ca/dataset/web-map-services/', 'City of Toronto')})`];
   // ロードアイランド州（2026-12-24）：URI Environmental Data Center が ArcGIS Online に置いた作り置きのタイル。CC BY 4.0（各サービスの licenseInfo）。
   // 州のサーバー（maps.edc.uri.edu）にも同じタイルがあるが、CORS のヘッダーが付かないので使わない
   const RI_TILE = (name) => `https://tiles.arcgis.com/tiles/S8zZg9pg23JUEexQ/arcgis/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`;
@@ -155,6 +160,12 @@
     [41.10,-71.45],[41.10,-71.68],[41.30,-71.87],[41.33,-71.84],[41.38,-71.832],[41.42,-71.80],
   ]];
 
+  // トロント市（北はスティールズ通り、東はルージュ川、西はエトビコ川。ピアソン空港・ミシサガは入れない）。
+  // tools/build_lost_places_overseas.py の toronto の polys も同じ線にする
+  const TOR_AREA = [[
+    [43.750,-79.639],[43.855,-79.170],[43.795,-79.115],[43.740,-79.190],[43.700,-79.230],[43.665,-79.280],[43.610,-79.310],
+    [43.605,-79.390],[43.620,-79.480],[43.578,-79.545],[43.630,-79.585],[43.690,-79.600],[43.720,-79.635],
+  ]];
   // ワシントン D.C.（ひし形。南西はポトマック川のバージニア側の岸）。tools/build_lost_places_overseas.py の us の polys も同じ線にする
   const DC_AREA = [[
     [38.9958,-77.0410],[38.8929,-76.9094],[38.7916,-77.0390],[38.8300,-77.0330],[38.8580,-77.0300],[38.8730,-77.0470],
@@ -321,8 +332,23 @@
 
   // 国（地域）の判定は上から順に見る。範囲が重なるもの（小さい地域）を、大きい国より先に置く
   // photos: 空中写真、maps: 古地図（無い地域は持たない）
+  const CANADA = [
+    {
+      // 1931年（湖岸だけ・粗い）は入れない。昔の写真は地形のゆがみを直していないので、場所によって少しずれる（市の説明）
+      id:'toronto', name:['カナダ・トロント', 'Canada · Toronto'], flag:'ca', area:TOR_AREA,
+      photos:[
+        ...[1939, 1954, 1965, 1978].map(y => ({ id:'tor_'+y, name:y+'年', sub:BW, start:y, tile:TOR_TILE('cot_historic_aerial_'+y), maxNativeZoom:19, ...CACHED })),
+        { id:'tor_1999', name:'1999年', sub:BW, start:1999, tile:TOR_TILE('cot_ortho_1999_greyscale_15cm'), maxNativeZoom:19, ...CACHED },
+        ...[[2005, 20], [2009, 10], [2011, 10], [2015, 8], [2018, 8], [2022, 8]].map(([y, cm]) =>
+          ({ id:'tor_'+y, name:y+'年', sub:COLOR, start:y, tile:TOR_TILE(`cot_ortho_${y}_color_${cm}cm`), maxNativeZoom:19, ...CACHED })),
+        { id:'tor_current', name:'最新', sub:COLOR, start:2026, tile:TOR_TILE('cot_ortho'), maxNativeZoom:19, ...CACHED },
+      ],
+      src:SRC_TOR,
+    },
+  ];
   const COUNTRIES = [
     ...USA,
+    ...CANADA,
     ...TAIWAN,
     {
       id:'ch', name:['スイス', 'Switzerland'], flag:'ch', area:CH_AREA,
@@ -494,13 +520,13 @@
   const TEXT = {
     ja:{
       title:'ImmersaMap ｜ 海外の空中写真・古地図（試作）', h1:'海外の空中写真・古地図', badge:'試作',
-      lead:'日本・台湾・アメリカ（4州とワシントン D.C.）とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
+      lead:'日本・台湾・アメリカ（4州とワシントン D.C.）・カナダ（トロント）とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
       place:'場所', change:'場所を変える', outside:'対象外の場所', photosOf:(n) => `${n} の写真`, mapsOf:(n) => `${n} の古地図`, photos:'写真',
       kindPhoto:'空中写真', kindMap:'古地図', kindAria:'空中写真と古地図を切り替える',
       opacity:'濃さ', opacityAria:'写真の濃さ', prev:'ひとつ前の年', next:'ひとつ後の年', era:'年',
       chips:'年を選ぶ', src:'出典', base:'背景地図', sheetOpen:'詳しい操作を開く', sheetClose:'詳しい操作を閉じる',
       lang:'English', langAria:'Switch to English', langCode:'en',
-      areas:'アメリカ（デラウェア州・ニュージャージー州・コネチカット州）・台湾・日本・スイス・フランス・スペイン・ベルギー（フランドル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
+      areas:'アメリカ（デラウェア州・ニュージャージー州・コネチカット州・ロードアイランド州・ワシントン D.C.）・カナダ（トロント）・台湾・日本・スイス・フランス・スペイン・ベルギー（フランドル・ブリュッセル）・ドイツ（NRW州・ベルリン・バイエルン）・ウィーン',
       msg:{
         outside:(a) => `この試作の対象は${a}だけです。「場所を変える」から移動してください。`,
         outsideBar:(a) => `この試作の対象は${a}だけです。上の国旗から移動してください。`,
@@ -512,13 +538,13 @@
     },
     en:{
       title:'Historical Aerial Photos & Old Maps: US, Europe, Taiwan, Japan | ImmersaMap', h1:'Historical aerial photos & maps', badge:'Prototype',
-      lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan, four US states, Washington, D.C. and Europe on one map.',
+      lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan, four US states, Washington, D.C., Toronto and Europe on one map.',
       place:'Place', change:'Change place', outside:'Outside coverage', photosOf:(n) => `Photos of ${n}`, mapsOf:(n) => `Old maps of ${n}`, photos:'Photos',
       kindPhoto:'Photos', kindMap:'Old maps', kindAria:'Switch between aerial photos and old maps',
       opacity:'Opacity', opacityAria:'Photo opacity', prev:'Previous year', next:'Next year', era:'Year',
       chips:'Choose a year', src:'Source', base:'Base map', sheetOpen:'Show more', sheetClose:'Show less',
       lang:'日本語', langAria:'日本語に切り替える', langCode:'ja',
-      areas:'the US states of Delaware, New Jersey and Connecticut, Taiwan, Japan, Switzerland, France, Spain, Flanders (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
+      areas:'the US states of Delaware, New Jersey, Connecticut and Rhode Island, Washington, D.C., Toronto (Canada), Taiwan, Japan, Switzerland, France, Spain, Flanders and Brussels (Belgium), NRW, Berlin and Bavaria (Germany), and Vienna',
       msg:{
         outside:(a) => `This prototype covers only ${a}. Use "Change place" to move.`,
         outsideBar:(a) => `This prototype covers only ${a}. Use the flags at the top to move.`,
@@ -559,6 +585,7 @@
     be:'<svg class="flag sq" viewBox="0 0 15 13" style="width:18px"><rect width="5" height="13" fill="#000"/><rect x="5" width="5" height="13" fill="#fdda24"/><rect x="10" width="5" height="13" fill="#ef3340"/></svg>',
     tw:'<svg class="flag" viewBox="0 0 3 2"><rect width="3" height="2" fill="#fe0000"/><rect width="1.5" height="1" fill="#000095"/><circle cx=".75" cy=".5" r=".25" fill="#fff"/></svg>',
     us:'<svg class="flag" viewBox="0 0 19 10"><rect width="19" height="10" fill="#b22234"/><path d="M0 1.15h19M0 2.7h19M0 4.23h19M0 5.77h19M0 7.3h19M0 8.85h19" stroke="#fff" stroke-width=".77"/><rect width="7.6" height="5.4" fill="#3c3b6e"/></svg>',
+    ca:'<svg class="flag" viewBox="0 0 20 10"><rect width="20" height="10" fill="#fff"/><rect width="5" height="10" fill="#d52b1e"/><rect x="15" width="5" height="10" fill="#d52b1e"/><path d="M10 1.6l.9 1.7 1-.4-.4 2.1 1.2-.8.2.7 1.1-.2-.5 1.3.4.4-2 1.2.2.6-1.9-.2.05 1h-.5l.05-1-1.9.2.2-.6-2-1.2.4-.4-.5-1.3 1.1.2.2-.7 1.2.8-.4-2.1 1 .4z" fill="#d52b1e"/></svg>',
     es:'<svg class="flag" viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y=".5" width="3" height="1" fill="#f1bf00"/></svg>',
   };
   const GLOBE = '<svg class="flag sq" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="#666" stroke-width="1.4"/><path d="M1 8h14M8 1c-3 3.5-3 10.5 0 14M8 1c3 3.5 3 10.5 0 14" fill="none" stroke="#666" stroke-width="1.2"/></svg>';
@@ -583,6 +610,8 @@
       { name:['ハートフォード', 'Hartford, CT'], center:[41.7640,-72.6830] },
       { name:['プロビデンス', 'Providence, RI'], center:[41.8240,-71.4128] }, { name:['ニューポート', 'Newport, RI'], center:[41.4901,-71.3128] },
       { name:['ワシントン D.C.', 'Washington, D.C.'], center:[38.8899,-77.0091] }] });
+  PLACE_GROUPS.splice(3, 0,  // カナダ（2026-12-24）
+    { flag:'ca', name:['カナダ', 'Canada'], places:[{ name:['トロント', 'Toronto'], center:[43.6534,-79.3841] }] });
   const PLACES = PLACE_GROUPS.flatMap(g => g.places.map(p => ({ ...p, zoom:15 })));
 
   // swisstopo は写真の無い所に、200 で真っ白な小さい JPEG を返す（透明にできない）。

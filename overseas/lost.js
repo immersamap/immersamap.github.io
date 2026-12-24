@@ -14,7 +14,7 @@
   const T = (ja, en) => EN ? en : ja;
 
   // ページの地域 → データのファイル（台北は台湾、ルール地方は NRW、カタルーニャ・バスクはスペインのファイルに入っている）
-  const FILE_OF = { jp:'jp', tpe:'tw', tw:'tw', ch:'ch', wien:'wien', berlin:'berlin', nrw:'nrw', ruhr:'nrw', vl:'vl', bru:'bru', fr:'fr', es:'es', cat:'es', eus:'es', us_de:'us', us_nj:'us', us_ri:'us', us_dc:'us', us_ct:'us' };
+  const FILE_OF = { jp:'jp', tpe:'tw', tw:'tw', ch:'ch', wien:'wien', berlin:'berlin', nrw:'nrw', ruhr:'nrw', vl:'vl', bru:'bru', fr:'fr', es:'es', cat:'es', eus:'es', us_de:'us', us_nj:'us', us_ri:'us', us_dc:'us', toronto:'toronto', us_ct:'us' };
   const GROUPS = [
     { key:'stadium',   label:['球場・競技場', 'Stadiums & sports'],           icon:'ti-building-stadium',  color:'#dc2626', on:true },
     { key:'amusement', label:['遊園地・動物園・公園', 'Amusement parks & zoos'], icon:'ti-building-carousel', color:'#db2777', on:true },

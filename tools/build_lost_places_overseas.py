@@ -67,6 +67,11 @@ REGIONS = {
                "polys": [[(50.913, 4.400), (50.905, 4.435), (50.870, 4.440), (50.840, 4.482), (50.800, 4.480), (50.775, 4.440), (50.764, 4.380),
                           (50.780, 4.320), (50.800, 4.300), (50.815, 4.245), (50.840, 4.260), (50.865, 4.275), (50.885, 4.290), (50.900, 4.330),
                           (50.905, 4.370)]]},
+    # カナダ・トロント（2026-12-24）。線は overseas/overseas.js の TOR_AREA と同じ
+    "toronto": {"bbox": (43.57, 43.86, -79.65, -79.11), "where": "box", "first": 1939, "langs": ["en"],
+                "polys": [[(43.750, -79.639), (43.855, -79.170), (43.795, -79.115), (43.740, -79.190), (43.700, -79.230), (43.665, -79.280),
+                           (43.610, -79.310), (43.605, -79.390), (43.620, -79.480), (43.578, -79.545), (43.630, -79.585), (43.690, -79.600),
+                           (43.720, -79.635)]]},
     "fr":     {"bbox": (41.30, 51.15, -5.30, 9.60), "where": "country:Q142", "first": 1950, "langs": ["fr"]},
     "es":     {"bbox": (35.90, 43.80, -9.40, 4.40), "where": "country:Q29", "first": 1945, "langs": ["es", "ca", "eu"]},
     # アメリカは写真のある3州だけ（2026-12-10 本番へ）。四角にはニューヨーク市・フィラデルフィアが入るので、
@@ -119,8 +124,8 @@ STRONG_EN = ["tree", "natural monument", "nature reserve", "protected area", "na
              "deaflympics", "olympics", "election",
              # ブリュッセル（2026-12-24）：EU・国の機関や新聞など、場所でないものが混ざった
              "joint undertaking", "directorate-general", "colonial empire", "artist collective", "institution of social security",
-             "newspaper", "federal scientific institute"]
-STRONG_EN_EXACT = {"exhibition", "city", "big city", "metropolis", "capital", "national capital", "former national capital", "enclave",
+             "newspaper", "federal scientific institute", "radio station"]
+STRONG_EN_EXACT = {"exhibition", "project", "city", "big city", "metropolis", "capital", "national capital", "former national capital", "enclave",
                    "seat of government", "amt", "former entity", "human settlement", "town", "concorde", "association"}
 WEAK_EN = ["enterprise", "company", "business", "organization", "organisation", "publisher", "school", "university",
            "college", "kindergarten", "sports club", "governing body", "trade association", "learned society"]
