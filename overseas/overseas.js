@@ -60,6 +60,11 @@
   const SRC_CT = [`${a('https://cteco.uconn.edu/', 'CT ECO')}。1934年は ${a('https://magic.lib.uconn.edu/', 'UConn MAGIC')}・Connecticut State Library`,
                   `${a('https://cteco.uconn.edu/', 'CT ECO')}; 1934: ${a('https://magic.lib.uconn.edu/', 'UConn MAGIC')}, Connecticut State Library`];
   const SRC_NJ = a('https://njgin.nj.gov/', 'NJ Office of Information Technology, Office of GIS');
+  // ワシントン D.C.（2026-12-24）：作り置きのタイルも WMS も無く、頼んだ四角の絵をその場で作る exportImage だけ（層の種類 image）。
+  // CC BY 4.0（各サービスの licenseInfo）。CORS は頼んだ元を返し、12 時間ブラウザに残る。範囲外は透明な小さい PNG（512px で 1,097 バイト）
+  const DC_IMAGE = (y) => `https://imagery.dcgis.dc.gov/dcgis/rest/services/Ortho/Ortho_${y}/ImageServer`;
+  const SRC_DC = [`${a('https://opendata.dc.gov/', 'Open Data DC')}・Office of the Chief Technology Officer（CC BY 4.0）。1927〜30年の写真の原本は National Archives（NARA ID 139056920）`,
+                  `${a('https://opendata.dc.gov/', 'Open Data DC')}, Office of the Chief Technology Officer (CC BY 4.0); 1927–1930 originals: National Archives (NARA ID 139056920)`];
   // ロードアイランド州（2026-12-24）：URI Environmental Data Center が ArcGIS Online に置いた作り置きのタイル。CC BY 4.0（各サービスの licenseInfo）。
   // 州のサーバー（maps.edc.uri.edu）にも同じタイルがあるが、CORS のヘッダーが付かないので使わない
   const RI_TILE = (name) => `https://tiles.arcgis.com/tiles/S8zZg9pg23JUEexQ/arcgis/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`;
@@ -135,6 +140,12 @@
   const RI_AREA = [[
     [42.02,-71.80],[42.02,-71.38],[41.89,-71.38],[41.87,-71.33],[41.76,-71.32],[41.72,-71.26],[41.68,-71.13],[41.45,-71.12],
     [41.10,-71.45],[41.10,-71.68],[41.30,-71.87],[41.33,-71.84],[41.38,-71.832],[41.42,-71.80],
+  ]];
+
+  // ワシントン D.C.（ひし形。南西はポトマック川のバージニア側の岸）。tools/build_lost_places_overseas.py の us の polys も同じ線にする
+  const DC_AREA = [[
+    [38.9958,-77.0410],[38.8929,-76.9094],[38.7916,-77.0390],[38.8300,-77.0330],[38.8580,-77.0300],[38.8730,-77.0470],
+    [38.8970,-77.0680],[38.9030,-77.0720],[38.9300,-77.1160],[38.9345,-77.1198],
   ]];
 
   // 年の名前は日本語だけ持ち、英語は start・end から作る（eraName）
@@ -215,6 +226,8 @@
   // ブラウザにも残らない（Cache-Control: private か無し）。作り置きは 0.5〜1秒・大きさは3分の1で、12〜24時間ブラウザに残る（2026-12-10）。
   // 範囲外は 404（notFoundBlank で「写真なし」と数える）か透明な小さい PNG。デラウェアの JPEG の年は、州境をまたぐタイルの外側が黒くなる
   const CACHED = { blankBytes:1000, notFoundBlank:true };
+  // その場で絵を作る ArcGIS の ImageServer（image）。512px で頼んで枚数を減らす。混むと時々失敗するので 1 回だけ頼み直す
+  const EXPORTED = { tileSize:512, blankBytes:2000, retry:1 };
   // WMS のまま使う年は、512px で頼んで頼む回数を4分の1にする（コネチカットで画面がそろうまで 4.5秒→1.5秒）
   const BIG = { tileSize:512, blankBytes:1000 };
   const USA = [
@@ -249,6 +262,17 @@
         { id:'nj_current', name:'最新', sub:['2020年・カラー', '2020, color'], start:2026, tile:NJ_TILE('Orthos_Natural_2020_NJ_WM'), maxNativeZoom:19, ...CACHED },
       ].sort((x, y) => x.start - y.start),
       src:SRC_NJ,
+    },
+    {
+      // 1927年の層は 1927・1930年の写真をつないだもの（細かさ約 1m）。写真の無い所は黒で返るので、noData で透明にしてもらう
+      id:'us_dc', name:['アメリカ・ワシントン D.C.', 'USA · Washington, D.C.'], flag:'us', area:DC_AREA,
+      photos:[
+        { id:'dc_1927', name:'1927〜30年', sub:['白黒・写真の無い所あり', 'Black & white, some gaps'], start:1927, end:1930, image:DC_IMAGE(1927), noData:true, maxNativeZoom:17, ...EXPORTED },
+        ...[1995, 1999, 2002, 2005, 2009, 2013, 2015, 2017, 2019, 2021, 2023].map(y =>
+          ({ id:'dc_'+y, name:y+'年', sub:COLOR, start:y, image:DC_IMAGE(y), maxNativeZoom:19, ...EXPORTED })),
+        { id:'dc_current', name:'最新', sub:['2025年・カラー', '2025, color'], start:2026, image:DC_IMAGE(2025), maxNativeZoom:19, ...EXPORTED },
+      ],
+      src:SRC_DC,
     },
     {
       // 州全体が写る年だけ（2002・2006年は南の端が無い）。作り置きは 8〜19（2018・2020年は 0〜20）
@@ -445,7 +469,7 @@
   const TEXT = {
     ja:{
       title:'ImmersaMap ｜ 海外の空中写真・古地図（試作）', h1:'海外の空中写真・古地図', badge:'試作',
-      lead:'日本・台湾・アメリカ（4州）とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
+      lead:'日本・台湾・アメリカ（4州とワシントン D.C.）とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
       place:'場所', change:'場所を変える', outside:'対象外の場所', photosOf:(n) => `${n} の写真`, mapsOf:(n) => `${n} の古地図`, photos:'写真',
       kindPhoto:'空中写真', kindMap:'古地図', kindAria:'空中写真と古地図を切り替える',
       opacity:'濃さ', opacityAria:'写真の濃さ', prev:'ひとつ前の年', next:'ひとつ後の年', era:'年',
@@ -463,7 +487,7 @@
     },
     en:{
       title:'Historical Aerial Photos & Old Maps: US, Europe, Taiwan, Japan | ImmersaMap', h1:'Historical aerial photos & maps', badge:'Prototype',
-      lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan, four US states and Europe on one map.',
+      lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan, four US states, Washington, D.C. and Europe on one map.',
       place:'Place', change:'Change place', outside:'Outside coverage', photosOf:(n) => `Photos of ${n}`, mapsOf:(n) => `Old maps of ${n}`, photos:'Photos',
       kindPhoto:'Photos', kindMap:'Old maps', kindAria:'Switch between aerial photos and old maps',
       opacity:'Opacity', opacityAria:'Photo opacity', prev:'Previous year', next:'Next year', era:'Year',
@@ -532,7 +556,8 @@
     { flag:'us', name:['アメリカ', 'USA'], places:[{ name:['ウィルミントン', 'Wilmington, DE'], center:[39.7400,-75.5500] },
       { name:['ジャージーシティ', 'Jersey City, NJ'], center:[40.7178,-74.0350] }, { name:['アトランティックシティ', 'Atlantic City, NJ'], center:[39.3600,-74.4300] },
       { name:['ハートフォード', 'Hartford, CT'], center:[41.7640,-72.6830] },
-      { name:['プロビデンス', 'Providence, RI'], center:[41.8240,-71.4128] }, { name:['ニューポート', 'Newport, RI'], center:[41.4901,-71.3128] }] });
+      { name:['プロビデンス', 'Providence, RI'], center:[41.8240,-71.4128] }, { name:['ニューポート', 'Newport, RI'], center:[41.4901,-71.3128] },
+      { name:['ワシントン D.C.', 'Washington, D.C.'], center:[38.8899,-77.0091] }] });
   const PLACES = PLACE_GROUPS.flatMap(g => g.places.map(p => ({ ...p, zoom:15 })));
 
   // swisstopo は写真の無い所に、200 で真っ白な小さい JPEG を返す（透明にできない）。
@@ -572,6 +597,16 @@
   };
   const BlankAwareLayer = L.TileLayer.extend(blankAware);
   const BlankAwareWMS = L.TileLayer.WMS.extend(blankAware);
+  // ArcGIS の ImageServer に、タイルの四角（EPSG:3857）の絵を頼む。式は lost.js の imageUrl と同じ
+  function exportImageUrl(base, z, x, y, size, noData) {
+    const R = 6378137, o = Math.PI * R, side = 2 * o / (2 ** z * 256 / size);
+    const minx = x * side - o, maxy = o - y * side;
+    return `${base}/exportImage?bbox=${[minx, maxy - side, minx + side, maxy].join(',')}&bboxSR=3857&imageSR=3857&size=${size},${size}`
+      + `&format=jpgpng${noData ? '&noData=0&noDataInterpretation=esriNoDataMatchAll' : ''}&f=image`;
+  }
+  const BlankAwareImage = BlankAwareLayer.extend({
+    getTileUrl(c) { return exportImageUrl(this._url, c.z, c.x, c.y, this.options.tileSize, this.options.noData); },
+  });
 
   // ============ 状態 ============
   const state = {
@@ -775,7 +810,9 @@
     if (e.notFoundBlank) opts.notFoundBlank = true;
     if (e.tileSize) opts.tileSize = e.tileSize;
     let layer;
-    if (e.wms) {
+    if (e.image) {
+      layer = new BlankAwareImage(e.image, { ...opts, noData:!!e.noData });
+    } else if (e.wms) {
       const wmsOpts = { ...opts, layers:e.wms.layers, format:'image/png', transparent:true, version:'1.1.1' };
       layer = e.blankBytes ? new BlankAwareWMS(e.wms.url, wmsOpts) : L.tileLayer.wms(e.wms.url, wmsOpts);
     } else {
@@ -1030,7 +1067,7 @@
   // 「今はない場所」（overseas/lost.js）から使う窓口（2026-12-08 から本番でも作る）
   {
     window.__overseasApi = {
-      map, lang, tr, eraName, countryAt, countries:COUNTRIES,
+      map, lang, tr, eraName, exportImageUrl, countryAt, countries:COUNTRIES,
       current:() => ({ country:state.country, kind:kindNow(), era:state.eras[state.index] || null }),
       onChange:(fn) => changeListeners.push(fn),
       // その地点のその年の空中写真に切り替える（古地図を見ていても写真にする）

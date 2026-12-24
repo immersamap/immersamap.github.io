@@ -160,6 +160,25 @@ flowchart TD
     layer -->|いいえ| plain[L.tileLayer]
 ```
 
+2026-12-24 から、層の種類は 3 つ（`overseas.js` の年ごとの項目で決まる）。
+
+```mermaid
+flowchart LR
+    era[年の項目] --> k{持っている項目}
+    k -->|tile| t[作り置きのタイル<br/>BlankAwareLayer か L.tileLayer]
+    k -->|wms| w[WMS<br/>BlankAwareWMS か L.tileLayer.wms]
+    k -->|image| i[ArcGIS の ImageServer<br/>BlankAwareImage<br/>exportImage に四角を渡す]
+    i --> u[exportImageUrl<br/>今はない場所の確かめ lost.js も同じ式]
+```
+
+| 種類 | 頼み方 | 使う所 |
+|---|---|---|
+| `tile` | `/{z}/{x}/{y}` の決まった絵 | 多くの国・アメリカの作り置き |
+| `wms` | GetMap（四角・大きさ） | ルール地方・スペイン・アメリカの一部 |
+| `image` | `exportImage?bbox=…&size=512,512&format=jpgpng`。`noData` を持つ年は、写真の無い所を透明にしてもらう | ワシントン D.C. |
+
+`image` の異常系：範囲の外は透明な小さい PNG（2,000 バイト未満）→「写真なし」。400・500・つながらないときは 0.8 秒あけて 1 回だけ頼み直し、だめなら読み込みの失敗（ほかの層と同じお知らせ）。
+
 ### 写真の層
 
 | 国 | 層 | 最大ズーム（配信） | 出典 |

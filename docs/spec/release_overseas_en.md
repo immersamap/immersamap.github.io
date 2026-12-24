@@ -68,7 +68,38 @@ flowchart LR
 | 利用条件 | CC BY 4.0。出典に RIGIS・URI Environmental Data Center を書く。調べたことは `docs/spec/overseas_sources_research.md` の 10 章 |
 
 - 影響：コネチカット州の東の端（ポーカタック川より東の細い帯）は、ロードアイランド州として出るようになる（実際の州境に合う）
-- 見送り：ワシントン D.C.（1927年〜）は配信の方式が違い、画面に新しい層の種類が要るので次に入れる
+- ワシントン D.C. は同じ日に入れた（下）
+
+### ワシントン D.C. を足した（2026-12-24）
+
+同じ依頼の 2 つ目。
+
+```mermaid
+sequenceDiagram
+  participant 画面 as 地図の画面
+  participant DC as D.C. の配信（ImageServer）
+  画面->>DC: exportImage（タイルの四角・512px）
+  alt 写真がある
+    DC-->>画面: JPEG（1927年は抜けを透明にした PNG）
+  else 範囲の外
+    DC-->>画面: 透明な小さい PNG → 「写真なし」
+  else 500 など
+    画面->>DC: 0.8 秒あけて 1 回だけ頼み直す
+    DC-->>画面: だめなら「読み込めない」と伝える
+  end
+```
+
+| 変わったこと | 中身 |
+|---|---|
+| 地図 | アメリカにワシントン D.C.（`us_dc`）。1927〜30年と 1995〜2025年の 13 の年。旗の街に「ワシントン D.C.」 |
+| 層の種類 | 配信に作り置きのタイルも WMS も無いので、頼んだ四角の絵をその場で作ってもらう種類（`image`）を足した |
+| 今はない場所 | アメリカのデータを D.C. まで広げて作り直した（349 件） |
+| 案内ページ | `/en/overseas/washington-dc/`。州ではないので、文の state・town を the District・neighborhood に言い換える。ほかの州のページの「Other US states」は「Other US places」に |
+| 文 | 「アメリカ（4州とワシントン D.C.）」「four US states, Washington, D.C.」 |
+| 利用条件 | CC BY 4.0。出典に Open Data DC・OCTO・National Archives を書く。調べたことは `docs/spec/overseas_sources_research.md` の 10.1 |
+
+- 性能：1 枚 0.3〜0.9 秒。作り置きのタイルより遅いが、12 時間ブラウザに残る
+- 1927〜30年は写真の無い所がある（ホワイトハウスの近くにも帯がある）。そこは今の地図が見える
 
 ### 州の紹介ページ（2026-12-13 オーナー確認）
 

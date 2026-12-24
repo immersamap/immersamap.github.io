@@ -112,6 +112,33 @@ STATES = {
                    "The 1939–1988 photos were scanned from originals held by the Rhode Island Statewide Planning Program. Licensed under CC BY 4.0."),
         "note": "Every year covers the whole state, including Block Island, so you can start from any town.",
     },
+    # 2026-12-24。州ではないので、文の「state」「town」を area・spot で言い換える。年は overseas.js の us_dc と同じ（1927 は 1927〜30年の層）
+    "washington-dc": {
+        "name": "Washington, D.C.", "abbr": "DC", "first": 1927, "last": 2025, "start_year": 1927,
+        "area": "the District", "spot": "neighborhood", "schema": "City",
+        "years": [
+            (1927, "Black & white", "Most of the District (flown 1927–30, some gaps)"),
+            (1995, "Color", "Whole District"),
+            (1999, "Color", "Whole District"),
+            (2002, "Color", "Whole District"),
+            (2005, "Color", "Whole District"),
+            (2009, "Color", "Whole District"),
+            (2013, "Color", "Whole District"),
+            (2015, "Color", "Whole District"),
+            (2017, "Color", "Whole District"),
+            (2019, "Color", "Whole District"),
+            (2021, "Color", "Whole District"),
+            (2023, "Color", "Whole District"),
+            (2025, "Color", "Whole District (latest)"),
+        ],
+        "towns": [
+            ("Capitol Hill", 38.8899, -77.0091), ("National Mall", 38.8893, -77.0281), ("Georgetown", 38.9076, -77.0650),
+            ("Dupont Circle", 38.9097, -77.0434), ("Navy Yard", 38.8762, -77.0000), ("Anacostia", 38.8640, -76.9870),
+        ],
+        "source": ("Open Data DC (Office of the Chief Technology Officer)", "https://opendata.dc.gov/",
+                   "The 1927–1930 photos are from the National Archives (NARA ID 139056920). Licensed under CC BY 4.0."),
+        "note": "The 1927–30 photos have a few gaps where no photo survives; today's map shows through there.",
+    },
 }
 
 
@@ -139,13 +166,14 @@ def page(slug, s):
     first_town = s["towns"][0]
     others = [(k, v["name"]) for k, v in STATES.items() if k != slug]
     src_name, src_url, src_extra = s["source"]
+    area, spot = s.get("area", "the state"), s.get("spot", "town")
 
     faq = [
         ("Is it free?", "Yes. ImmersaMap is free and needs no sign-up or app. It works in the browser on a computer or a phone."),
         (f"Which years of {name} aerial photos can I see?",
-         f"{', '.join(str(y) for y in years[:-1])} and {years[-1]}. Some years cover only part of the state (see the table)."),
+         f"{', '.join(str(y) for y in years[:-1])} and {years[-1]}. Some years cover only part of {area} (see the table)."),
         ("Why is the photo missing in some places?",
-         "Some years were flown only over part of the state, for example the coast or wetlands. Where a year has no photo, today's map shows through."),
+         f"Some years were flown only over part of {area}{', for example the coast or wetlands' if area == 'the state' else ''}. Where a year has no photo, today's map shows through."),
         ("Where do the photos come from?",
          f"From {src_name}. {src_extra}".strip()),
     ]
@@ -154,7 +182,7 @@ def page(slug, s):
         "@graph": [
             {"@type": "WebPage", "@id": url, "url": url, "name": title, "description": desc, "inLanguage": "en",
              "isPartOf": {"@type": "WebSite", "name": "ImmersaMap", "url": f"{BASE}/en/"},
-             "about": {"@type": "State", "name": name, "containedInPlace": {"@type": "Country", "name": "United States"}}},
+             "about": {"@type": s.get("schema", "State"), "name": name, "containedInPlace": {"@type": "Country", "name": "United States"}}},
             {"@type": "BreadcrumbList", "itemListElement": [
                 {"@type": "ListItem", "position": 1, "name": "ImmersaMap", "item": f"{BASE}/en/"},
                 {"@type": "ListItem", "position": 2, "name": "Historical aerial photos around the world", "item": f"{BASE}/en/overseas/"},
@@ -202,10 +230,10 @@ def page(slug, s):
 <main>
   <h1>Historical aerial photos of {e(name)}</h1>
   <p class="lead">See {e(name)} from the air in {', '.join(str(y) for y in years[:3])} and today, laid over today's map.
-  Slide between {len(years)} years to see how your town, street or farm has changed. Free, in your browser, no sign-up.</p>
+  Slide between {len(years)} years to see how your {spot}, street or {'farm' if spot == 'town' else 'block'} has changed. Free, in your browser, no sign-up.</p>
   <p><a class="cta" href="{e(map_link(first_town[1], first_town[2], s['start_year']))}">Open the map of {e(name)} ({s['start_year']}) →</a></p>
 
-  <h2>Start from a town</h2>
+  <h2>Start from a {spot}</h2>
   <ul class="towns">
 {towns}
   </ul>
@@ -235,7 +263,7 @@ def page(slug, s):
 {faq_html}
 
   <h2>Other places</h2>
-  <p>Other US states: {other_html}.<br>
+  <p>Other US places: {other_html}.<br>
   Also on the map: Taiwan, Japan, Switzerland, France, Spain, Belgium (Flanders), Germany (NRW, Berlin, Bavaria) and Vienna —
   <a href="../">open the map</a>.</p>
 </main>
