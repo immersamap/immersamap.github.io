@@ -29,11 +29,11 @@ URL_EN = BASE + "en/overseas/index.html"
 # データのファイル → その地域の街（地図の真ん中をここに置くとそのファイルを読む）
 CITIES = {
     "tw": ("台北", 25.0478, 121.5170), "ch": ("チューリッヒ", 47.3769, 8.5417), "wien": ("ウィーン", 48.2082, 16.3738),
-    "berlin": ("ベルリン", 52.5200, 13.4050), "nrw": ("エッセン", 51.4556, 7.0116), "vl": ("アントワープ", 51.2194, 4.4025),
+    "berlin": ("ベルリン", 52.5200, 13.4050), "nrw": ("エッセン", 51.4556, 7.0116), "vl": ("アントワープ", 51.2194, 4.4025), "bru": ("ブリュッセル", 50.8467, 4.3525),
     "fr": ("パリ", 48.8566, 2.3522), "es": ("マドリード", 40.4169, -3.7035), "us": ("ウィルミントン", 39.7400, -75.5500),
 }
 FILE_OF = {"jp": "jp", "tpe": "tw", "tw": "tw", "ch": "ch", "wien": "wien", "berlin": "berlin", "nrw": "nrw", "ruhr": "nrw",
-           "vl": "vl", "fr": "fr", "es": "es", "cat": "es", "eus": "es", "us_de": "us", "us_nj": "us", "us_ct": "us", "us_ri": "us", "us_dc": "us"}
+           "vl": "vl", "bru": "bru", "fr": "fr", "es": "es", "cat": "es", "eus": "es", "us_de": "us", "us_nj": "us", "us_ct": "us", "us_ri": "us", "us_dc": "us"}
 SPORTPALAST = "Q686156"   # ベルリン・スポーツ宮殿（1910〜1973年）
 KORAKUEN = "Q473519"      # 後楽園球場（1937〜1987年）
 CHECKPOINT = "Q68689"     # チェックポイント・チャーリー（1961〜1990年）
@@ -162,7 +162,7 @@ with sync_playwright() as p:
     check("O3 qid が重ならない", len({i["qid"] for i in items}) == len(items))
     check("O3 なくなった年はその地域のいちばん古い写真より後",
           # 日本は /map/ と同じデータ（/map/ の決まりで 1900年より後になくなったもの）。2026-12-08 日本を足した
-          all(i["end"] > {"jp": 1900, "tw": 1944, "ch": 1926, "wien": 1938, "berlin": 1953, "nrw": 1926, "vl": 1971, "fr": 1950, "es": 1945, "us": 1920}[FILE_OF[i["region"]]]
+          all(i["end"] > {"jp": 1900, "tw": 1944, "ch": 1926, "wien": 1938, "berlin": 1953, "nrw": 1926, "vl": 1971, "bru": 1930, "fr": 1950, "es": 1945, "us": 1920}[FILE_OF[i["region"]]]
               for i in items))
     sizes = {f.name: f.stat().st_size // 1024 for f in (ROOT / "overseas" / "lost_places").glob("*.js")}
     # 日本だけは /map/ と同じ件数なので 700KB まで（2026-12-08 オーナー承認。仕様の非機能要件）

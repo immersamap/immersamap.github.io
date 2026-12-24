@@ -61,6 +61,12 @@ REGIONS = {
     "berlin": {"bbox": (52.33, 52.68, 13.08, 13.77), "where": "box", "first": 1953, "langs": ["de"]},
     "nrw":    {"bbox": (50.30, 52.55, 5.85, 9.50), "where": "country:Q183", "first": 1926, "langs": ["de"]},
     "vl":     {"bbox": (50.68, 51.52, 2.50, 5.90), "where": "country:Q31", "first": 1971, "langs": ["nl", "fr"]},
+    # ブリュッセル首都圏（2026-12-24）。フランドル（vl）より古い写真（1930年〜）があるので別のファイルにする。
+    # 線は overseas/overseas.js の BRU_AREA と同じ。vl.js にもブリュッセルの点は入るが、ページが地域で振り分けて出さない
+    "bru":    {"bbox": (50.76, 50.92, 4.24, 4.49), "where": "country:Q31", "first": 1930, "langs": ["fr", "nl"],
+               "polys": [[(50.913, 4.400), (50.905, 4.435), (50.870, 4.440), (50.840, 4.482), (50.800, 4.480), (50.775, 4.440), (50.764, 4.380),
+                          (50.780, 4.320), (50.800, 4.300), (50.815, 4.245), (50.840, 4.260), (50.865, 4.275), (50.885, 4.290), (50.900, 4.330),
+                          (50.905, 4.370)]]},
     "fr":     {"bbox": (41.30, 51.15, -5.30, 9.60), "where": "country:Q142", "first": 1950, "langs": ["fr"]},
     "es":     {"bbox": (35.90, 43.80, -9.40, 4.40), "where": "country:Q29", "first": 1945, "langs": ["es", "ca", "eu"]},
     # アメリカは写真のある3州だけ（2026-12-10 本番へ）。四角にはニューヨーク市・フィラデルフィアが入るので、
@@ -110,8 +116,11 @@ STRONG_EN = ["tree", "natural monument", "nature reserve", "protected area", "na
              "brand", "recurring", "sporting event", "weather station", "ministry", "government agency",
              "bundesministerium", "court", "sparkasse", "command", "ortsteil", "county", "provincial city",
              "educational institution", "flower carpet", "alley", "city of", "season", "council", "government",
-             "deaflympics", "olympics", "election"]
-STRONG_EN_EXACT = {"city", "big city", "metropolis", "capital", "national capital", "former national capital", "enclave",
+             "deaflympics", "olympics", "election",
+             # ブリュッセル（2026-12-24）：EU・国の機関や新聞など、場所でないものが混ざった
+             "joint undertaking", "directorate-general", "colonial empire", "artist collective", "institution of social security",
+             "newspaper", "federal scientific institute"]
+STRONG_EN_EXACT = {"exhibition", "city", "big city", "metropolis", "capital", "national capital", "former national capital", "enclave",
                    "seat of government", "amt", "former entity", "human settlement", "town", "concorde", "association"}
 WEAK_EN = ["enterprise", "company", "business", "organization", "organisation", "publisher", "school", "university",
            "college", "kindergarten", "sports club", "governing body", "trade association", "learned society"]

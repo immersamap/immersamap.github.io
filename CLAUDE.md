@@ -76,6 +76,8 @@
 - 海外ページの Service Worker（`overseas/sw.js`）が受け持つのはアメリカの3ホストだけ。中身の形を変えたら `CACHE` の版を上げる。テストは https が要るのでマージ前は `overseas_photo_cache_check.py --local`（設計 `docs/design/overseas_photo_cache.md`。2026-12-10）
 - 海外に州・国を足すときに直す所：`overseas/overseas.js`（範囲の線・年・出典・旗の街）、`overseas/lost.js` の `FILE_OF`、`tools/build_lost_places_overseas.py`（同じ線。流し直す）、`tools/build_state_pages.py`（流し直す）、日英の海外ページの州のリンクと「◯州」の文、英語トップの注記、`sitemap.xml`。隣の州と線が重なるときは、判定の順（`USA` の並び）で決まる（ウェスタリーがコネチカット州になった。2026-12-24）
 - 海外の写真の層の種類は 3 つ：作り置きのタイル（`tile`）、WMS（`wms`）、ArcGIS の ImageServer にその場で絵を作らせる（`image`。ワシントン D.C.）。`image` を足したら `overseas/lost.js` の `probeUrl` も同じ式で頼めるか確かめる。写真の無い所が黒で返る配信は `noData` で透明にしてもらう（2026-12-24）
+- WMS を足したら、拡大した画面（ズーム 16〜18）の画面写真でタイルの継ぎ目を見る。ブリュッセルの配信は絵の右と上が欠けて返り、ズーム 15 では細い線、18 では 3 分の 1 が抜けた（広めに頼んで切る `PaddedWMS`。2026-12-24）
+- 空の絵の大きさは、頼む大きさ（512px・256px）と配信ごとに違う。画面の `blankBytes` と、今はない場所の確かめ（256px）の `probeBlankBytes` を別に持つ（ブリュッセルは 512px で 5,622 バイト。2026-12-24）
 - 海外の写真は、配信元に作り置きのタイル（ArcGIS の `/tile/{z}/{y}/{x}`）があればそれを使う。WMS は毎回絵を作らせるので遅く（1枚 1〜3秒）、ブラウザにも残らない（2026-12-10。調査 9.1）
 - **検索の候補（打つたびの問い合わせ）に Nominatim を使わない**（利用規約で禁止）。候補は Photon、Nominatim は Enter のときだけ。入力が変わったら前の問い合わせをすぐ取り消す（前の言葉の候補が遅れて出た。2026-12-07）
 
