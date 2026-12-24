@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """日本の歴史地図：戦いの布陣と動き（場面）を作る。
 
-入力: tools/history_scenes.json（手で書く。陣の場所・武将・場面）
+入力: tools/history_scenes.json（手で書く。陣の場所・武将・場面。陣の場所の出典は、自治体側の資料・Wikipedia の座標・
+      OpenStreetMap の陣跡や碑（src に https://www.openstreetmap.org/node/… を書く）のどれか）
 出力: history/scenes.js（window.HISTORY_SCENES = [...]。手で直さない）
 
 場面ごとに、全部の隊の「いる場所・ありさま・どちらの軍か」を前の場面から引き継いで書き出す。
@@ -70,8 +71,12 @@ def check(scenes, point_ids, theme_ids):
         if sc.get("theme") and sc["theme"] not in theme_ids:
             errs.append(f"{where}: テーマ {sc['theme']} が無い")
         for u in sc["sources"]:
-            if not u.startswith("https://"):
-                errs.append(f"{where}: 出典は https だけ（{u}）")
+            # 出典は {url, name}。画面にはこの名前でリンクを出す
+            if not (isinstance(u, dict) and u.get("url", "").startswith("https://") and u.get("name")):
+                errs.append(f"{where}: 出典は url（https だけ）と name の組（{u}）")
+        for pid in sc.get("points", []):
+            if pid not in point_ids:
+                errs.append(f"{where}: 場所 {pid} が地図のデータに無い")
         sides = {s["id"] for s in sc["sides"]}
         if len(sides) != 2:
             errs.append(f"{where}: 軍は 2 つ")
@@ -81,6 +86,8 @@ def check(scenes, point_ids, theme_ids):
                 errs.append(f"{where}: 場所の id {pid}")
             if not (JAPAN[0] <= p.get("lat", 0) <= JAPAN[1] and JAPAN[2] <= p.get("lng", 0) <= JAPAN[3]):
                 errs.append(f"{where}: {pid} の座標が日本の外")
+            if p.get("label") not in (None, "left"):
+                errs.append(f"{where}: {pid} の label は left だけ（隊の名前を旗の左に出す）")
             if not (p.get("src", "").startswith("https://") or p.get("wiki")):
                 errs.append(f"{where}: {pid} に出典（src の https か wiki）が無い")
         if not errs and places:
@@ -180,7 +187,7 @@ def expand(sc):
             | {p for s in steps for r in s.get("routes", []) for p in r["path"]} | set(sc["view"]))
     places = {k: v for k, v in sc["places"].items() if k in used}
     return {k: sc[k] for k in ("id", "name", "date", "desc", "sources", "sides") } | {
-        "point": sc.get("point"), "theme": sc.get("theme"), "places": places, "view": sc["view"],
+        "point": sc.get("point"), "points": sc.get("points", []), "theme": sc.get("theme"), "places": places, "view": sc["view"],
         "units": [{k: u[k] for k in ("id", "name", "short", "flag", "side", "note") if k in u} for u in sc["units"]],
         "status": STATUS, "steps": steps}
 

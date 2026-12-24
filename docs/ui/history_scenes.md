@@ -69,3 +69,27 @@ flowchart LR
 | 場面 1（軍ごとの道すじ） | ![](../test_results/20261224_v19_history_scene_sekigahara_1.jpg) |
 | 場面 5（寝返り） | ![](../test_results/20261224_v19_history_scene_sekigahara_5.jpg) |
 | スマホ 場面 2 | ![](../test_results/20261224_v19_history_scene_sekigahara_sp_2.jpg) |
+
+## 2026-12-25 5 つの戦いを足した
+
+- 画面の形は関ヶ原と同じ。案内の「布陣と動き」の行に 6 つ並ぶ
+- 同じ場所に何隊もいるときは、旗を横に並べ、名前は最後の旗の右に縦に並べる。隣の陣がすぐ右にある場所は、名前を旗の左に出す
+
+```
+ ┃武┃武┃山┃上┃柿  武田信玄          岡部 ┃岡  ┃佐 佐久間信盛
+                  武田信繁          （鳴海城は左） （善照寺砦は右）
+                  山本勘助
+                  上杉政虎（謙信）
+                  柿崎景家
+```
+
+| | |
+|---|---|
+| 川中島 場面 1（妻女山と海津城） | ![](../test_results/20261225_v20_history_scene_kawanakajima_1.jpg) |
+| 川中島 場面 3（謙信が千曲川を渡る） | ![](../test_results/20261225_v20_history_scene_kawanakajima_3.jpg) |
+| 桶狭間 場面 3（義元は桶狭間へ） | ![](../test_results/20261225_v20_history_scene_okehazama_3.jpg) |
+| 長篠 場面 5（武田軍が崩れる） | ![](../test_results/20261225_v20_history_scene_nagashino_5.jpg) |
+| 山崎 場面 3（開戦） | ![](../test_results/20261225_v20_history_scene_yamazaki_3.jpg) |
+| 大坂夏の陣 場面 3（天王寺口で開戦） | ![](../test_results/20261225_v20_history_scene_tennoji_3.jpg) |
+| スマホ 大坂夏の陣 場面 1 | ![](../test_results/20261225_v20_history_scene_tennoji_sp_1.jpg) |
+

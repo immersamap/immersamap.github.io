@@ -556,6 +556,51 @@ check("D14 陣の場所の出典は https（岐阜県観光公式サイト）か
       all((p.get("src") or "").startswith("https://www.kankou-gifu.jp/spot/detail_") or p.get("wiki") for p in SK["places"].values()))
 check("D14 説明は 200 字まで・説が分かれることを書いている", all(len(st["text"]) <= 200 for st in SK["steps"]) and "別の説" in SK["desc"])
 
+# ---- D15 関ヶ原のほかの 5 つの戦い（2026-12-25 オーナー承認「川中島・桶狭間・長篠・山崎・大坂夏の陣を順に作る」）----
+SC_NEW = {"kawanakajima": (6, 7), "okehazama": (6, 9), "nagashino": (5, 12), "yamazaki": (6, 9), "tennoji": (6, 9)}
+SC_BY = {s["id"]: s for s in SCENES}
+check("D15 布陣と動きは 6 つの戦い（関ヶ原・川中島・桶狭間・長篠・山崎・大坂夏の陣）の順", [s["id"] for s in SCENES] == ["sekigahara"] + list(SC_NEW))
+check("D15 どの戦いも、場面と隊の数が決めたとおり", all((len(SC_BY[k]["steps"]), len(SC_BY[k]["units"])) == v for k, v in SC_NEW.items()),
+      str({k: (len(SC_BY[k]["steps"]), len(SC_BY[k]["units"])) for k in SC_NEW}))
+check("D15 どの場面も全部の隊の場所を持ち、説明は 200 字まで",
+      all(set(st["units"]) == {u["id"] for u in s["units"]} and all(v[0] in s["places"] for v in st["units"].values()) and len(st["text"]) <= 200
+          for s in SCENES for st in s["steps"]))
+check("D15 どの戦いも、終わりの場面に結果を持つ", all(s["steps"][-1].get("result") for s in SCENES), str([s["steps"][-1].get("result") for s in SCENES]))
+# 通説だけを事実のように書かない（川中島の啄木鳥戦法・桶狭間の回り道・長篠の三段撃ち・山崎の本陣・大坂の幕府方の場所）
+check("D15 通説と別の説があることを、戦いごとの説明に書いている",
+      all(w in SC_BY[k]["desc"] for k, w in (("kawanakajima", "確かめられない"), ("okehazama", "正面から"), ("nagashino", "三段撃ち"),
+                                              ("yamazaki", "とする説"), ("tennoji", "目安"))))
+check("D15 陣の場所の出典は Wikipedia の記事か、https の資料（OpenStreetMap の陣跡・碑）",
+      all(p.get("wiki") or (p.get("src") or "").startswith("https://www.openstreetmap.org/") for k in SC_NEW for p in SC_BY[k]["places"].values()))
+check("D15 OpenStreetMap の場所を使う戦いは、出典に OpenStreetMap を書いている",
+      all(any("openstreetmap.org" in u["url"] for u in SC_BY[k]["sources"]) for k in SC_NEW
+          if any("openstreetmap.org" in (p.get("src") or "") for p in SC_BY[k]["places"].values())))
+check("D15 出典は名前つき（画面にそのまま出す）で、どの戦いも Wikipedia の記事を持つ",
+      all(u["name"] and u["url"].startswith("https://") for s in SCENES for u in s["sources"])
+      and all(any("ja.wikipedia.org" in u["url"] for u in s["sources"]) for s in SCENES))
+# 大坂の幕府方は細かい場所の記録が無い。今の駅や寺を借りた所は、名前で「目安」と分かるようにする
+_tn = SC_BY["tennoji"]
+check("D15 大坂：幕府方の隊のいる場所は、家康の出発地（平野）のほか、名前に「目安」と書いてある",
+      all("目安" in _tn["places"][st["units"][u["id"]][0]]["name"] or st["units"][u["id"]][0] == "hirano"
+          for st in _tn["steps"] for u in _tn["units"] if u["side"] == "b"))
+check("D15 大坂：茶臼山の点からも「天王寺・岡山の戦い」の点からも開ける", _tn["point"] == "chausuyama" and _tn["points"] == ["Q2530449"] and "Q2530449" in SC_BIDS)
+check("D15 川中島：上杉軍は終わりに善光寺へ退く（勝ち負けはつかず）",
+      SC_BY["kawanakajima"]["steps"][-1]["units"]["kenshin"][:2] == ["zenkoji", "gone"] and SC_BY["kawanakajima"]["steps"][-1]["result"] == "勝ち負けはつかず")
+check("D15 桶狭間：信長は清洲城→熱田神宮→善照寺砦→中嶋砦→桶狭間の順に進む",
+      [st["units"]["nobunaga"][0] for st in SC_BY["okehazama"]["steps"]][:5] == ["kiyosu", "atsuta", "zenshoji", "nakajima", "okehazama"])
+check("D15 長篠：酒井忠次の別働隊は松山越を通って長篠城へ・勝頼は場所を動かさず武節城の向きだけ示す",
+      SC_BY["nagashino"]["steps"][2]["moves"] == [{"unit": "sakai", "path": ["danjo", "matsuyama", "nagashinojo"]}]
+      and SC_BY["nagashino"]["steps"][-1]["toward"] == [{"unit": "katsuyori", "to": "busetsu"}])
+check("D15 山崎：光秀は勝竜寺城へ退き、終わりは小栗栖（明智藪）",
+      [SC_BY["yamazaki"]["steps"][i]["units"]["mitsuhide"][:2] for i in (4, 5)] == [["shoryuji", "rout"], ["ogurusu", "dead"]])
+check("D15 異常: label の打ち間違いを止める", any("label" in e for e in bhs.check(
+    [dict(json.loads(json.dumps(SC_SRC[1])), places={**SC_SRC[1]["places"], "saijo": {**SC_SRC[1]["places"]["saijo"], "label": "right"}})], SC_PIDS | SC_BIDS, SC_TIDS)))
+check("D15 異常: 地図に無い点を points に書いたら止める", any("無い" in e for e in bhs.check(
+    [dict(json.loads(json.dumps(SC_SRC[-1])), points=["Q0"])], SC_PIDS | SC_BIDS, SC_TIDS)))
+check("D15 異常: 名前の無い出典・文字だけの出典を止める",
+      any("name" in e for e in bhs.check([dict(json.loads(json.dumps(SC_SRC[0])), sources=[{"url": "https://example.com/"}])], SC_PIDS | SC_BIDS, SC_TIDS))
+      and any("name" in e for e in bhs.check([dict(json.loads(json.dumps(SC_SRC[0])), sources=["https://example.com/"])], SC_PIDS | SC_BIDS, SC_TIDS)))
+
 
 def sbad(mut):
     s = json.loads(json.dumps(SC_SRC))
@@ -1666,7 +1711,7 @@ with sync_playwright() as p:
     page = open_page(browser)
     page.click("#q")
     page.wait_for_timeout(200)
-    check("S9 探し方の案内に「布陣と動き」の行", page.is_visible("#g-scenes-row") and page.inner_text("#g-scenes") == "関ヶ原の戦い")
+    check("S9 探し方の案内に「布陣と動き」の行", page.is_visible("#g-scenes-row") and page.eval_on_selector_all("#g-scenes button", "bs => bs.map(b => b.textContent)") == [s["name"] for s in SCENES])
     page.click("#g-scenes button")
     page.wait_for_timeout(300)
     check("S9 押すと案内を閉じて開く", page.is_hidden("#guide") and page.evaluate(UI + ".current().id") == "sekigahara")
@@ -1700,6 +1745,66 @@ with sync_playwright() as p:
             check("S14 PC：説明の枠は地図に重ねず、右の欄の上に置く", sb["x"] >= mb["x"] + mb["width"] - 1, f"{sb} {mb}")
         page.close()
 
+    # ---- S16 ほかの 5 つの戦い（2026-12-25）：どれも開けて、全部の場面を送れる ----
+    for i, sc in enumerate(SCENES[1:], 1):
+        sid = sc["id"]
+        page = open_page(browser, url=URL + "?scene=" + sid + "&step=1", real_tiles=bool(SHOTS), wait=3000 if SHOTS else 1500)
+        cur = page.evaluate(UI + ".current()")
+        check(f"S16 {sid}：?scene= で開くと場面 1 を出し、隊の旗が全部出る", cur == {"id": sid, "step": 1, "steps": len(sc["steps"])}
+              and len(page.evaluate(UI + ".units()")) == len(sc["units"]) and page.inner_text("#sc-name") == sc["name"] + "（" + sc["date"] + "）", str(cur))
+        check(f"S16 {sid}：地図は戦場（view）が全部入るように合わせる",
+              page.evaluate(f"HISTORY_SCENES[{i}].view.every((p) => HISTORY_MAP.map.getBounds().contains([HISTORY_SCENES[{i}].places[p].lat, HISTORY_SCENES[{i}].places[p].lng]))"),
+              str(page.evaluate(UI + ".view()")))
+        check(f"S16 {sid}：出典は名前つきのリンクで出る（アドレスをそのまま出さない）",
+              page.eval_on_selector_all("#sc-src a", "as => as.map(a => [a.textContent, a.getAttribute('href')])") == [[u["name"], u["url"]] for u in sc["sources"]])
+        # 同じ場所に何隊もいるとき、名前が重ならない（最後の 1 隊しか読めなかった。2026-12-25）
+        over = page.evaluate("""(() => { const r = [...document.querySelectorAll('.sc-unit .nm')].map((e) => e.getBoundingClientRect()).filter((x) => x.width);
+            let n = 0; for (let a = 0; a < r.length; a++) for (let b = a + 1; b < r.length; b++) {
+              const w = Math.min(r[a].right, r[b].right) - Math.max(r[a].left, r[b].left), h = Math.min(r[a].bottom, r[b].bottom) - Math.max(r[a].top, r[b].top);
+              if (w > 4 && h > 6) n++; } return n; })()""")
+        check(f"S16 {sid}：隊の名前どうしが重ならない", over == 0, str(over))
+        # 名前が、ほかの場所の旗にかぶらない（鳴海城の「岡部」が善照寺砦の旗の下に入った。場所の label: "left" で左に出す。2026-12-25）
+        cov = page.evaluate("""(() => { const us = [...document.querySelectorAll('.sc-unit')].map((e) => ({ n: e.querySelector('.nm').getBoundingClientRect(), f: e.querySelector('.flag b').getBoundingClientRect() }));
+            let n = 0; us.forEach((a, i) => us.forEach((b, j) => { if (i === j || !a.n.width) return;
+              const w = Math.min(a.n.right, b.f.right) - Math.max(a.n.left, b.f.left), h = Math.min(a.n.bottom, b.f.bottom) - Math.max(a.n.top, b.f.top);
+              if (w > 3 && h > 5) n++; })); return n; })()""")
+        check(f"S16 {sid}：隊の名前が、ほかの隊の旗にかぶらない", cov == 0, str(cov))
+        shot(page, f"scene_{sid}_1")
+        v0, titles = page.evaluate(UI + ".view()"), [page.inner_text("#sc-title")]
+        for n in range(1, len(sc["steps"])):
+            page.click("#sc-next")
+            page.wait_for_timeout(150)
+            titles.append(page.inner_text("#sc-title"))
+            if n in (2, len(sc["steps"]) - 1):
+                shot(page, f"scene_{sid}_{n + 1}")
+        want = [st["title"] + ("（" + st["result"] + "）" if st.get("result") else "") for st in sc["steps"]]
+        check(f"S16 {sid}：終わりの場面まで送れて、地図は動かず、旗の数も変わらない", titles == want and page.evaluate(UI + ".view()") == v0
+              and len(page.evaluate(UI + ".units()")) == len(sc["units"]) and page.is_disabled("#sc-next"), str(titles[-1]))
+        check(f"S16 {sid}：エラーが無い", not page.errors, str(page.errors))
+        page.close()
+    # 説明の吹き出しから開く（points：同じ戦いの 2 つ目の点）
+    for pid, sid in (("kawanakajima", "kawanakajima"), ("Q2530449", "tennoji"), ("chausuyama", "tennoji")):
+        page = open_page(browser, "#p=" + pid, wait=1500)
+        ok = page.is_visible("#d-scene")
+        if ok:
+            page.click("#d-scene")
+            page.wait_for_timeout(300)
+        check(f"S16 {pid} の説明の「布陣と動きを見る」から {sid} が開く", ok and page.evaluate(UI + ".current().id") == sid and not page.errors, str(page.errors))
+        page.close()
+    page = open_page(browser, url=URL + "?theme=honnoji", wait=1500)
+    check("S16 テーマ「本能寺の変」の見出しに「山崎の布陣と動きを見る」", page.is_visible("#person-scene") and page.inner_text("#person-scene") == "山崎の布陣と動きを見る",
+          page.inner_text("#person-scene"))
+    page.close()
+    # スマホ：説明の枠に隊の旗が隠れない（大坂。地図がいちばん縦に長い）
+    page = open_page(browser, url=URL + "?scene=tennoji&step=1", viewport=(390, 844), real_tiles=bool(SHOTS), wait=3000 if SHOTS else 1500)
+    # 見るのは、地図を合わせる範囲（view）の中にいる隊。家康の出発地の平野は、わざと範囲の外にしてある
+    hid = page.evaluate("""(() => { const s = document.getElementById('scene').getBoundingClientRect(), sc = HISTORY_SCENES.find((x) => x.id === 'tennoji'), m = HISTORY_MAP.map;
+        return Object.values(sc.steps[0].units).filter((v) => sc.view.indexOf(v[0]) >= 0).filter((v) => { const p = sc.places[v[0]];
+          const q = m.latLngToContainerPoint([p.lat, p.lng]), c = m.getContainer().getBoundingClientRect(); return c.top + q.y > s.top || q.y < 26 || q.x < 0 || q.x > c.width; }).length; })()""")
+    check("S16 スマホ：大坂の場面 1 で、戦場の隊の旗が説明の枠の下に隠れない", hid == 0 and len(page.evaluate(UI + ".units()")) == 9, str(hid))
+    shot(page, "scene_tennoji_sp_1")
+    page.close()
+
     # 異常
     page = open_page(browser, url=URL + "?scene=nothing&step=3")
     check("S11 異常: 無い場面の名前は開かず、アドレスから消す", page.evaluate(UI + ".current()") is None and "scene=" not in page.url and not page.errors, page.url)
@@ -1722,8 +1827,10 @@ with sync_playwright() as p:
 
     # ---- H13 リンクは日本語トップのボタンだけ・サイトマップに入れる（2026-12-22 オーナーの依頼で変えた。前は「リンク無し・サイトマップに入れない」） ----
     linked = [str(f.relative_to(ROOT)) for f in ROOT.rglob("*.html")
-              if "history/" not in str(f.relative_to(ROOT)) and ".venv" not in f.parts and "docs" not in f.parts and ".claude" not in f.parts
+              if "history/" not in str(f.relative_to(ROOT)) and ".venv" not in f.parts and "docs" not in f.parts and ".claude" not in f.parts and "tools" not in f.parts
               and re.search(r'href="[^"]*history/', f.read_text(encoding="utf-8", errors="ignore"))]
+    # tools/.cache は道具が取ってきたよそのページの控え（.gitignore 済みで配信しない）。サイトのページではないので数えない
+    # （神社の出典の確かめで控えができ、このテストが落ちた。2026-12-25）
     # 2026-12-24 オーナーの依頼でトップのボタンを外した（検索に出す設定・サイトマップはそのまま）
     check("H13 ほかのページから /history/ へのリンクが無い", linked == [], str(linked))
     sm = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
