@@ -74,7 +74,7 @@
 - **Leaflet の `bindTooltip`・`bindPopup` に渡す文字は HTML として入る。** 外のデータ（Wikidata の名前など）は必ず `escapeHtml` を通す（説明札だけ通し忘れていた。2026-12-07）
 - **海外ページの写真を fetch で読む層（`blankBytes`）は、配信元の CORS が毎回付くか確かめる。** ニュージャージー州の配信は2回目から `Access-Control-Allow-Origin` を付けずに返し、同じタイルが毎回断られた。付かない配信は `blankBytes` を持たせず画像として読む（2026-12-10。調査 9 章）
 - 海外ページの Service Worker（`overseas/sw.js`）が受け持つのはアメリカの3ホストだけ。中身の形を変えたら `CACHE` の版を上げる。テストは https が要るのでマージ前は `overseas_photo_cache_check.py --local`（設計 `docs/design/overseas_photo_cache.md`。2026-12-10）
-- 海外に州・国を足すときに直す所：`overseas/overseas.js`（範囲の線・年・出典・旗の街）、`overseas/lost.js` の `FILE_OF`、`tools/build_lost_places_overseas.py`（同じ線。流し直す）、`tools/build_state_pages.py`（流し直す）、日英の海外ページの州のリンクと「◯州」の文、英語トップの注記、`sitemap.xml`。隣の州と線が重なるときは、判定の順（`USA` の並び）で決まる（ウェスタリーがコネチカット州になった。2026-12-24）
+- 海外に州・国を足すときに直す所：`overseas/overseas.js`（範囲の線・年・出典・旗の街）、`overseas/lost.js` の `FILE_OF`、`tools/build_lost_places_overseas.py`（同じ線。流し直す）、`tools/build_state_pages.py`（流し直す）、日英の海外ページの州のリンクと「◯州」の文、対象外のお知らせ（`areas`）と検索向けの説明文（meta・JSON-LD）、英語トップの注記、`sitemap.xml`。新しい国は旗（`FLAGS`）と旗の数のテスト（F1）も。隣の州と線が重なるときは、判定の順（`USA` の並び）で決まる（ウェスタリーがコネチカット州になった。2026-12-24）
 - 海外の写真の層の種類は 3 つ：作り置きのタイル（`tile`）、WMS（`wms`）、ArcGIS の ImageServer にその場で絵を作らせる（`image`。ワシントン D.C.）。`image` を足したら `overseas/lost.js` の `probeUrl` も同じ式で頼めるか確かめる。写真の無い所が黒で返る配信は `noData` で透明にしてもらう（2026-12-24）
 - WMS を足したら、拡大した画面（ズーム 16〜18）の画面写真でタイルの継ぎ目を見る。ブリュッセルの配信は絵の右と上が欠けて返り、ズーム 15 では細い線、18 では 3 分の 1 が抜けた（広めに頼んで切る `PaddedWMS`。2026-12-24）
 - 空の絵の大きさは、頼む大きさ（512px・256px）と配信ごとに違う。画面の `blankBytes` と、今はない場所の確かめ（256px）の `probeBlankBytes` を別に持つ（ブリュッセルは 512px で 5,622 バイト。2026-12-24）
