@@ -14,7 +14,8 @@
   const NAME_ZOOM = 14;   // これより寄ると、名字だけでなく下の名前まで出す（引いたときは名字）
   let cur = null, step = 0, layer = null, hidden = [];
 
-  const forPoint = (id) => SCENES.find((s) => s.point === id);
+  // 同じ戦いが地図に 2 つの点で出ていることがある（茶臼山と「天王寺・岡山の戦い」）ので、points でも引く
+  const forPoint = (id) => SCENES.find((s) => s.point === id || (s.points || []).indexOf(id) >= 0);
   const forTheme = (id) => SCENES.find((s) => s.theme === id);
 
   // ---- 入口：説明の吹き出し・テーマの見出し・探し方の案内 ----
@@ -76,8 +77,8 @@
     src.textContent = '出典：';
     s.sources.forEach((u, i) => {
       const a = document.createElement('a');
-      a.href = u; a.target = '_blank'; a.rel = 'noopener';
-      a.textContent = /wikipedia/.test(u) ? 'Wikipedia「' + s.name + '」' : /kankou-gifu/.test(u) ? '岐阜県観光公式サイト「岐阜の旅ガイド」（陣跡の場所）' : u;
+      a.href = u.url; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = u.name;
       if (i) src.appendChild(document.createTextNode('・'));
       src.appendChild(a);
     });
@@ -121,12 +122,17 @@
   // ---- 場面を描く ----
   function sideOf(id) { return cur.sides.find((x) => x.id === id); }
   // 隊の印は旗（のぼり）：軍の色の旗に名字の 1 字。横に名前をいつも出す（寄ると下の名前まで）。2026-12-24 オーナー要望
-  function unitIcon(u, v, k) {
-    const [, status, side] = v;
+  // 同じ場所に n 隊いるときは、旗を横に並べ、名前は最後の旗の右に縦に並べる
+  // （名前が次の旗の下に隠れ、最後の 1 隊しか読めなかった。川中島の八幡原に 5 隊。2026-12-25）
+  // 隣の陣が右にすぐある場所（鳴海城と善照寺砦など）は、場所に label: "left" を付けて、名前を旗の左に出す
+  function unitIcon(u, v, k, n) {
+    const [pid, status, side] = v;
+    const left = cur.places[pid].label === 'left';
+    const pos = left ? 'left:auto;right:' + (22 + k * 22) + 'px;top:' + (k * 15) + 'px' : n > 1 ? 'left:' + (20 + (n - 1 - k) * 22) + 'px;top:' + (k * 15) + 'px' : '';
     const tag = status && status !== 'fight' ? cur.status[status] : '';
     return L.divIcon({
       className: 'sc-unit st-' + (status || 'none') + (side !== u.side ? ' turned' : ''),
-      html: '<span class="flag" style="--c:' + sideOf(side).color + '"><b>' + esc(u.flag) + '</b></span><span class="nm"><span class="sh">' + esc(u.short)
+      html: '<span class="flag" style="--c:' + sideOf(side).color + '"><b>' + esc(u.flag) + '</b></span><span class="nm"' + (pos ? ' style="' + pos + '"' : '') + '><span class="sh">' + esc(u.short)
         + '</span><span class="full">' + esc(u.name) + '</span>' + (tag ? '<em>' + esc(tag) + '</em>' : '') + '</span>',
       // 旗の竿の根もとが陣の場所。同じ場所の隊は横にずらして重ねない
       iconSize: [18, 26], iconAnchor: [2 - k * 22, 26], tooltipAnchor: [8 + k * 22, -26],
@@ -208,11 +214,12 @@
       head(p, q, color, 'at').addTo(layer);
     });
     // 隊の印（同じ場所の隊は縦に並べる）
-    const count = {};
+    const count = {}, total = {};
+    cur.units.forEach((u) => { const pid = st.units[u.id][0]; total[pid] = (total[pid] || 0) + 1; });
     cur.units.forEach((u) => {
       const v = st.units[u.id];
       const k = count[v[0]] = (count[v[0]] || 0) + 1;
-      const m = L.marker(ll(v[0]), { icon: unitIcon(u, v, k - 1), keyboard: false, title: u.name, zIndexOffset: v[1] === 'fight' ? 500 : 0 });
+      const m = L.marker(ll(v[0]), { icon: unitIcon(u, v, k - 1, total[v[0]]), keyboard: false, title: u.name, zIndexOffset: v[1] === 'fight' ? 500 : 0 });
       const tag = v[1] && v[1] !== 'fight' ? '（' + cur.status[v[1]] + '）' : v[1] === 'fight' ? '（戦っている）' : '';
       m.bindTooltip('<b>' + esc(u.name) + '</b>' + esc(tag) + '<br>' + esc(sideOf(v[2]).name) + (v[2] !== u.side ? '（' + esc(sideOf(u.side).name) + 'から寝返り）' : '')
         + '・' + esc(cur.places[v[0]].name) + '<br>' + esc(u.note || ''), { className: 'sc-tip', direction: 'top' });

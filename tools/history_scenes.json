@@ -8,8 +8,14 @@
    "theme": "sekigahara",
    "desc": "両軍の陣の場所は、今の陣跡の石碑の場所。陣の場所と動きは江戸時代からの言い伝え（布陣図）によるもので、近年の研究では、三成の陣の場所や寝返りの時刻などに別の説がある。",
    "sources": [
-    "https://ja.wikipedia.org/wiki/%E9%96%A2%E3%83%B6%E5%8E%9F%E3%81%AE%E6%88%A6%E3%81%84",
-    "https://www.kankou-gifu.jp/"
+    {
+     "url": "https://ja.wikipedia.org/wiki/関ヶ原の戦い",
+     "name": "Wikipedia「関ヶ原の戦い」"
+    },
+    {
+     "url": "https://www.kankou-gifu.jp/",
+     "name": "岐阜県観光公式サイト「岐阜の旅ガイド」（陣跡の場所）"
+    }
    ],
    "sides": [
     {
@@ -679,6 +685,1433 @@
     "honda",
     "kuroda",
     "momokubari"
+   ]
+  },
+  {
+   "id": "kawanakajima",
+   "name": "川中島の戦い（第四次）",
+   "date": "1561年9月10日（永禄4年）",
+   "point": "kawanakajima",
+   "desc": "ここに出す経過は、江戸時代の軍記『甲陽軍鑑』などによる通説。確かな記録は少なく、啄木鳥（きつつき）の戦法や一騎打ちは史料で確かめられない。両軍が霧の中で思いがけず出会ったとする説もある。",
+   "sources": [
+    {
+     "url": "https://ja.wikipedia.org/wiki/川中島の戦い",
+     "name": "Wikipedia「川中島の戦い」"
+    },
+    {
+     "url": "https://www.openstreetmap.org/copyright",
+     "name": "OpenStreetMap（陣跡・碑の場所）"
+    }
+   ],
+   "sides": [
+    {
+     "id": "t",
+     "name": "武田軍",
+     "color": "#b8322a"
+    },
+    {
+     "id": "u",
+     "name": "上杉軍",
+     "color": "#2b5fa8"
+    }
+   ],
+   "places": {
+    "zenkoji": {
+     "name": "善光寺",
+     "lat": 36.6617,
+     "lng": 138.18771111,
+     "wiki": "善光寺"
+    },
+    "tanbajima": {
+     "name": "丹波島（犀川の渡し）",
+     "lat": 36.61828,
+     "lng": 138.17174,
+     "wiki": "丹波島宿"
+    },
+    "saijo": {
+     "name": "妻女山",
+     "lat": 36.56130556,
+     "lng": 138.17144444,
+     "wiki": "妻女山"
+    },
+    "kaizu": {
+     "name": "海津城（今の松代城）",
+     "lat": 36.56610833,
+     "lng": 138.19600556,
+     "wiki": "松代城"
+    },
+    "chausu": {
+     "name": "茶臼山",
+     "lat": 36.59531,
+     "lng": 138.10899,
+     "src": "https://www.openstreetmap.org/node/6029218470"
+    },
+    "hachiman": {
+     "name": "八幡原（川中島古戦場史跡公園）",
+     "lat": 36.59,
+     "lng": 138.1875,
+     "wiki": "川中島古戦場史跡公園"
+    },
+    "amenomiya": {
+     "name": "雨宮の渡し",
+     "lat": 36.54938889,
+     "lng": 138.14755556,
+     "wiki": "雨宮の渡し"
+    }
+   },
+   "units": [
+    {
+     "id": "shingen",
+     "name": "武田信玄",
+     "side": "t",
+     "note": "武田軍の総大将。本隊8000を率いて八幡原に陣を敷いた",
+     "short": "信玄",
+     "flag": "武"
+    },
+    {
+     "id": "nobushige",
+     "name": "武田信繁",
+     "side": "t",
+     "note": "信玄の弟。この戦いで討ち死にした。墓は近くの典厩寺にある",
+     "short": "信繁",
+     "flag": "武"
+    },
+    {
+     "id": "kansuke",
+     "name": "山本勘助",
+     "side": "t",
+     "note": "啄木鳥の戦法を考えたと『甲陽軍鑑』にある。この戦いで討ち死にした",
+     "short": "勘助",
+     "flag": "山"
+    },
+    {
+     "id": "betsudo",
+     "name": "高坂昌信・馬場信房",
+     "side": "t",
+     "note": "別働隊1万2000を率いて妻女山へ向かった",
+     "short": "別働隊",
+     "flag": "高"
+    },
+    {
+     "id": "kenshin",
+     "name": "上杉政虎（謙信）",
+     "side": "u",
+     "note": "上杉軍の総大将。謙信を名乗るのは9年後",
+     "short": "謙信",
+     "flag": "上"
+    },
+    {
+     "id": "kakizaki",
+     "name": "柿崎景家",
+     "side": "u",
+     "note": "上杉軍の先頭に立って攻めかかった",
+     "short": "柿崎",
+     "flag": "柿"
+    },
+    {
+     "id": "amakasu",
+     "name": "甘粕景持",
+     "side": "u",
+     "note": "渡しに残って武田の別働隊に備え、退くときはしんがりを務めた",
+     "short": "甘粕",
+     "flag": "甘"
+    }
+   ],
+   "steps": [
+    {
+     "time": "8月15日〜29日",
+     "title": "謙信は妻女山、信玄は海津城へ",
+     "text": "上杉政虎（謙信）は善光寺に兵5000を残し、1万3000を率いて妻女山に陣を敷いた。武田信玄は24日に茶臼山に着き、29日に八幡原を横切って海津城に入った。信玄が陣を敷いたのは茶臼山でなく塩崎城とする説もある（線は目安で、実際に通った道すじではない）。",
+     "at": {
+      "shingen": "kaizu",
+      "nobushige": "kaizu",
+      "kansuke": "kaizu",
+      "betsudo": "kaizu",
+      "kenshin": "saijo",
+      "kakizaki": "saijo",
+      "amakasu": "saijo"
+     },
+     "routes": [
+      {
+       "side": "u",
+       "label": "上杉軍（善光寺から妻女山へ）",
+       "path": [
+        "zenkoji",
+        "tanbajima",
+        "amenomiya",
+        "saijo"
+       ]
+      },
+      {
+       "side": "t",
+       "label": "武田軍（茶臼山から海津城へ）",
+       "path": [
+        "chausu",
+        "hachiman",
+        "kaizu"
+       ]
+      }
+     ]
+    },
+    {
+     "time": "9月9日 夜",
+     "title": "啄木鳥の戦法：兵を二手に分ける",
+     "text": "にらみ合いが続き、信玄は山本勘助らの案を採った。高坂昌信・馬場信房の別働隊1万2000に妻女山を襲わせ、山を下りた上杉軍を八幡原で待ち受けて、挟み撃ちにする手はずである。夜、信玄の本隊8000は海津城を出て八幡原に陣を敷いた。",
+     "at": {
+      "shingen": "hachiman",
+      "nobushige": "hachiman",
+      "kansuke": "hachiman"
+     }
+    },
+    {
+     "time": "9月9日 夜〜10日 明け方",
+     "title": "謙信、夜のうちに千曲川を渡る",
+     "text": "海津城の炊事の煙がいつもより多いのを見て動きを察した謙信は、物音を立てずに妻女山を下り、雨宮の渡しで千曲川を渡った。渡しには甘粕景持の1000を残して別働隊に備えた。武田の別働隊が着いたとき、妻女山はもぬけの殻だった。",
+     "at": {
+      "kenshin": "hachiman",
+      "kakizaki": "hachiman",
+      "amakasu": "amenomiya",
+      "betsudo": "saijo"
+     },
+     "via": {
+      "kenshin": [
+       "amenomiya"
+      ],
+      "kakizaki": [
+       "amenomiya"
+      ]
+     }
+    },
+    {
+     "time": "9月10日 朝（午前8時ごろ）",
+     "title": "霧が晴れ、上杉軍が攻めかかる",
+     "text": "霧が晴れると、いるはずのない上杉軍が目の前にいた。上杉軍は柿崎景家を先頭に次々と攻めかかり、武田軍は信玄の弟・信繁や山本勘助、諸角虎定らが討ち死にした。謙信が本陣に斬り込み、信玄が軍配で受けたという一騎打ちの話は、確かな史料には見えない。",
+     "attacks": [
+      [
+       "kakizaki",
+       "shingen"
+      ],
+      [
+       "kenshin",
+       "shingen"
+      ]
+     ],
+     "status": {
+      "nobushige": "dead",
+      "kansuke": "dead"
+     }
+    },
+    {
+     "time": "9月10日 昼前（午前11時ごろ）",
+     "title": "別働隊が着き、挟み撃ちに",
+     "text": "妻女山から急いだ別働隊は、渡しを守る甘粕隊に手間取り、昼前にようやく八幡原に着いた。多くの将を失いながら持ちこたえていた信玄の本隊と合わせて、こんどは上杉軍が挟み撃ちにされる形になった。",
+     "at": {
+      "betsudo": "hachiman"
+     },
+     "via": {
+      "betsudo": [
+       "amenomiya"
+      ]
+     },
+     "attacks": [
+      [
+       "betsudo",
+       "kenshin"
+      ],
+      [
+       "shingen",
+       "kenshin"
+      ]
+     ]
+    },
+    {
+     "time": "9月10日 午後",
+     "title": "上杉軍は善光寺へ退く",
+     "text": "謙信は兵を引き、犀川を渡って善光寺へ退いた。甘粕景持がしんがりを務め、犀川の岸にとどまって遅れた兵をまとめた。信玄は午後4時ごろ追うのをやめ、八幡原で勝ちどきを上げた。死者は上杉軍3000余り、武田軍4000余りと伝わり、どちらも勝ちを唱えた。",
+     "at": {
+      "kenshin": "zenkoji",
+      "kakizaki": "zenkoji",
+      "amakasu": "tanbajima"
+     },
+     "via": {
+      "kenshin": [
+       "tanbajima"
+      ],
+      "kakizaki": [
+       "tanbajima"
+      ]
+     },
+     "status": {
+      "kenshin": "gone",
+      "kakizaki": "gone",
+      "amakasu": "gone"
+     },
+     "result": "勝ち負けはつかず"
+    }
+   ],
+   "view": [
+    "saijo",
+    "kaizu",
+    "hachiman",
+    "amenomiya",
+    "tanbajima"
+   ]
+  },
+  {
+   "id": "okehazama",
+   "name": "桶狭間の戦い",
+   "date": "1560年5月19日（永禄3年）",
+   "point": "okehazama",
+   "desc": "城と砦の場所は、今に残る跡による。義元が休んだ「おけはざま山」の場所ははっきりせず、討たれた場所も豊明市と名古屋市緑区の2か所に伝わる。信長が回り道をして不意を突いたという話は後の書物のもので、『信長公記』では正面から攻めている。",
+   "sources": [
+    {
+     "url": "https://ja.wikipedia.org/wiki/桶狭間の戦い",
+     "name": "Wikipedia「桶狭間の戦い」"
+    }
+   ],
+   "sides": [
+    {
+     "id": "o",
+     "name": "織田軍",
+     "color": "#2b5fa8"
+    },
+    {
+     "id": "i",
+     "name": "今川軍",
+     "color": "#b8322a"
+    }
+   ],
+   "places": {
+    "kiyosu": {
+     "name": "清洲城",
+     "lat": 35.216575,
+     "lng": 136.84359722,
+     "wiki": "清洲城"
+    },
+    "atsuta": {
+     "name": "熱田神宮",
+     "lat": 35.12736111,
+     "lng": 136.90866667,
+     "wiki": "熱田神宮"
+    },
+    "zenshoji": {
+     "name": "善照寺砦",
+     "lat": 35.08158333,
+     "lng": 136.9575,
+     "wiki": "善照寺砦"
+    },
+    "nakajima": {
+     "name": "中嶋砦",
+     "lat": 35.07694444,
+     "lng": 136.95397222,
+     "wiki": "中嶋砦"
+    },
+    "washizu": {
+     "name": "鷲津砦",
+     "lat": 35.06956389,
+     "lng": 136.94228889,
+     "wiki": "鷲津砦"
+    },
+    "marune": {
+     "name": "丸根砦",
+     "lat": 35.06438889,
+     "lng": 136.94533333,
+     "wiki": "丸根砦"
+    },
+    "odaka": {
+     "name": "大高城",
+     "lat": 35.06438889,
+     "lng": 136.93616667,
+     "wiki": "大高城",
+     "label": "left"
+    },
+    "narumi": {
+     "name": "鳴海城",
+     "lat": 35.08158333,
+     "lng": 136.95036111,
+     "wiki": "鳴海城",
+     "label": "left"
+    },
+    "kutsukake": {
+     "name": "沓掛城",
+     "lat": 35.06888333,
+     "lng": 137.021825,
+     "wiki": "沓掛城"
+    },
+    "okehazama": {
+     "name": "桶狭間古戦場（豊明市の伝説地）",
+     "lat": 35.05997,
+     "lng": 136.98078,
+     "wiki": "桶狭間の戦い"
+    },
+    "daijuji": {
+     "name": "大樹寺（岡崎）",
+     "lat": 34.98440556,
+     "lng": 137.16530278,
+     "wiki": "大樹寺"
+    }
+   },
+   "units": [
+    {
+     "id": "nobunaga",
+     "name": "織田信長",
+     "side": "o",
+     "note": "尾張の大名。清洲城から出て、2000ほどの兵で義元の本隊を攻めた",
+     "short": "信長",
+     "flag": "織"
+    },
+    {
+     "id": "morishige",
+     "name": "佐久間盛重",
+     "side": "o",
+     "note": "丸根砦を守り、城の外に出て戦って討ち死にした",
+     "short": "佐久間盛重",
+     "flag": "佐"
+    },
+    {
+     "id": "iio",
+     "name": "飯尾定宗・織田秀敏",
+     "side": "o",
+     "note": "鷲津砦を守って討ち死にした",
+     "short": "飯尾・織田",
+     "flag": "飯"
+    },
+    {
+     "id": "nobumori",
+     "name": "佐久間信盛",
+     "side": "o",
+     "note": "善照寺砦に500余りで残った",
+     "short": "佐久間信盛",
+     "flag": "佐"
+    },
+    {
+     "id": "sassa",
+     "name": "佐々政次・千秋四郎",
+     "side": "o",
+     "note": "中嶋砦の前から今川軍に攻めかかり、討ち死にした",
+     "short": "佐々・千秋",
+     "flag": "佐"
+    },
+    {
+     "id": "yoshimoto",
+     "name": "今川義元",
+     "side": "i",
+     "note": "駿河・遠江・三河を治めた大名。2万5000ともいう大軍で尾張に入った",
+     "short": "義元",
+     "flag": "今"
+    },
+    {
+     "id": "motoyasu",
+     "name": "松平元康",
+     "side": "i",
+     "note": "のちの徳川家康。大高城に兵糧を入れ、丸根砦を攻めた",
+     "short": "元康",
+     "flag": "松"
+    },
+    {
+     "id": "asahina",
+     "name": "朝比奈泰朝",
+     "side": "i",
+     "note": "鷲津砦を攻めた",
+     "short": "朝比奈",
+     "flag": "朝"
+    },
+    {
+     "id": "okabe",
+     "name": "岡部元信",
+     "side": "i",
+     "note": "鳴海城を守りつづけた",
+     "short": "岡部",
+     "flag": "岡"
+    }
+   ],
+   "steps": [
+    {
+     "time": "5月18日 夜〜19日 明け方",
+     "title": "今川軍が丸根・鷲津の砦を攻める",
+     "text": "今川義元は18日に沓掛城に入り、夜のうちに松平元康（のちの徳川家康）が大高城へ兵糧を運び入れた。19日の午前3時ごろ、元康が丸根砦を、朝比奈泰朝が鷲津砦を攻めはじめた。知らせを聞いた織田信長は「敦盛」を舞い、午前4時ごろ清洲城を出た。",
+     "at": {
+      "nobunaga": "kiyosu",
+      "morishige": "marune",
+      "iio": "washizu",
+      "nobumori": "zenshoji",
+      "sassa": "nakajima",
+      "yoshimoto": "kutsukake",
+      "motoyasu": "odaka",
+      "asahina": "odaka",
+      "okabe": "narumi"
+     },
+     "attacks": [
+      [
+       "motoyasu",
+       "morishige"
+      ],
+      [
+       "asahina",
+       "iio"
+      ]
+     ]
+    },
+    {
+     "time": "5月19日 午前8時ごろ",
+     "title": "信長は熱田神宮へ。二つの砦が落ちる",
+     "text": "信長は小姓5騎だけを連れて駆け、午前8時ごろ熱田神宮に着いて、砦の方に上がる煙を見た。丸根砦では佐久間盛重が城の外に出て戦って討ち死にし、鷲津砦でも飯尾定宗・織田秀敏が討ち死にして、二つの砦は落ちた。",
+     "at": {
+      "nobunaga": "atsuta"
+     },
+     "attacks": [
+      [
+       "motoyasu",
+       "morishige"
+      ],
+      [
+       "asahina",
+       "iio"
+      ]
+     ],
+     "status": {
+      "morishige": "dead",
+      "iio": "dead"
+     }
+    },
+    {
+     "time": "5月19日 午前10時ごろ〜正午",
+     "title": "信長は善照寺砦へ、義元は桶狭間へ",
+     "text": "信長は善照寺砦に入り、2000〜3000の兵をそろえた。義元の本隊は沓掛城を出て西へ進み、「おけはざま山」で休んだ。正午ごろ、中嶋砦の前にいた佐々政次・千秋四郎らが今川軍の先手に攻めかかって討ち死にした。義元は喜んで謡をうたわせたという。",
+     "at": {
+      "nobunaga": "zenshoji",
+      "yoshimoto": "okehazama"
+     },
+     "status": {
+      "sassa": "dead",
+      "motoyasu": "idle"
+     }
+    },
+    {
+     "time": "5月19日 昼すぎ",
+     "title": "信長、中嶋砦へ進む",
+     "text": "信長は家老が止めるのを聞かず、田の間の細い道を通って中嶋砦へ進み、「敵は夜通し動いて疲れている。こちらは新手だ」と兵を励ました。善照寺砦には佐久間信盛を残した。ここから東へ回り道をして義元の本陣を不意に突いた、とするのが昔からの話である。",
+     "at": {
+      "nobunaga": "nakajima"
+     },
+     "status": {
+      "nobumori": "idle"
+     }
+    },
+    {
+     "time": "5月19日 午後1時〜2時ごろ",
+     "title": "激しい雨のあと、義元の本隊へ",
+     "text": "石や氷のまじる激しい雨が降り、やむと信長は兵を進めて義元の本隊に攻めかかった。今川軍は崩れ、義元は旗本に守られて退いたが、追いつかれて毛利良勝に討ち取られた。討たれた場所は、豊明市の古戦場と名古屋市緑区の古戦場の2か所に伝わる（線は目安）。",
+     "at": {
+      "nobunaga": "okehazama"
+     },
+     "attacks": [
+      [
+       "nobunaga",
+       "yoshimoto"
+      ]
+     ],
+     "status": {
+      "yoshimoto": "dead"
+     }
+    },
+    {
+     "time": "5月19日 夜〜",
+     "title": "今川軍が退く",
+     "text": "大高城の松平元康は、義元の死を確かめて夜中に城を出て、翌日、岡崎の大樹寺に入った。23日には今川の兵が去った岡崎城に戻り、のちに今川から離れる。鳴海城の岡部元信は守りつづけ、義元の首と引きかえに城を明け渡した。",
+     "at": {
+      "motoyasu": "daijuji"
+     },
+     "status": {
+      "motoyasu": "gone",
+      "asahina": "gone",
+      "okabe": "gone"
+     },
+     "result": "織田軍の勝ち"
+    }
+   ],
+   "view": [
+    "zenshoji",
+    "narumi",
+    "nakajima",
+    "marune",
+    "odaka",
+    "okehazama",
+    "kutsukake"
+   ]
+  },
+  {
+   "id": "nagashino",
+   "name": "長篠の戦い",
+   "date": "1575年5月21日（天正3年）",
+   "point": "nagashino",
+   "desc": "陣の場所は、今の陣跡・墓・碑の場所。鉄砲3000挺と「三段撃ち」は江戸時代の書物から広まった話で、『信長公記』には鉄砲隊は1000人ほどとある。武田軍の死者も、1万人以上とする記録と1000人余りとする記録がある。",
+   "sources": [
+    {
+     "url": "https://ja.wikipedia.org/wiki/長篠の戦い",
+     "name": "Wikipedia「長篠の戦い」"
+    },
+    {
+     "url": "https://www.openstreetmap.org/copyright",
+     "name": "OpenStreetMap（陣跡・碑の場所）"
+    }
+   ],
+   "sides": [
+    {
+     "id": "r",
+     "name": "織田・徳川軍",
+     "color": "#2b5fa8"
+    },
+    {
+     "id": "t",
+     "name": "武田軍",
+     "color": "#b8322a"
+    }
+   ],
+   "places": {
+    "nagashinojo": {
+     "name": "長篠城",
+     "lat": 34.92281667,
+     "lng": 137.55984722,
+     "wiki": "長篠城"
+    },
+    "iouji": {
+     "name": "医王寺（武田勝頼の本陣）",
+     "lat": 34.93033611,
+     "lng": 137.55787222,
+     "wiki": "医王寺 (新城市)"
+    },
+    "sainokami": {
+     "name": "才ノ神・武田勝頼の観戦地",
+     "lat": 34.92257,
+     "lng": 137.53039,
+     "src": "https://www.openstreetmap.org/node/1143401222"
+    },
+    "chausu": {
+     "name": "茶臼山・織田信長の戦地本陣",
+     "lat": 34.925,
+     "lng": 137.51427,
+     "src": "https://www.openstreetmap.org/node/1181880585"
+    },
+    "danjo": {
+     "name": "弾正山・徳川家康の本陣跡",
+     "lat": 34.91659,
+     "lng": 137.52094,
+     "src": "https://www.openstreetmap.org/node/1061042930",
+     "label": "left"
+    },
+    "saku": {
+     "name": "馬防柵（連吾川のほとり）",
+     "lat": 34.9216,
+     "lng": 137.525,
+     "src": "https://www.openstreetmap.org/node/10824088280"
+    },
+    "okubo": {
+     "name": "大久保兄弟の布陣跡",
+     "lat": 34.90877,
+     "lng": 137.5218,
+     "src": "https://www.openstreetmap.org/node/1141664012"
+    },
+    "hashiba": {
+     "name": "羽柴秀吉の陣地",
+     "lat": 34.92955,
+     "lng": 137.51247,
+     "src": "https://www.openstreetmap.org/node/1141758294"
+    },
+    "yamagata": {
+     "name": "山県昌景の墓",
+     "lat": 34.91681,
+     "lng": 137.52642,
+     "src": "https://www.openstreetmap.org/node/1141834079"
+    },
+    "sanada": {
+     "name": "真田信綱の墓",
+     "lat": 34.92923,
+     "lng": 137.5317,
+     "src": "https://www.openstreetmap.org/node/1143229357"
+    },
+    "suzawa": {
+     "name": "馬場信房戦死の地（出沢）",
+     "lat": 34.94436,
+     "lng": 137.5443,
+     "src": "https://www.openstreetmap.org/node/1141747689"
+    },
+    "matsuyama": {
+     "name": "松山越（別働隊が越えた峠）",
+     "lat": 34.88604,
+     "lng": 137.55387,
+     "src": "https://www.openstreetmap.org/node/1143279385"
+    },
+    "busetsu": {
+     "name": "武節城",
+     "lat": 35.21405556,
+     "lng": 137.50519444,
+     "wiki": "武節城"
+    }
+   },
+   "units": [
+    {
+     "id": "nobunaga",
+     "name": "織田信長",
+     "side": "r",
+     "note": "3万を率いて岐阜から来た",
+     "short": "信長",
+     "flag": "織"
+    },
+    {
+     "id": "ieyasu",
+     "name": "徳川家康",
+     "side": "r",
+     "note": "8000を率いた。長篠城は家康の城",
+     "short": "家康",
+     "flag": "徳"
+    },
+    {
+     "id": "teppo",
+     "name": "鉄砲隊",
+     "side": "r",
+     "note": "柵と土塁の後ろから撃った。『信長公記』には、鉄砲奉行5人が率いたとある",
+     "short": "鉄砲隊",
+     "flag": "鉄"
+    },
+    {
+     "id": "okubo",
+     "name": "大久保忠世・忠佐",
+     "side": "r",
+     "note": "家康の家臣の兄弟。徳川軍の先頭で戦った",
+     "short": "大久保",
+     "flag": "大"
+    },
+    {
+     "id": "hashiba",
+     "name": "羽柴秀吉",
+     "side": "r",
+     "note": "信長の家臣。のちの豊臣秀吉",
+     "short": "秀吉",
+     "flag": "羽"
+    },
+    {
+     "id": "sakai",
+     "name": "酒井忠次",
+     "side": "r",
+     "note": "家康の重臣。別働隊約4000で鳶ヶ巣山砦を襲った",
+     "short": "酒井",
+     "flag": "酒"
+    },
+    {
+     "id": "okudaira",
+     "name": "奥平貞昌",
+     "side": "r",
+     "note": "500の兵で長篠城を守りぬいた。のちに信昌と名を改めた",
+     "short": "奥平",
+     "flag": "奥"
+    },
+    {
+     "id": "katsuyori",
+     "name": "武田勝頼",
+     "side": "t",
+     "note": "信玄の子。1万5000で長篠城を囲んだ",
+     "short": "勝頼",
+     "flag": "武"
+    },
+    {
+     "id": "yamagata",
+     "name": "山県昌景",
+     "side": "t",
+     "note": "武田の重臣。左の先頭で攻め、討ち死にした",
+     "short": "山県",
+     "flag": "山"
+    },
+    {
+     "id": "baba",
+     "name": "馬場信房（信春）",
+     "side": "t",
+     "note": "武田の重臣。勝頼を逃がすために踏みとどまった",
+     "short": "馬場",
+     "flag": "馬"
+    },
+    {
+     "id": "sanada",
+     "name": "真田信綱・昌輝",
+     "side": "t",
+     "note": "真田昌幸の兄たち。ともに討ち死にした",
+     "short": "真田",
+     "flag": "真"
+    },
+    {
+     "id": "tsuchiya",
+     "name": "土屋昌続",
+     "side": "t",
+     "note": "右から攻め、鉄砲に撃たれて討ち死にした",
+     "short": "土屋",
+     "flag": "土"
+    }
+   ],
+   "steps": [
+    {
+     "time": "5月8日〜18日",
+     "title": "武田軍が長篠城を囲み、織田・徳川軍が着く",
+     "text": "武田勝頼は医王寺に本陣を置いて長篠城を囲んだ。城の兵は500。鳥居強右衛門は城を抜けて岡崎に助けを求め、戻る途中で捕らえられたが、「援軍は来る」と城に伝えて殺されたという。18日、織田信長と徳川家康の3万8000が設楽原に着いた（地図では、武田の隊を本陣にまとめて出す）。",
+     "at": {
+      "nobunaga": "chausu",
+      "ieyasu": "danjo",
+      "teppo": "saku",
+      "okubo": "okubo",
+      "hashiba": "hashiba",
+      "sakai": "danjo",
+      "okudaira": "nagashinojo",
+      "katsuyori": "iouji",
+      "yamagata": "iouji",
+      "baba": "iouji",
+      "sanada": "iouji",
+      "tsuchiya": "iouji"
+     },
+     "attacks": [
+      [
+       "katsuyori",
+       "okudaira"
+      ]
+     ]
+    },
+    {
+     "time": "5月18日〜20日",
+     "title": "連吾川に柵を築く。武田軍は設楽原へ",
+     "text": "信長は連吾川を堀に見立てて斜面を削り、土塁と馬防柵を築いて鉄砲隊を置いた。武田の重臣の山県昌景・馬場信房らは退くよう勧めたというが、勝頼は戦うと決め、長篠城の押さえに3000を残して、1万2000を設楽原へ進めた。左に山県、右に馬場・真田・土屋が並んだ。",
+     "at": {
+      "katsuyori": "sainokami",
+      "yamagata": "yamagata",
+      "baba": "sanada",
+      "sanada": "sanada",
+      "tsuchiya": "sanada"
+     }
+    },
+    {
+     "time": "5月20日 夜〜21日 明け方",
+     "title": "酒井忠次の別働隊が鳶ヶ巣山砦を襲う",
+     "text": "20日の夜、酒井忠次の別働隊約4000が豊川を渡って南の山を回り、夜明けに、長篠城の川向こうにある鳶ヶ巣山砦を後ろから襲った。砦は落ち、守っていた河窪信実（勝頼の叔父）らは討ち死にした。長篠城は救われ、武田軍は後ろの道を脅かされた（線は目安）。",
+     "at": {
+      "sakai": "nagashinojo"
+     },
+     "via": {
+      "sakai": [
+       "matsuyama"
+      ]
+     }
+    },
+    {
+     "time": "5月21日 早朝〜昼すぎ",
+     "title": "設楽原の決戦",
+     "text": "武田軍は山県昌景を一番手に、次々と柵へ攻めかかった。織田・徳川軍は柵から出ず、鉄砲を撃ちつづけた。戦いは昼すぎまで約8時間つづいた。鉄砲を3列に並べて代わる代わる撃ったという「三段撃ち」は、江戸時代の書物から広まった話とされる。",
+     "attacks": [
+      [
+       "yamagata",
+       "okubo"
+      ],
+      [
+       "sanada",
+       "teppo"
+      ],
+      [
+       "tsuchiya",
+       "teppo"
+      ],
+      [
+       "baba",
+       "teppo"
+      ]
+     ]
+    },
+    {
+     "time": "5月21日 昼すぎ",
+     "title": "武田軍が崩れる",
+     "text": "山県昌景、内藤昌秀、真田信綱・昌輝の兄弟、土屋昌続らが討ち死にし、武田軍は崩れた。馬場信房は勝頼を逃がすために踏みとどまり、北の出沢で最期をとげたと伝わる。勝頼は数百人の旗本に守られて武節城に入り、信濃の高遠城へ退いた。",
+     "at": {
+      "baba": "suzawa"
+     },
+     "status": {
+      "yamagata": "dead",
+      "sanada": "dead",
+      "tsuchiya": "dead",
+      "baba": "dead",
+      "katsuyori": "rout"
+     },
+     "toward": {
+      "katsuyori": "busetsu"
+     },
+     "result": "織田・徳川軍の勝ち"
+    }
+   ],
+   "view": [
+    "chausu",
+    "danjo",
+    "okubo",
+    "sainokami",
+    "sanada",
+    "nagashinojo",
+    "iouji",
+    "hashiba"
+   ]
+  },
+  {
+   "id": "yamazaki",
+   "name": "山崎の戦い",
+   "date": "1582年6月13日（天正10年）",
+   "point": "yamazaki",
+   "theme": "honnoji",
+   "desc": "陣の場所は言い伝えと今の碑による。光秀の本陣「御坊塚」は恵解山古墳とする説が有力だが、境野1号墳とする説もある。秀吉が宝積寺に本陣を置いたという話は同じ時代の記録に無く、秀吉は戦いに間に合わなかったとする説もある。",
+   "sources": [
+    {
+     "url": "https://ja.wikipedia.org/wiki/山崎の戦い",
+     "name": "Wikipedia「山崎の戦い」"
+    },
+    {
+     "url": "https://www.openstreetmap.org/copyright",
+     "name": "OpenStreetMap（陣跡・碑の場所）"
+    }
+   ],
+   "sides": [
+    {
+     "id": "h",
+     "name": "羽柴軍",
+     "color": "#2b5fa8"
+    },
+    {
+     "id": "a",
+     "name": "明智軍",
+     "color": "#b8322a"
+    }
+   ],
+   "places": {
+    "tonda": {
+     "name": "富田（今の普門寺のあたり）",
+     "lat": 34.83055556,
+     "lng": 135.59288889,
+     "wiki": "普門寺 (高槻市)"
+    },
+    "hoshakuji": {
+     "name": "宝積寺",
+     "lat": 34.89579722,
+     "lng": 135.67867778,
+     "wiki": "宝積寺"
+    },
+    "tennozan": {
+     "name": "天王山",
+     "lat": 34.9018,
+     "lng": 135.67671,
+     "wiki": "天王山"
+    },
+    "shuraku": {
+     "name": "山崎の集落（離宮八幡宮のあたり）",
+     "lat": 34.89180611,
+     "lng": 135.67952806,
+     "wiki": "離宮八幡宮"
+    },
+    "kosenjo": {
+     "name": "山崎合戦古戦場の碑（円明寺川のほとり）",
+     "lat": 34.90643,
+     "lng": 135.69183,
+     "src": "https://www.openstreetmap.org/node/4362833537"
+    },
+    "igenoyama": {
+     "name": "恵解山古墳（光秀の本陣とされる）",
+     "lat": 34.91452778,
+     "lng": 135.69758333,
+     "wiki": "恵解山古墳"
+    },
+    "shoryuji": {
+     "name": "勝竜寺城",
+     "lat": 34.91811389,
+     "lng": 135.70069167,
+     "wiki": "勝竜寺城"
+    },
+    "ogurusu": {
+     "name": "明智藪（小栗栖）",
+     "lat": 34.94765,
+     "lng": 135.80234,
+     "src": "https://www.openstreetmap.org/node/7360545045"
+    }
+   },
+   "units": [
+    {
+     "id": "hideyoshi",
+     "name": "羽柴秀吉",
+     "side": "h",
+     "note": "備中高松城から引き返してきた。のちの豊臣秀吉",
+     "short": "秀吉",
+     "flag": "羽"
+    },
+    {
+     "id": "takayama",
+     "name": "高山右近・中川清秀",
+     "side": "h",
+     "note": "摂津の武将。いちばん前に出た",
+     "short": "高山・中川",
+     "flag": "高"
+    },
+    {
+     "id": "kuroda",
+     "name": "黒田孝高・羽柴秀長",
+     "side": "h",
+     "note": "天王山のふもとの西国街道ぞいに陣を敷いた",
+     "short": "黒田・秀長",
+     "flag": "黒"
+    },
+    {
+     "id": "ikeda",
+     "name": "池田恒興",
+     "side": "h",
+     "note": "右の端にいて、川を渡って明智軍の横を突いた",
+     "short": "池田",
+     "flag": "池"
+    },
+    {
+     "id": "mitsuhide",
+     "name": "明智光秀",
+     "side": "a",
+     "note": "11日前に本能寺で織田信長を討った",
+     "short": "光秀",
+     "flag": "明"
+    },
+    {
+     "id": "saito",
+     "name": "斎藤利三",
+     "side": "a",
+     "note": "光秀の重臣。本陣の前に並んだ",
+     "short": "斎藤",
+     "flag": "斎"
+    },
+    {
+     "id": "ise",
+     "name": "伊勢貞興",
+     "side": "a",
+     "note": "もと室町幕府の家臣。しんがりを務めて討ち死にした",
+     "short": "伊勢",
+     "flag": "伊"
+    },
+    {
+     "id": "matsuda",
+     "name": "松田政近・並河易家",
+     "side": "a",
+     "note": "天王山の中腹を進み、黒田・秀長の隊と戦った",
+     "short": "松田・並河",
+     "flag": "松"
+    },
+    {
+     "id": "tsuda",
+     "name": "津田信春",
+     "side": "a",
+     "note": "池田恒興らに不意を突かれて崩れた",
+     "short": "津田",
+     "flag": "津"
+    }
+   ],
+   "steps": [
+    {
+     "time": "6月12日",
+     "title": "円明寺川をはさんで向かい合う",
+     "text": "備中から引き返した羽柴秀吉は、12日に富田で軍議を開いた。夜のうちに高山右近・中川清秀が山崎の集落を押さえ、黒田孝高・羽柴秀長らは天王山のふもとに陣を敷いた。明智光秀は御坊塚に本陣を置き、斎藤利三らが円明寺川（今の小泉川）の前に並んだ（線は目安）。",
+     "at": {
+      "hideyoshi": "tonda",
+      "takayama": "shuraku",
+      "kuroda": "tennozan",
+      "ikeda": "shuraku",
+      "mitsuhide": "igenoyama",
+      "saito": "kosenjo",
+      "ise": "kosenjo",
+      "matsuda": "kosenjo",
+      "tsuda": "kosenjo"
+     },
+     "routes": [
+      {
+       "side": "h",
+       "label": "羽柴軍（富田から山崎へ）",
+       "path": [
+        "tonda",
+        "shuraku",
+        "hoshakuji"
+       ]
+      }
+     ]
+    },
+    {
+     "time": "6月13日 昼",
+     "title": "雨の中のにらみ合い",
+     "text": "秀吉は本陣を天王山のふもとの宝積寺に置いたと伝わる。山崎は、天王山と淀川ぞいの沼地にはさまれた狭い所で、明智軍はその出口をふさぐ形になった。兵は羽柴軍が明智軍の2〜3倍あったとされる。雨の中、にらみ合いが続いた。",
+     "at": {
+      "hideyoshi": "hoshakuji"
+     }
+    },
+    {
+     "time": "6月13日 午後4時ごろ",
+     "title": "戦いが始まる",
+     "text": "天王山のふもとを動いていた中川隊に伊勢貞興の隊が攻めかかり、斎藤利三の隊も高山隊を攻めて、戦いが始まった。高山・中川の隊は苦しんだが、堀秀政の加勢で持ちこたえた。天王山の中腹を進んだ松田政近・並河易家の隊は、黒田・秀長の隊とぶつかった。",
+     "attacks": [
+      [
+       "ise",
+       "takayama"
+      ],
+      [
+       "saito",
+       "takayama"
+      ],
+      [
+       "matsuda",
+       "kuroda"
+      ]
+     ]
+    },
+    {
+     "time": "6月13日 午後6時ごろ",
+     "title": "池田恒興が川を渡って横を突く",
+     "text": "淀川ぞいを進んだ池田恒興・加藤光泰らが、ひそかに円明寺川を渡って津田信春の隊を不意に襲った。丹羽長秀・織田信孝の隊も続いて右から押し寄せ、光秀の本隊の横を突く形になった。高山・中川の隊も押し返し、明智軍は総崩れになった。",
+     "at": {
+      "ikeda": "kosenjo"
+     },
+     "attacks": [
+      [
+       "ikeda",
+       "tsuda"
+      ],
+      [
+       "takayama",
+       "saito"
+      ],
+      [
+       "kuroda",
+       "matsuda"
+      ]
+     ],
+     "status": {
+      "tsuda": "rout"
+     }
+    },
+    {
+     "time": "6月13日 夕方",
+     "title": "光秀、勝竜寺城へ退く",
+     "text": "松田政近と、しんがりを務めた伊勢貞興は討ち死にし、斎藤利三の隊は逃げ散った。光秀は後ろの勝竜寺城に退いたが、城は小さく、兵は逃げて700余りに減った。日が暮れ、羽柴軍の追い討ちはまばらだった。",
+     "at": {
+      "mitsuhide": "shoryuji"
+     },
+     "status": {
+      "mitsuhide": "rout",
+      "saito": "rout",
+      "matsuda": "dead",
+      "ise": "dead"
+     }
+    },
+    {
+     "time": "6月13日 夜〜14日",
+     "title": "光秀の最期",
+     "text": "光秀は夜、勝竜寺城を抜け出して坂本城をめざしたが、小栗栖の藪（京都市伏見区。今の「明智藪」）で落ち武者狩りの農民に襲われ、命を落としたと伝わる。秀吉は翌日、勝竜寺城に入った。斎藤利三は17日に捕らえられ、六条河原で処刑された（線は目安）。",
+     "at": {
+      "mitsuhide": "ogurusu",
+      "hideyoshi": "shoryuji"
+     },
+     "status": {
+      "mitsuhide": "dead"
+     },
+     "result": "羽柴軍の勝ち"
+    }
+   ],
+   "view": [
+    "tennozan",
+    "hoshakuji",
+    "shuraku",
+    "kosenjo",
+    "igenoyama",
+    "shoryuji"
+   ]
+  },
+  {
+   "id": "tennoji",
+   "name": "大坂夏の陣（天王寺・岡山の戦い）",
+   "date": "1615年5月7日（慶長20年）",
+   "point": "chausuyama",
+   "points": [
+    "Q2530449"
+   ],
+   "theme": "osaka",
+   "desc": "豊臣方の場所は記録と今の史跡による。幕府方の隊は、記録に「茶臼山の前」「天王寺口」「岡山口」とあるだけで細かい場所が分からないため、印は今の駅や寺を借りた目安。真田信繁が討たれた場所を安居神社としたのは、明治時代のこととされる。",
+   "sources": [
+    {
+     "url": "https://ja.wikipedia.org/wiki/天王寺・岡山の戦い",
+     "name": "Wikipedia「天王寺・岡山の戦い」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/大坂の陣",
+     "name": "Wikipedia「大坂の陣」"
+    },
+    {
+     "url": "https://www.openstreetmap.org/copyright",
+     "name": "OpenStreetMap（陣跡・碑の場所）"
+    }
+   ],
+   "sides": [
+    {
+     "id": "b",
+     "name": "幕府軍",
+     "color": "#2b5fa8"
+    },
+    {
+     "id": "t",
+     "name": "豊臣軍",
+     "color": "#b8322a"
+    }
+   ],
+   "places": {
+    "chausu": {
+     "name": "茶臼山",
+     "lat": 34.65168333,
+     "lng": 135.51233889,
+     "wiki": "茶臼山古墳 (大阪市)"
+    },
+    "shitennoji": {
+     "name": "四天王寺（南門の前）",
+     "lat": 34.6539,
+     "lng": 135.51645,
+     "wiki": "四天王寺"
+    },
+    "okayama": {
+     "name": "岡山（今の御勝山古墳）",
+     "lat": 34.65423,
+     "lng": 135.53546,
+     "src": "https://www.openstreetmap.org/node/3864586973"
+    },
+    "yasui": {
+     "name": "安居神社",
+     "lat": 34.65448056,
+     "lng": 135.51093056,
+     "wiki": "安居神社"
+    },
+    "osakajo": {
+     "name": "大坂城",
+     "lat": 34.68722222,
+     "lng": 135.52583333,
+     "wiki": "大坂城"
+    },
+    "hirano": {
+     "name": "平野",
+     "lat": 34.62116111,
+     "lng": 135.546,
+     "wiki": "平野 (大阪市)"
+    },
+    "koen": {
+     "name": "茶臼山の南（今の天王寺公園。目安）",
+     "lat": 34.64985,
+     "lng": 135.51111194,
+     "wiki": "天王寺公園",
+     "label": "left"
+    },
+    "eki": {
+     "name": "天王寺口（今の天王寺駅のあたり。目安）",
+     "lat": 34.64732222,
+     "lng": 135.51393889,
+     "wiki": "天王寺駅"
+    },
+    "kobore": {
+     "name": "天王寺口の後ろ（今の河堀口駅のあたり。目安）",
+     "lat": 34.64135,
+     "lng": 135.52394722,
+     "wiki": "河堀口駅"
+    },
+    "shariji": {
+     "name": "岡山口（今の舎利尊勝寺のあたり。目安）",
+     "lat": 34.65137,
+     "lng": 135.53640972,
+     "wiki": "舎利尊勝寺"
+    },
+    "tobu": {
+     "name": "岡山口の後ろ（今の東部市場前駅のあたり。目安）",
+     "lat": 34.63814722,
+     "lng": 135.53768611,
+     "wiki": "東部市場前駅"
+    }
+   },
+   "units": [
+    {
+     "id": "ieyasu",
+     "name": "徳川家康",
+     "side": "b",
+     "note": "10年前に将軍を秀忠にゆずり、大御所と呼ばれた。天王寺口の後ろに本陣1万5000を置いた",
+     "short": "家康",
+     "flag": "徳"
+    },
+    {
+     "id": "hidetada",
+     "name": "徳川秀忠",
+     "side": "b",
+     "note": "2代将軍。岡山口の後ろに本陣2万3000を置いた",
+     "short": "秀忠",
+     "flag": "徳"
+    },
+    {
+     "id": "tadanao",
+     "name": "松平忠直",
+     "side": "b",
+     "note": "家康の孫。抜けがけして茶臼山の前に出た",
+     "short": "松平忠直",
+     "flag": "松"
+    },
+    {
+     "id": "tadatomo",
+     "name": "本多忠朝",
+     "side": "b",
+     "note": "本多忠勝の子。天王寺口の先頭で討ち死にした。墓は一心寺にある",
+     "short": "本多忠朝",
+     "flag": "本"
+    },
+    {
+     "id": "toshitsune",
+     "name": "前田利常",
+     "side": "b",
+     "note": "加賀の大名。岡山口の先頭",
+     "short": "前田",
+     "flag": "前"
+    },
+    {
+     "id": "nobushige",
+     "name": "真田信繁（幸村）",
+     "side": "t",
+     "note": "茶臼山に陣を敷き、家康の本陣に3度突っ込んだ",
+     "short": "真田",
+     "flag": "真"
+    },
+    {
+     "id": "katsunaga",
+     "name": "毛利勝永",
+     "side": "t",
+     "note": "四天王寺の南門の前に陣を敷き、幕府方の先頭を次々に崩した",
+     "short": "毛利",
+     "flag": "毛"
+    },
+    {
+     "id": "harufusa",
+     "name": "大野治房",
+     "side": "t",
+     "note": "岡山口の大将。秀忠の本陣に迫った",
+     "short": "大野治房",
+     "flag": "大"
+    },
+    {
+     "id": "hideyori",
+     "name": "豊臣秀頼",
+     "side": "t",
+     "note": "豊臣秀吉の子。大坂城の主",
+     "short": "秀頼",
+     "flag": "豊"
+    }
+   ],
+   "steps": [
+    {
+     "time": "5月7日 明け方",
+     "title": "城の南で、最後の決戦へ",
+     "text": "前の日までの戦いで後藤基次・木村重成らを失った豊臣方は、夜明け前に大坂城を出て、城の南に最後の陣を敷いた。茶臼山に真田信繁、四天王寺の南門の前に毛利勝永、岡山に大野治房。幕府方も夜明けごろ城へ向けて進みはじめ、家康は午前6時ごろ平野を出た。",
+     "at": {
+      "ieyasu": "hirano",
+      "hidetada": "tobu",
+      "tadanao": "koen",
+      "tadatomo": "eki",
+      "toshitsune": "shariji",
+      "nobushige": "chausu",
+      "katsunaga": "shitennoji",
+      "harufusa": "okayama",
+      "hideyori": "osakajo"
+     }
+    },
+    {
+     "time": "5月7日 午前",
+     "title": "両軍が向かい合う",
+     "text": "天王寺口は本多忠朝が先頭で、その後ろに家康の本陣。茶臼山の前には、抜けがけした松平忠直の1万5000が出た。岡山口は前田利常が先頭で、後ろに秀忠の本陣。豊臣方は敵を引きつけてから攻める手はずで、秀頼が城から出てくるのを待った（線は目安）。",
+     "at": {
+      "ieyasu": "kobore"
+     },
+     "status": {
+      "hideyori": "idle"
+     }
+    },
+    {
+     "time": "5月7日 正午ごろ",
+     "title": "天王寺口で戦いが始まる",
+     "text": "毛利勝永の兵が、物見に出た本多忠朝の隊を撃って戦いが始まった。毛利隊は忠朝を討ち取り、助けに来た小笠原秀政・忠脩の親子も倒して、幕府方の先頭、二番手、三番手を次々に崩した。家康の本陣の前はがら空きになった。",
+     "attacks": [
+      [
+       "katsunaga",
+       "tadatomo"
+      ],
+      [
+       "tadanao",
+       "nobushige"
+      ]
+     ],
+     "status": {
+      "tadatomo": "dead"
+     }
+    },
+    {
+     "time": "5月7日 昼すぎ",
+     "title": "真田信繁、家康の本陣へ",
+     "text": "松平忠直の隊が真田の陣を抜いて城へ向かうと、入れちがいに真田隊が家康の本陣へ進み、3度にわたって突っ込んだ。本陣は乱れ、家康の馬印が倒れた。岡山口でも大野治房が前田隊を崩して、秀忠の本陣に迫った。",
+     "attacks": [
+      [
+       "nobushige",
+       "ieyasu"
+      ],
+      [
+       "katsunaga",
+       "ieyasu"
+      ],
+      [
+       "harufusa",
+       "toshitsune"
+      ],
+      [
+       "harufusa",
+       "hidetada"
+      ]
+     ]
+    },
+    {
+     "time": "5月7日 午後2時ごろ",
+     "title": "真田信繁の最期",
+     "text": "数で勝る幕府方が立ち直り、豊臣方は押し返された。真田信繁は、安居神社で休んでいたところを松平忠直の兵に討ち取られたと伝わる。大野治房は兵をまとめて城へ退いた。秀頼がようやく出ようとしたとき、突っ込んだ隊はもう退けられていた。",
+     "at": {
+      "nobushige": "yasui",
+      "harufusa": "osakajo"
+     },
+     "attacks": [
+      [
+       "tadanao",
+       "nobushige"
+      ]
+     ],
+     "status": {
+      "nobushige": "dead",
+      "harufusa": "gone"
+     }
+    },
+    {
+     "time": "5月7日 午後3時ごろ〜8日",
+     "title": "大坂城が落ちる",
+     "text": "午後3時ごろ豊臣方は崩れ、毛利勝永がしんがりを務めて城へ退いた。城には火がかかり、秀頼と母の淀殿は城の中で自害した（幕府の記録では翌8日）。豊臣氏は滅び、戦国から続いた戦いの世が終わった。",
+     "at": {
+      "katsunaga": "osakajo"
+     },
+     "status": {
+      "katsunaga": "gone",
+      "hideyori": "dead"
+     },
+     "result": "幕府軍の勝ち"
+    }
+   ],
+   "view": [
+    "chausu",
+    "shitennoji",
+    "okayama",
+    "koen",
+    "kobore",
+    "shariji",
+    "yasui",
+    "tobu"
    ]
   }
  ]
