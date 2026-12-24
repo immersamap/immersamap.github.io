@@ -756,8 +756,8 @@ with sync_playwright() as p:
                 pop = page.locator("#flag-pop").bounding_box()
                 ub = page.locator("#flagbar [data-flag=us]").bounding_box()
                 items = page.locator("#flag-pop").get_by_role("menuitem").count()
-                check(f"F3 {tag}: アメリカの旗で街の一覧（4つ）が旗の下に出て、画面に収まる",
-                      page.is_visible("#flag-pop") and items == 4 and pop["y"] >= ub["y"] + ub["height"] and pop["x"] >= 0
+                check(f"F3 {tag}: アメリカの旗で街の一覧（6つ。ロードアイランドの 2 つを 2026-12-24 に足した）が旗の下に出て、画面に収まる",
+                      page.is_visible("#flag-pop") and items == 6 and pop["y"] >= ub["y"] + ub["height"] and pop["x"] >= 0
                       and pop["x"] + pop["width"] <= w and page.get_attribute("#flagbar [data-flag=us]", "aria-expanded") == "true", f"{items} {pop} {ub}")
                 check(f"F3 {tag}: 一覧を開いても年のバーは動かない（重ねて出す）", page.locator("#era").bounding_box() == era_before)
                 shot(page, f"flagbar_{'en' if en else 'ja'}_us")
@@ -827,7 +827,8 @@ with sync_playwright() as p:
     check("U1 確認用ページは残っていない", not (ROOT / "overseas" / "test.html").exists() and not (ROOT / "en" / "overseas" / "test.html").exists())
     page = new_page(browser)
     ids = page.evaluate("window.__overseasApi.countries.map(c => c.id)")
-    check("U2 本番のページにアメリカ3州が出る", {"us_de", "us_nj", "us_ct"} <= set(ids), ",".join(ids))
+    # ロードアイランド州は 2026-12-24（オーナーの依頼「他の海外の過去の航空写真」で州を足した）
+    check("U2 本番のページにアメリカ4州が出る", {"us_de", "us_nj", "us_ct", "us_ri"} <= set(ids), ",".join(ids))
     page.close()
 
     URL_TEST_JA, URL_TEST_EN = URL_JA, URL_EN   # 本番のページで確かめる（前は確認用ページ）
@@ -840,7 +841,10 @@ with sync_playwright() as p:
     for name, lat, lon, want in [("ウィルミントン", 39.74, -75.55, "us_de"), ("ドーバー", 39.158, -75.524, "us_de"),
                                  ("ジャージーシティ", 40.7178, -74.035, "us_nj"), ("トレントン", 40.22, -74.765, "us_nj"),
                                  ("ケープメイ", 38.94, -74.91, "us_nj"), ("ハートフォード", 41.764, -72.683, "us_ct"),
-                                 ("ニューヘイブン", 41.308, -72.925, "us_ct"), ("マンハッタン", 40.758, -73.985, None),
+                                 ("ニューヘイブン", 41.308, -72.925, "us_ct"), ("ミスティック", 41.354, -71.966, "us_ct"),
+                                 ("プロビデンス", 41.824, -71.4128, "us_ri"), ("ニューポート", 41.4901, -71.3128, "us_ri"),
+                                 ("ウェスタリー", 41.3776, -71.8273, "us_ri"), ("ブロック島", 41.172, -71.558, "us_ri"),
+                                 ("フォールリバー（マサチューセッツ州）", 41.70, -71.155, None), ("マンハッタン", 40.758, -73.985, None),
                                  ("スタテン島", 40.58, -74.15, None), ("フィラデルフィア", 39.952, -75.165, None),
                                  ("ボルチモア", 39.29, -76.61, None)]:
         page.evaluate(f"window.__overseasMap.setView([{lat}, {lon}], 13)")
@@ -852,7 +856,10 @@ with sync_playwright() as p:
             ("ジャージーシティ", "us_nj", ["nj_1930", "nj_1995", "nj_2006", "nj_2007", "nj_2010", "nj_2012",
                                                       "nj_2015", "nj_2017", "nj_2019", "nj_current"]),
             ("アトランティックシティ", "us_nj", ["nj_1920", "nj_1970", "nj_1977"]),
-            ("ハートフォード", "us_ct", ["ct_1934", "ct_1990", "ct_2004", "ct_2012", "ct_2016", "ct_2019", "ct_current"])]
+            ("ハートフォード", "us_ct", ["ct_1934", "ct_1990", "ct_2004", "ct_2012", "ct_2016", "ct_2019", "ct_current"]),
+            ("プロビデンス", "us_ri", ["ri_1939", "ri_1951", "ri_1962", "ri_1972", "ri_1981", "ri_1985", "ri_1988", "ri_1997",
+                                             "ri_2008", "ri_2011", "ri_2014", "ri_2018", "ri_current"]),
+            ("ニューポート", "us_ri", ["ri_1939", "ri_1972", "ri_current"])]
     for place, cid, layers in plan:
         go(page, place)
         s = st(page)
@@ -862,10 +869,10 @@ with sync_playwright() as p:
             pick(page, lid)
             t = wait_tiles(page, 40000)
             check(f"U4 {place} の {lid} が読める", t["ok"] > 0 and t["err"] == 0 and t["blank"] < t["ok"], str(t))
-            if lid in ("de_1937", "de_1954", "nj_1930", "nj_1920", "ct_1934"):
+            if lid in ("de_1937", "de_1954", "nj_1930", "nj_1920", "ct_1934", "ri_1939", "ri_1985") and place != "ニューポート":
                 shot(page, "us_" + lid)
         src = page.inner_text("#src-layer")
-        want_src = {"us_de": "Delaware FirstMap", "us_nj": "Office of GIS", "us_ct": "MAGIC"}[cid]
+        want_src = {"us_de": "Delaware FirstMap", "us_nj": "Office of GIS", "us_ct": "MAGIC", "us_ri": "RIGIS"}[cid]
         check(f"U5 {place} の出典に {want_src}", want_src in src, src[:120])
     # ニューヨーク市（州の外）で写真が無いことを、読み込みの失敗ではなく「写真なし」と伝える
     go(page, "ジャージーシティ")

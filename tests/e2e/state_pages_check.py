@@ -22,7 +22,8 @@ if SHOTS in args:
 BASE = args[0] if args else ROOT.as_uri() + "/"
 LIVE = BASE.startswith("http")
 SITE = "https://immersamap.github.io/"
-STATES = {"delaware": ("Delaware", "us_de", "de"), "new-jersey": ("New Jersey", "us_nj", "nj"), "connecticut": ("Connecticut", "us_ct", "ct")}
+STATES = {"delaware": ("Delaware", "us_de", "de"), "new-jersey": ("New Jersey", "us_nj", "nj"), "connecticut": ("Connecticut", "us_ct", "ct"),
+          "rhode-island": ("Rhode Island", "us_ri", "ri")}   # ロードアイランドは 2026-12-24
 JA = re.compile(r"[぀-ヿ一-鿿]")
 
 results = []
@@ -93,7 +94,7 @@ with sync_playwright() as p:
         rows = page.locator("tbody tr").count()
         check(f"S1 {name}: 年の表の行ごとに地図へのリンク・街のリンクが4つ以上", rows >= 7 and len(map_links) >= rows + 4, f"rows={rows} links={len(map_links)}")
         others = [h for h in links if re.fullmatch(r"\.\./[a-z-]+/", h)]
-        check(f"S1 {name}: ほかの2州へのリンク", sorted(others) == sorted(f"../{k}/" for k in STATES if k != slug), str(others))
+        check(f"S1 {name}: ほかの州へのリンク", sorted(others) == sorted(f"../{k}/" for k in STATES if k != slug), str(others))
         if SHOTS:
             page.screenshot(path=f"{SHOTS}_state_{slug}.jpg", quality=80, full_page=True)
         check(f"S1 {name}: スクリプトエラーが無い", not page.errors, "; ".join(page.errors))
@@ -134,12 +135,12 @@ with sync_playwright() as p:
     page = open_page(browser, "en/overseas/")
     page.wait_for_function("typeof window.__overseas === 'function'")
     hrefs = page.eval_on_selector_all("#state-links a", "as => as.map(a => a.getAttribute('href'))")
-    check("S4 英語の地図に州のページへのリンクが3つ（検索エンジンが辿れる a 要素）", hrefs == ["delaware/", "new-jersey/", "connecticut/"], str(hrefs))
+    check("S4 英語の地図に州のページへのリンクが全部（検索エンジンが辿れる a 要素）", hrefs == [k + "/" for k in STATES], str(hrefs))
     check("S4 英語の地図のタイトルは地域名を先に", page.title().startswith("Historical Aerial Photos & Old Maps: US"), page.title())
     page.close()
     page = open_page(browser, "en/")
     hrefs = page.eval_on_selector_all("#world-areas a", "as => as.map(a => a.getAttribute('href'))")
-    check("S4 英語トップの注記から州のページへ3つ", hrefs == ["overseas/delaware/", "overseas/new-jersey/", "overseas/connecticut/"], str(hrefs))
+    check("S4 英語トップの注記から州のページへ全部", hrefs == [f"overseas/{k}/" for k in STATES], str(hrefs))
     # file:// ではフォルダへのリンクが index.html を開かないので、公開サイトだけ実際に押す
     if LIVE:
         page.click("#world-areas a >> text=New Jersey")
@@ -173,7 +174,7 @@ with sync_playwright() as p:
         sm = page.goto(BASE + "sitemap.xml").text()
         page.close()
     locs = [e.text for e in ET.fromstring(sm).iter("{http://www.sitemaps.org/schemas/sitemap/0.9}loc")]
-    check("S6 サイトマップに3州のページ", all(f"{SITE}en/overseas/{k}/" in locs for k in STATES), str(len(locs)))
+    check("S6 サイトマップに州のページが全部", all(f"{SITE}en/overseas/{k}/" in locs for k in STATES), str(len(locs)))
     missing = [u for u in locs if not (ROOT / (u[len(SITE):] + ("index.html" if u.endswith("/") else ""))).exists()]
     check("S6 サイトマップの URL はどれもファイルがある", not missing, str(missing))
     browser.close()

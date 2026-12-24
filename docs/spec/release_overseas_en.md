@@ -53,7 +53,22 @@ flowchart LR
 | hreflang | `ja`・`en`・`x-default` を、日英の組で互いに書く。`x-default` は**英語**（日本語でも英語でもない人には英語の方が読める。2026-12-13 に日本語から変えた） |
 | title・description・OGP | 言葉ごとに書く。英語は `og:locale=en_US`・共有画像は英語の `ogp_en.png`（`tools/make_ogp_en.py` で作る。2026-12-13）。英語の地図のタイトルは検索される言葉を先に「Historical Aerial Photos & Old Maps: US, Europe, Taiwan, Japan \| ImmersaMap」 |
 | 構造化データ | 英語トップに英語の WebSite・WebApplication・FAQPage（画面の英語の質問と一致させる）。日本語トップは今のまま。海外の地図（日英）に WebApplication（2026-12-13） |
-| `sitemap.xml` | `/overseas/`・`/en/`・`/en/overseas/` を足す。2026-12-13 に州の紹介ページ3つを足した |
+| `sitemap.xml` | `/overseas/`・`/en/`・`/en/overseas/` を足す。2026-12-13 に州の紹介ページ3つを足した。2026-12-24 にロードアイランド州のページを足した |
+
+### ロードアイランド州を足した（2026-12-24）
+
+オーナーの依頼「他の海外の過去の航空写真は取得できないのでしょうか？」→ 候補を示し「順番に進めてください」で、アメリカのほかの州から始めた。
+
+| 変わったこと | 中身 |
+|---|---|
+| 地図（`/overseas/`・`/en/overseas/`） | アメリカに 4 つ目の州・ロードアイランド（`us_ri`）。1939〜2020年の 13 の年。旗の街にプロビデンス・ニューポート |
+| 今はない場所 | アメリカのデータ（`us.js`）をロードアイランド州まで広げて作り直した（286 件） |
+| 州の紹介ページ | `/en/overseas/rhode-island/`（同じ道具で作る）。日英の海外ページ・英語トップ・サイトマップから辿れる |
+| 文 | 「アメリカ（3州）」「three US states」を 4 に |
+| 利用条件 | CC BY 4.0。出典に RIGIS・URI Environmental Data Center を書く。調べたことは `docs/spec/overseas_sources_research.md` の 10 章 |
+
+- 影響：コネチカット州の東の端（ポーカタック川より東の細い帯）は、ロードアイランド州として出るようになる（実際の州境に合う）
+- 見送り：ワシントン D.C.（1927年〜）は配信の方式が違い、画面に新しい層の種類が要るので次に入れる
 
 ### 州の紹介ページ（2026-12-13 オーナー確認）
 

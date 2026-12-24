@@ -60,6 +60,11 @@
   const SRC_CT = [`${a('https://cteco.uconn.edu/', 'CT ECO')}。1934年は ${a('https://magic.lib.uconn.edu/', 'UConn MAGIC')}・Connecticut State Library`,
                   `${a('https://cteco.uconn.edu/', 'CT ECO')}; 1934: ${a('https://magic.lib.uconn.edu/', 'UConn MAGIC')}, Connecticut State Library`];
   const SRC_NJ = a('https://njgin.nj.gov/', 'NJ Office of Information Technology, Office of GIS');
+  // ロードアイランド州（2026-12-24）：URI Environmental Data Center が ArcGIS Online に置いた作り置きのタイル。CC BY 4.0（各サービスの licenseInfo）。
+  // 州のサーバー（maps.edc.uri.edu）にも同じタイルがあるが、CORS のヘッダーが付かないので使わない
+  const RI_TILE = (name) => `https://tiles.arcgis.com/tiles/S8zZg9pg23JUEexQ/arcgis/rest/services/${name}/MapServer/tile/{z}/{y}/{x}`;
+  const SRC_RI = [`${a('https://www.rigis.org/', 'RIGIS')}・University of Rhode Island Environmental Data Center（CC BY 4.0）。1939〜88年の写真の原本は Rhode Island Statewide Planning Program`,
+                  `${a('https://www.rigis.org/', 'RIGIS')}, University of Rhode Island Environmental Data Center (CC BY 4.0); 1939–1988 originals: Rhode Island Statewide Planning Program`];
 
   const BW = ['白黒', 'Black & white'];
   const COLOR = ['カラー', 'Color'];
@@ -122,6 +127,14 @@
   const CT_AREA = [[
     [40.98,-73.66],[41.10,-73.73],[41.30,-73.48],[41.50,-73.53],[42.05,-73.49],[42.03,-71.80],[41.32,-71.80],[41.25,-72.40],
     [41.22,-72.90],[41.10,-73.30],
+  ]];
+
+  // ロードアイランド州（ブロック島を含む）。西はコネチカット州の線（-71.80）に合わせ、南西はポーカタック川（州境）をなぞる。
+  // コネチカット州の四角はこの川より東まであるので、ロードアイランド州を先に判定する（USA の並び）。
+  // tools/build_lost_places_overseas.py の us の polys も同じ線にする
+  const RI_AREA = [[
+    [42.02,-71.80],[42.02,-71.38],[41.89,-71.38],[41.87,-71.33],[41.76,-71.32],[41.72,-71.26],[41.68,-71.13],[41.45,-71.12],
+    [41.10,-71.45],[41.10,-71.68],[41.30,-71.87],[41.33,-71.84],[41.38,-71.832],[41.42,-71.80],
   ]];
 
   // 年の名前は日本語だけ持ち、英語は start・end から作る（eraName）
@@ -236,6 +249,20 @@
         { id:'nj_current', name:'最新', sub:['2020年・カラー', '2020, color'], start:2026, tile:NJ_TILE('Orthos_Natural_2020_NJ_WM'), maxNativeZoom:19, ...CACHED },
       ].sort((x, y) => x.start - y.start),
       src:SRC_NJ,
+    },
+    {
+      // 州全体が写る年だけ（2002・2006年は南の端が無い）。作り置きは 8〜19（2018・2020年は 0〜20）
+      id:'us_ri', name:['アメリカ・ロードアイランド州', 'USA · Rhode Island'], flag:'us', area:RI_AREA,
+      photos:[
+        { id:'ri_1939', name:'1939年', sub:['白黒・州全体', 'Black & white, statewide'], start:1939, tile:RI_TILE('atlas_img_1939'), minNativeZoom:8, maxNativeZoom:19, ...CACHED },
+        { id:'ri_1951', name:'1951〜52年', sub:BW, start:1951, end:1952, tile:RI_TILE('atlas_img_1951_1952'), minNativeZoom:8, maxNativeZoom:19, ...CACHED },
+        ...[1962, 1972, 1981, 1988, 1997].map(y => ({ id:'ri_'+y, name:y+'年', sub:BW, start:y, tile:RI_TILE('atlas_img_'+y), minNativeZoom:8, maxNativeZoom:19, ...CACHED })),
+        { id:'ri_1985', name:'1985年', sub:['赤外線の写真（色が実際と違う）', 'Infrared (colors differ)'], start:1985, tile:RI_TILE('atlas_img_1985'), minNativeZoom:8, maxNativeZoom:19, ...CACHED },
+        ...[2008, 2011, 2014].map(y => ({ id:'ri_'+y, name:y+'年', sub:COLOR, start:y, tile:RI_TILE('atlas_img_'+y), minNativeZoom:8, maxNativeZoom:19, ...CACHED })),
+        { id:'ri_2018', name:'2018年', sub:COLOR, start:2018, tile:RI_TILE('RI_201804_RGB_3in_web'), maxNativeZoom:19, ...CACHED },
+        { id:'ri_current', name:'最新', sub:['2020年・カラー', '2020, color'], start:2026, tile:RI_TILE('RI_202004_RGB_3in_web'), maxNativeZoom:19, ...CACHED },
+      ].sort((x, y) => x.start - y.start),
+      src:SRC_RI,
     },
     {
       id:'us_ct', name:['アメリカ・コネチカット州', 'USA · Connecticut'], flag:'us', area:CT_AREA,
@@ -418,7 +445,7 @@
   const TEXT = {
     ja:{
       title:'ImmersaMap ｜ 海外の空中写真・古地図（試作）', h1:'海外の空中写真・古地図', badge:'試作',
-      lead:'日本・台湾・アメリカ（3州）とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
+      lead:'日本・台湾・アメリカ（4州）とヨーロッパの昔の空中写真と古地図を、同じ画面で見比べる試作です。',
       place:'場所', change:'場所を変える', outside:'対象外の場所', photosOf:(n) => `${n} の写真`, mapsOf:(n) => `${n} の古地図`, photos:'写真',
       kindPhoto:'空中写真', kindMap:'古地図', kindAria:'空中写真と古地図を切り替える',
       opacity:'濃さ', opacityAria:'写真の濃さ', prev:'ひとつ前の年', next:'ひとつ後の年', era:'年',
@@ -436,7 +463,7 @@
     },
     en:{
       title:'Historical Aerial Photos & Old Maps: US, Europe, Taiwan, Japan | ImmersaMap', h1:'Historical aerial photos & maps', badge:'Prototype',
-      lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan, three US states and Europe on one map.',
+      lead:'A prototype for comparing old aerial photos and maps of Japan, Taiwan, four US states and Europe on one map.',
       place:'Place', change:'Change place', outside:'Outside coverage', photosOf:(n) => `Photos of ${n}`, mapsOf:(n) => `Old maps of ${n}`, photos:'Photos',
       kindPhoto:'Photos', kindMap:'Old maps', kindAria:'Switch between aerial photos and old maps',
       opacity:'Opacity', opacityAria:'Photo opacity', prev:'Previous year', next:'Next year', era:'Year',
@@ -504,7 +531,8 @@
   PLACE_GROUPS.splice(2, 0,  // アメリカ（2026-12-10 オーナー確認で本番へ）
     { flag:'us', name:['アメリカ', 'USA'], places:[{ name:['ウィルミントン', 'Wilmington, DE'], center:[39.7400,-75.5500] },
       { name:['ジャージーシティ', 'Jersey City, NJ'], center:[40.7178,-74.0350] }, { name:['アトランティックシティ', 'Atlantic City, NJ'], center:[39.3600,-74.4300] },
-      { name:['ハートフォード', 'Hartford, CT'], center:[41.7640,-72.6830] }] });
+      { name:['ハートフォード', 'Hartford, CT'], center:[41.7640,-72.6830] },
+      { name:['プロビデンス', 'Providence, RI'], center:[41.8240,-71.4128] }, { name:['ニューポート', 'Newport, RI'], center:[41.4901,-71.3128] }] });
   const PLACES = PLACE_GROUPS.flatMap(g => g.places.map(p => ({ ...p, zoom:15 })));
 
   // swisstopo は写真の無い所に、200 で真っ白な小さい JPEG を返す（透明にできない）。
