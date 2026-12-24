@@ -982,8 +982,8 @@
           }
           if (/row.level security|permission|denied|unauthor/i.test(msg)) {
             throw new Error(
-              'アクセス権がありません。historical_maps_setup.sql の\n' +
-              'Storageポリシー部分を再実行してください。\n元のエラー: ' + msg
+              'アクセス権がありません（本番の Supabase は閲覧のみ）。\n' +
+              'historical_maps_setup.sql を流し直さないでください（誰でも書き込めるようになります）。\n元のエラー: ' + msg
             );
           }
           if (/payload too large|exceed/i.test(msg)) {
@@ -1031,9 +1031,8 @@
         const msg = insErr.message || '';
         if (/audit_log/i.test(msg) && /row.level security|policy/i.test(msg)) {
           throw new Error(
-            'audit_log テーブルの権限不足です。Supabase SQL Editor で以下を実行してください：\n\n' +
-            'create policy "audit_log public write" on audit_log for insert with check (true);\n' +
-            'create policy "audit_log public read" on audit_log for select using (true);'
+            'audit_log テーブルの権限不足です（本番の Supabase は閲覧のみ）。\n' +
+            '誰でも書き込めるポリシーを足さないでください。'
           );
         }
         if (/valid_category|check constraint/i.test(msg)) {
@@ -1043,8 +1042,8 @@
         }
         if (/row.level security|policy/i.test(msg)) {
           throw new Error(
-            'mapsテーブルの書き込み権限不足です。historical_maps_setup.sql の\n' +
-            '"maps public write" ポリシー部分を再実行してください。\n元のエラー: ' + msg
+            'mapsテーブルの書き込み権限がありません（本番の Supabase は閲覧のみ）。\n' +
+            'historical_maps_setup.sql を流し直さないでください（誰でも書き込めるようになります）。\n元のエラー: ' + msg
           );
         }
         throw new Error('DB登録失敗: ' + msg);
@@ -1166,10 +1165,8 @@
       if (delErr) throw new Error('DB削除失敗: ' + delErr.message);
       if (!deleted || deleted.length === 0) {
         throw new Error(
-          '削除できませんでした（権限不足の可能性）。\n' +
-          'Supabase SQL Editor で以下を実行してください：\n\n' +
-          'grant delete on maps to anon;\n' +
-          'create policy "maps public delete" on maps for delete using (true);'
+          '削除できませんでした（本番の Supabase は閲覧のみ）。\n' +
+          '誰でも削除できる権限・ポリシーを足さないでください。'
         );
       }
 

@@ -222,6 +222,17 @@ with sync_playwright() as p:
         ok = cmp.split("?")[0].endswith(want) or cmp.replace("index.html", "").endswith(want)
         check(f"T1 {src} は {want} へ転送する", ok and "test" not in got, got)
         page.close()
+    # ---- X1 書き込み用の編集ページは配信しない（2026-12-24 オーナー承認）----
+    EDITORS = ("create.html", "map-editor.html", "polygon-editor.html")
+    cfg = (ROOT / "_config.yml").read_text(encoding="utf-8")
+    check("X1 編集ページ 3 つが _config.yml の exclude にある", all(f"  - {f}\n" in cfg for f in EDITORS))
+    robots = (ROOT / "robots.txt").read_text(encoding="utf-8")
+    check("X1 robots.txt に編集ページの名前を書かない（場所を教えない）", "editor" not in robots and "create.html" not in robots)
+    ed = (ROOT / "map-editor.html").read_text(encoding="utf-8")
+    check("X1 編集ページの画面に、権限を開く SQL を書かない", "grant " not in ed and "create policy" not in ed and "再実行してください" not in ed)
+    if LIVE:
+        codes = {f: req.get(BASE + f).status for f in EDITORS}
+        check("X1 公開サイトで編集ページが 404", all(c == 404 for c in codes.values()), str(codes))
     url = BASE + "overseas-test.html"
     html = req.get(url).text() if LIVE else Path(urlparse(url).path).read_text(encoding="utf-8")
     page = browser.new_page(java_script_enabled=False)

@@ -3,8 +3,4 @@
 User-agent: *
 Allow: /
 
-# 内部編集ツールはインデックス対象外
-Disallow: /map-editor.html
-Disallow: /polygon-editor.html
-
 Sitemap: https://immersamap.github.io/sitemap.xml

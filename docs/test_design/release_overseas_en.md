@@ -21,6 +21,7 @@
 | L2 | アイコン（2026-12-23） | favicon.png は 192×192、favicon.ico は 16・32・48px。規約のページもサイトのアイコンを読む |
 | M2 | 〃 | パネルのタブが5つとも見える |
 | M3 | PC 1440×900・1280×720（日英） | 縦スクロール無し・メニュー1行・ボタンが画面内 |
+| X1 | 書き込み用の編集ページ（2026-12-24） | `create.html`・`map-editor.html`・`polygon-editor.html` が `_config.yml` の exclude にある。`robots.txt` に名前が無い。画面に権限を開く SQL が無い。公開サイトでは 404 |
 | T1 | 試作のアドレスの転送 | `overseas-test.html` → `overseas/`、`?lang=en` → `en/overseas/`、`top-test.html` → `/`、`top-test.html?lang=en#faq` → `en/#faq` |
 | T2 | 転送・JavaScript なし | meta refresh で `overseas/` へ移る。転送ページは `noindex` |
 | — | 全体 | スクリプトエラーが出ない |

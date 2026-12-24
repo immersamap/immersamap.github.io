@@ -26,6 +26,10 @@ exclude:
   # 管理用ツール
   - admin/
   - tools/
+  # 書き込み用の編集ページ（本番の Supabase は閲覧のみで、公開しても使えない。2026-12-24 オーナー承認で配信から外した）
+  - create.html
+  - map-editor.html
+  - polygon-editor.html
   # 制作途中のため非公開（「地図上で旅をする」構想の試作。内容が固まるまで公開しない）
   - ryoma/
   - okunohosomichi/
