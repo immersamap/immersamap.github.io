@@ -12,6 +12,7 @@
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`・`washington-dc/`（`tools/build_state_pages.py` で作る。手で直さない） |
 | 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
+| 神社の地図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-24） | `/shrines/`（データは `tools/build_shrines.py`（Wikidata・OpenStreetMap）＋手書きの `tools/shrine_deities.tsv`・`tools/shrine_benefits.tsv` → `shrines/main.js`・`minor.js`・`deities.js`。手で直さない。仕様 `docs/spec/shrines.md`） |
 
 - 公開URL: https://immersamap.github.io/
 - リポジトリ: https://github.com/immersamap/immersamap.github.io （Organization `immersamap`／**Public**）
@@ -80,5 +81,10 @@
 - 空の絵の大きさは、頼む大きさ（512px・256px）と配信ごとに違う。画面の `blankBytes` と、今はない場所の確かめ（256px）の `probeBlankBytes` を別に持つ（ブリュッセルは 512px で 5,622 バイト。2026-12-24）
 - 海外の写真は、配信元に作り置きのタイル（ArcGIS の `/tile/{z}/{y}/{x}`）があればそれを使う。WMS は毎回絵を作らせるので遅く（1枚 1〜3秒）、ブラウザにも残らない（2026-12-10。調査 9.1）
 - **検索の候補（打つたびの問い合わせ）に Nominatim を使わない**（利用規約で禁止）。候補は Photon、Nominatim は Enter のときだけ。入力が変わったら前の問い合わせをすぐ取り消す（前の言葉の候補が遅れて出た。2026-12-07）
+- 神社の地図のご利益は 2 種類を分けて出す：神様に一般に言われるもの（`tools/shrine_deities.tsv`）と、神社が公式サイトで掲げるもの（`tools/shrine_benefits.tsv`）。祭神のご利益を「この神社のご利益」と書かない。祈祷の受付の一覧はご利益として拾わない。表に行を足したら `python3 tools/check_shrine_sources.py`（出典のページに言葉が実際にあるかを見る）→ `python3 tools/build_shrines.py`（2026-12-24）
+- 「API で取れる」と「使ってよい」は別。文化遺産オンラインの解説文はジャパンサーチの API で取れるが、サイトは無断の転用を禁じている。同じ文でも、条件は配っているサイトごとに読む（国指定文化財等データベースは「出典を記載の上、自由に」。2026-12-24）
+- Wikidata の所在地（P131）には昔の国・郡（山城国・愛宕郡）も入っている。「市・区・町・村」で終わる名前を先に選ぶ。同じ神社が 2 つ登録されていることもある（神社の地図、2026-12-24）
+- Playwright の `page.evaluate` で Leaflet の地図そのもの（`map.setView(...)` の戻り値）を受け取らない。`void` を付ける。点が多い画面で、巨大なものを写そうとしてブラウザが落ちた（`TargetClosedError`。2026-12-24）
+- `file://` のテストで、あとから読む JS（`minor.js`）の失敗を作るには、`page.route` でなく script の `src` を書く所を差し替える（神社の地図の E6。2026-12-24）
 
 詳しい経緯・バグの記録は `docs/claude_notes/bugs.md`
