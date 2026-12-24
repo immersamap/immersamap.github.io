@@ -202,7 +202,7 @@ with sync_playwright() as p:
 
     # ---- N10 国の範囲（隣の国を取り込まない。UIレビュー4回目 R2）----
     for name, lat, lon, want in [
-        ("シュトゥットガルト", 48.78, 9.18, None), ("トリノ", 45.07, 7.69, None), ("ブリュッセル", 50.85, 4.35, "vl"),
+        ("シュトゥットガルト", 48.78, 9.18, None), ("トリノ", 45.07, 7.69, None), ("ブリュッセル", 50.85, 4.35, "bru"),   # 2026-12-24 からブリュッセル首都圏（前はフランドル）
         ("アンドラ", 42.51, 1.52, None), ("ミラノ", 45.46, 9.19, None), ("ルクセンブルク", 49.61, 6.13, None),
         ("ストラスブール", 48.58, 7.75, "fr"), ("リール", 50.63, 3.06, "fr"), ("ニース", 43.70, 7.27, "fr"),
         ("ブレスト", 48.39, -4.49, "fr"), ("アジャクシオ", 41.93, 8.74, "fr"), ("エビアン", 46.40, 6.59, "fr"),
@@ -217,6 +217,8 @@ with sync_playwright() as p:
     for name, lat, lon, want in [
         ("バルセロナ", 41.387, 2.170, "cat"), ("ジローナ", 41.98, 2.82, "cat"), ("アンドラ", 42.51, 1.52, None),
         ("ビルバオ", 43.263, -2.935, "eus"), ("アントワープ", 51.219, 4.403, "vl"), ("ヘント", 51.054, 3.717, "vl"),
+        ("ブリュッセル・アトミウム", 50.8949, 4.3415, "bru"), ("ブリュッセル・ユックル", 50.80, 4.34, "bru"),
+        ("ザベンテム空港（フランドル）", 50.90, 4.485, "vl"), ("メヘレン", 51.028, 4.478, "vl"), ("ハレ", 50.735, 4.235, "vl"),
         ("マーストリヒト", 50.85, 5.69, None), ("リエージュ", 50.63, 5.57, None), ("ケルン", 50.941, 6.958, "nrw"),
         ("ミュンスター", 51.96, 7.63, "nrw"), ("アーヘン", 50.78, 6.08, "nrw"), ("フェンロー", 51.37, 6.17, None),
         ("フランクフルト", 50.11, 8.68, None), ("エッセン", 51.456, 7.012, "ruhr"), ("ベルリン", 52.516, 13.378, "berlin"),
@@ -224,7 +226,7 @@ with sync_playwright() as p:
         ("ウルム", 48.40, 9.99, None), ("デュッセルドルフ", 51.2254, 6.7763, "nrw"), ("ヴッパータール", 51.26, 7.15, "nrw"),
         ("クレーフェルト", 51.33, 6.56, "nrw"), ("デュイスブルク", 51.43, 6.76, "ruhr"), ("ドルトムント", 51.51, 7.47, "ruhr"),
         ("ハム", 51.68, 7.82, "ruhr"), ("ハーゲン", 51.36, 7.47, "ruhr"), ("ヴェーゼル", 51.66, 6.62, "ruhr")]:
-        page.evaluate(f"window.__overseasMap.setView([{lat}, {lon}], 13)")
+        page.evaluate(f"window.__overseasMap.setView([{lat}, {lon}], 13, {{ animate:false }})")   # 近い点どうしは滑らかに動くので切る（U3 と同じ）
         got = st(page)["country"]
         check(f"N11 {name} は {want or '対象外'}", got == want, str(got))
     for place, lid in [("バルセロナ", "cat_1945"), ("ビルバオ", "eus_1945"), ("アントワープ", "vl_1971"),
@@ -236,6 +238,63 @@ with sync_playwright() as p:
         t = wait_tiles(page, 30000)
         check(f"N11 {place} の写真 {lid} が読める", t["ok"] > 0 and t["err"] == 0 and t["blank"] < t["ok"], str(t))
         shot(page, lid)
+    # ---- B ブリュッセル首都圏（2026-12-24。urban.brussels の WMS・CC0）----
+    go(page, "ブリュッセル")
+    s = st(page)
+    check("B1 ブリュッセルは bru・写真は年の順で最後が最新",
+          s["country"] == "bru" and s["stops"] == ["bru_1930", "bru_1953", "bru_1961", "bru_1971", "bru_1977", "bru_1987", "bru_1996", "bru_current"],
+          f'{s["country"]} {s["stops"]}')
+    bx = []
+    page.on("request", lambda r: bx.append(r.url) if "gis.urban.brussels" in r.url else None)
+    for lid in ["bru_1930", "bru_1953", "bru_1961", "bru_1971", "bru_1977", "bru_1987", "bru_1996", "bru_current"]:
+        pick(page, lid)
+        t = wait_tiles(page, 40000)
+        check(f"B2 ブリュッセルの {lid} が読める", t["ok"] > 0 and t["err"] == 0 and t["blank"] < t["ok"], str(t))
+        if lid in ("bru_1930", "bru_1953", "bru_1987"):
+            shot(page, lid)
+    # 配信の絵は右（東へ約 116m）と上（北へ約 44m）が欠けて返る。その分を広く頼み、枠で切って出す（PaddedWMS）
+    from urllib.parse import urlparse, parse_qs
+    def geom(u):
+        q = {k.lower(): v[0] for k, v in parse_qs(urlparse(u).query).items()}
+        x0, y0, x1, y1 = [float(v) for v in q["bbox"].split(",")]
+        w, h = int(q["width"]), int(q["height"])
+        res = (x1 - x0) / w
+        return q, w, h, res, (y1 - y0) / h
+    gs = [geom(u) for u in bx]
+    check("B3 昔の写真は WMS を EPSG:3857 で頼み、画素は正方形。余計な名前（pad・blankBytes・retry）を URL に混ぜない",
+          gs and all(q["srs"] == "EPSG:3857" and abs(res - resy) < 1e-6 * res and not ({"pad", "blankbytes", "retry"} & set(q))
+                     for q, w, h, res, resy in gs), f"{len(gs)} {bx[:1]}")
+    check("B3 512px の絵に、右へ 116m・上へ 44m 以上の余白を足して頼む",
+          all((w - 512) * res >= 116 and (h - 512) * res >= 44 and w <= 1024 and h <= 800 for q, w, h, res, resy in gs),
+          str([(w, h, round(res, 2)) for q, w, h, res, resy in gs[:3]]))
+    pick(page, "bru_1953")   # 最後に見たのは最新（作り置きのタイル）なので、WMS の年に戻してから枠を見る
+    wait_tiles(page, 40000)
+    frames = page.evaluate("""[...document.querySelectorAll('.leaflet-tile-pane div.leaflet-tile')].map(d => {
+      const i = d.querySelector('img'), r = d.getBoundingClientRect(), q = i.getBoundingClientRect();
+      return { ow:getComputedStyle(d).overflow, w:r.width, h:r.height, left:q.left - r.left, bottom:q.bottom - r.bottom, iw:q.width, ih:q.height }; })""")
+    check("B3 絵は 512px の枠に入り、左下を合わせて右と上の余白を切る",
+          frames and all(f["ow"] == "hidden" and abs(f["w"] - 512) < 1 and abs(f["h"] - 512) < 1 and abs(f["left"]) < 1 and abs(f["bottom"]) < 1
+                         and f["iw"] > 512 and f["ih"] > 512 for f in frames), str(frames[:2]))
+    check("B3 出典に urban.brussels と CC0", "urban.brussels" in page.inner_text("#src-layer") and "CC0" in page.inner_text("#src-layer"),
+          page.inner_text("#src-layer"))
+    # 異常系：1930〜35年は中心と東だけ。西の端（アンデルレヒト）は透明な絵が返り、「写真なし」と数えて失敗にしない
+    pick(page, "bru_1930")
+    wait_tiles(page, 40000)   # 中心の絵を読み終えてから動かす（読みかけの絵が、動いた先の数に混ざる）
+    page.evaluate("window.__overseasMap.setView([50.822, 4.262], 16, { animate:false })")
+    t = wait_tiles(page, 40000)
+    check("B4 写真の無い所（1930〜35年の西の端）は「写真なし」で、読み込みの失敗にしない", t["err"] == 0 and t["blank"] > 0 and t["blank"] == t["ok"], str(t))   # ok は空の絵も数える。全部が空なら blank と同じ数
+    # 異常系：配信元が 500 のときは 1 回だけ頼み直し、読み込みの失敗と数える
+    bhits = []
+    def bfail(route):
+        bhits.append(route.request.url)
+        route.fulfill(status=500, body="x", headers={"Access-Control-Allow-Origin": "*"})
+    page.route("**/geoserver/ows*Orthophotoplans_1961*", bfail)
+    go(page, "ブリュッセル")
+    pick(page, "bru_1961")
+    t = wait_tiles(page, 40000)
+    check("B4 配信元が 500 のとき、同じ絵を 1 回だけ頼み直し、読み込みの失敗と数える",
+          t["ok"] == 0 and t["err"] > 0 and bhits and max(bhits.count(u) for u in set(bhits)) == 2, f"{t} {len(bhits)} {len(set(bhits))}")
+    page.unroute("**/geoserver/ows*Orthophotoplans_1961*")
     # ルール地方連合の範囲の外（デュッセルドルフ）は NRW 州として、NRW 州の 1952年が出る（UIレビュー5回目 S1）
     go_to(page, 51.2254, 6.7763)
     pick(page, "nrw_1952")
@@ -774,7 +833,7 @@ with sync_playwright() as p:
                 page.click("#flagbar [data-flag=de]")
                 page.click("#flagbar [data-flag=be]")
                 check(f"F4 {tag}: 別の旗を押すと一覧がその国に替わる",
-                      page.is_visible("#flag-pop") and page.locator("#flag-pop").get_by_role("menuitem").count() == 2)
+                      page.is_visible("#flag-pop") and page.locator("#flag-pop").get_by_role("menuitem").count() == 3)   # ベルギーは 3 つ（ブリュッセルを 2026-12-24 に足した）
                 page.click("#flagbar [data-flag=be]")
                 check(f"F4 {tag}: 同じ旗をもう一度押すと閉じる", page.is_hidden("#flag-pop"))
                 # キーボードだけでも選べる

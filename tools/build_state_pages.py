@@ -264,7 +264,7 @@ def page(slug, s):
 
   <h2>Other places</h2>
   <p>Other US places: {other_html}.<br>
-  Also on the map: Taiwan, Japan, Switzerland, France, Spain, Belgium (Flanders), Germany (NRW, Berlin, Bavaria) and Vienna —
+  Also on the map: Taiwan, Japan, Switzerland, France, Spain, Belgium (Flanders, Brussels), Germany (NRW, Berlin, Bavaria) and Vienna —
   <a href="../">open the map</a>.</p>
 </main>
 <footer>

@@ -40,6 +40,13 @@
   const SRC_ICGC  = a('https://www.icgc.cat/', 'Institut Cartogràfic i Geològic de Catalunya') + ' (CC BY 4.0)';
   const SRC_EUS   = a('https://www.geo.euskadi.eus/', 'Eusko Jaurlaritza / Gobierno Vasco. geoEuskadi');
   const SRC_VL    = a('https://www.vlaanderen.be/digitaal-vlaanderen', 'Digitaal Vlaanderen');
+  // ブリュッセル首都圏（2026-12-24）：urban.brussels の WMS（Brusky / Bruciel の空中写真）。CC0（州の目録 Geobru の各記録）。
+  // 1944年の層は CC BY だが、配信の一覧にあるのに頼むと「層が無い」と返るので入れない。最新はフランドルの配信（ブリュッセルも写る）
+  // 512px で頼む。空の絵は 512px で 5,622 か 3,251 バイト（256px で 1,670 か 966 バイト）。右と上の欠けを余白で補う（PaddedWMS）
+  const BRU_WMS = { tileSize:512, blankBytes:6000, probeBlankBytes:2000, retry:1, pad:{ e:122, n:48 } };
+  const BRU = (year) => ({ url:'https://gis.urban.brussels/geoserver/ows', layers:`URBAN_DCC_ER:Orthophotoplans_${year}` });
+  const SRC_BRU = [`${a('https://urban.brussels/', 'urban.brussels')}（Bruciel・CC0）。最新は ${a('https://www.vlaanderen.be/digitaal-vlaanderen', 'Digitaal Vlaanderen')}`,
+                   `${a('https://urban.brussels/', 'urban.brussels')} (Bruciel, CC0); latest: ${a('https://www.vlaanderen.be/digitaal-vlaanderen', 'Digitaal Vlaanderen')}`];
   const SRC_BER   = a('https://gdi.berlin.de/', 'Geoportal Berlin') + ' (dl-de/zero-2-0)';
   const SRC_BY    = a('https://www.ldbv.bayern.de/', 'Bayerische Vermessungsverwaltung') + ' (CC BY 4.0)';
   // 中央研究院の写真は「営利目的に使わない」が条件（CC BY-NC）。広告を出すときは扱いを決め直す
@@ -110,6 +117,12 @@
   const VL_AREA = [[
     [51.09,2.54],[51.37,3.37],[51.27,3.90],[51.38,4.40],[51.50,4.80],[51.45,5.10],[51.25,5.25],[51.27,5.60],[51.15,5.84],
     [50.90,5.68],[50.75,5.70],[50.75,5.20],[50.70,4.40],[50.78,3.35],[50.72,2.90],[50.95,2.55],
+  ]];
+  // ブリュッセル首都圏（19 の自治体）。フランドルの中の島なので、フランドルより先に判定する（COUNTRIES の並び）。
+  // tools/build_lost_places_overseas.py の bru の polys も同じ線にする
+  const BRU_AREA = [[
+    [50.913,4.400],[50.905,4.435],[50.870,4.440],[50.840,4.482],[50.800,4.480],[50.775,4.440],[50.764,4.380],[50.780,4.320],
+    [50.800,4.300],[50.815,4.245],[50.840,4.260],[50.865,4.275],[50.885,4.290],[50.900,4.330],[50.905,4.370],
   ]];
   // カタルーニャ。アンドラとフランス（ペルピニャン）を取らない
   const CAT_AREA = [[
@@ -386,6 +399,18 @@
       src:SRC_NRW, mapSrc:NRW_SRC,
     },
     {
+      // WMS だけ（作り置き無し・1 枚 1〜2 秒）。512px で頼む。範囲の外は透明な PNG（512px で 5,622 か 3,251 バイト、256px で 1,670 か 966 バイト）。
+      // ズーム 19 の 512px より細かく頼むと空で返る。余白を付けると絵が大きくなるので、細かさはズーム 18 まで
+      id:'bru', name:['ベルギー・ブリュッセル', 'Belgium · Brussels'], flag:'be', area:BRU_AREA,
+      photos:[
+        { id:'bru_1930', name:'1930〜35年', sub:['白黒・中心と東の一部だけ', 'Black & white, center and east only'], start:1930, end:1935, wms:BRU(1935), maxNativeZoom:18, ...BRU_WMS },
+        ...[1953, 1961, 1971, 1977, 1987, 1996].map(y =>
+          ({ id:'bru_'+y, name:y+'年', sub:y < 1987 ? BW : COLOR, start:y, wms:BRU(y), maxNativeZoom:18, ...BRU_WMS })),
+        { id:'bru_current', name:'最新', sub:COLOR, start:2026, tile:VL('OMWRGBMRVL', 'omwrgbmrvl'), maxNativeZoom:21 },
+      ],
+      src:SRC_BRU,
+    },
+    {
       id:'vl', name:['ベルギー・フランドル', 'Belgium · Flanders'], flag:'be', area:VL_AREA,
       photos:[
         { id:'vl_1971', name:'1971年', sub:BW, start:1971, tile:VL('OKZ', 'okzpan71vl'), maxNativeZoom:21 },
@@ -546,7 +571,7 @@
     { flag:'at', name:['オーストリア', 'Austria'],   places:[{ name:['ウィーン', 'Vienna'],     center:[48.2085,16.3731] }] },
     { flag:'de', name:['ドイツ', 'Germany'],         places:[{ name:['エッセン', 'Essen'],      center:[51.4556,7.0116] }, { name:['ケルン', 'Cologne'], center:[50.9413,6.9583] },
                                                                { name:['ベルリン', 'Berlin'],     center:[52.5163,13.3777] }, { name:['ミュンヘン', 'Munich'], center:[48.1374,11.5755] }] },
-    { flag:'be', name:['ベルギー', 'Belgium'],       places:[{ name:['アントワープ', 'Antwerp'], center:[51.2194,4.4025] }, { name:['ヘント', 'Ghent'], center:[51.0543,3.7174] }] },
+    { flag:'be', name:['ベルギー', 'Belgium'],       places:[{ name:['ブリュッセル', 'Brussels'], center:[50.8467,4.3525] }, { name:['アントワープ', 'Antwerp'], center:[51.2194,4.4025] }, { name:['ヘント', 'Ghent'], center:[51.0543,3.7174] }] },
     { flag:'es', name:['スペイン', 'Spain'],         places:[{ name:['マドリード', 'Madrid'],   center:[40.4169,-3.7035] }, { name:['バルセロナ', 'Barcelona'], center:[41.3870,2.1700] },
                                                                { name:['ビルバオ', 'Bilbao'],     center:[43.2630,-2.9350] }] },
   ];
@@ -567,6 +592,9 @@
     createTile(coords, done) {
       const img = document.createElement('img');
       img.alt = '';
+      // 余白つきで頼む層（PaddedWMS）は、絵を枠に入れて余白を切る。空の絵の大きさも、頼んだ広さに合わせる
+      const tile = this.frame ? this.frame(img, coords) : img;
+      const blankBytes = this.blankLimit ? this.blankLimit(coords) : this.options.blankBytes;
       // retry を持つ層（アメリカの州の WMS）は、混むと時々 400・500 を返すので 0.8 秒あけて1回だけ頼み直す（404 は「無い」なので頼み直さない）
       const url = this.getTileUrl(coords);
       const get = (left) => fetch(url).then(r => {
@@ -581,22 +609,51 @@
       get(this.options.retry || 0)
         .then(r => r && r.blob())
         .then(blob => {
-          if (!blob || blob.size < this.options.blankBytes) {
-            img.style.visibility = 'hidden';
+          if (!blob || blob.size < blankBytes) {
+            tile.style.visibility = 'hidden';
             this.fire('tileblank');
-            done(null, img);
+            done(null, tile);
             return;
           }
-          img.onload = () => { URL.revokeObjectURL(img.src); done(null, img); };
-          img.onerror = () => done(new Error('画像を読めない'), img);
+          img.onload = () => { URL.revokeObjectURL(img.src); done(null, tile); };
+          img.onerror = () => done(new Error('画像を読めない'), tile);
           img.src = URL.createObjectURL(blob);
         })
-        .catch(err => done(err, img));
-      return img;
+        .catch(err => done(err, tile));
+      return tile;
     },
   };
   const BlankAwareLayer = L.TileLayer.extend(blankAware);
   const BlankAwareWMS = L.TileLayer.WMS.extend(blankAware);
+  // ブリュッセルの WMS は、絵の右と上が欠けて返る（配信の側で、ベルギーの測地系から直すときのずれ（メルカトルで東へ約 116m・北へ約 44m）ぶんを読み忘れる。
+  // 拡大するほど欠けが大きく、ズーム 19 では 7 割）。右と上に余白（pad。メルカトルの m）を付けて広く頼み、枠で余白を切って出す
+  const PaddedWMS = BlankAwareWMS.extend({
+    // ここに書いた名前は、WMS の問い合わせの文字に混ざらない（Leaflet は知らない名前を全部 URL に足す）
+    options:{ pad:null, blankBytes:0, retry:0 },
+    padOf(c) {
+      const ts = this.options.tileSize, b = this._tileCoordsToNwSe(c), nw = this._crs.project(b[0]), se = this._crs.project(b[1]);
+      const res = (se.x - nw.x) / ts;
+      return { ts, nw, se, res, pe:Math.ceil(this.options.pad.e / res), pn:Math.ceil(this.options.pad.n / res) };
+    },
+    getTileUrl(c) {
+      const p = this.padOf(c), url = L.TileLayer.prototype.getTileUrl.call(this, c);
+      return url + L.Util.getParamString({ ...this.wmsParams, width:p.ts + p.pe, height:p.ts + p.pn }, url, this.options.uppercase)
+        + '&bbox=' + [p.nw.x, p.se.y, p.se.x + p.pe * p.res, p.nw.y + p.pn * p.res].join(',');
+    },
+    blankLimit(c) {
+      const p = this.padOf(c);
+      return this.options.blankBytes * (p.ts + p.pe) * (p.ts + p.pn) / (p.ts * p.ts);
+    },
+    frame(img, c) {
+      const p = this.padOf(c), box = document.createElement('div');
+      box.style.overflow = 'hidden';
+      // 枠の大きさは Leaflet が決める（拡大しすぎのときは引き伸ばす）ので、中の絵は割合で置く
+      Object.assign(img.style, { position:'absolute', left:'0', top:(-p.pn / p.ts * 100) + '%', maxWidth:'none',
+        width:((p.ts + p.pe) / p.ts * 100) + '%', height:((p.ts + p.pn) / p.ts * 100) + '%' });
+      box.appendChild(img);
+      return box;
+    },
+  });
   // ArcGIS の ImageServer に、タイルの四角（EPSG:3857）の絵を頼む。式は lost.js の imageUrl と同じ
   function exportImageUrl(base, z, x, y, size, noData) {
     const R = 6378137, o = Math.PI * R, side = 2 * o / (2 ** z * 256 / size);
@@ -814,7 +871,8 @@
       layer = new BlankAwareImage(e.image, { ...opts, noData:!!e.noData });
     } else if (e.wms) {
       const wmsOpts = { ...opts, layers:e.wms.layers, format:'image/png', transparent:true, version:'1.1.1' };
-      layer = e.blankBytes ? new BlankAwareWMS(e.wms.url, wmsOpts) : L.tileLayer.wms(e.wms.url, wmsOpts);
+      layer = e.pad ? new PaddedWMS(e.wms.url, { ...wmsOpts, pad:e.pad })
+        : e.blankBytes ? new BlankAwareWMS(e.wms.url, wmsOpts) : L.tileLayer.wms(e.wms.url, wmsOpts);
     } else {
       layer = e.blankBytes ? new BlankAwareLayer(e.tile, opts) : L.tileLayer(e.tile, opts);
     }

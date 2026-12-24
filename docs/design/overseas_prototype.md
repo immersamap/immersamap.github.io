@@ -177,6 +177,17 @@ flowchart LR
 | `wms` | GetMap（四角・大きさ） | ルール地方・スペイン・アメリカの一部 |
 | `image` | `exportImage?bbox=…&size=512,512&format=jpgpng`。`noData` を持つ年は、写真の無い所を透明にしてもらう | ワシントン D.C. |
 
+`wms` のうち `pad` を持つ年（ブリュッセル）は `PaddedWMS`：
+
+```mermaid
+flowchart LR
+    c[タイルの四角 512px] --> p[右へ pad.e・上へ pad.n ぶん広げた四角と画素数で GetMap]
+    p --> f[512px の枠 div・overflow hidden]
+    f --> i[絵を左下に合わせて置く<br/>右と上の余白は枠の外で切れる]
+```
+
+配信が絵の右と上を欠いて返すため。枠の大きさは Leaflet が決める（拡大しすぎのときは引き伸ばす）ので、中の絵は割合（%）で置く。`pad`・`blankBytes`・`retry` は `options` に名前を書いておき、WMS の URL に混ざらないようにする（Leaflet は知らない名前を全部 URL に足す）。
+
 `image` の異常系：範囲の外は透明な小さい PNG（2,000 バイト未満）→「写真なし」。400・500・つながらないときは 0.8 秒あけて 1 回だけ頼み直し、だめなら読み込みの失敗（ほかの層と同じお知らせ）。
 
 ### 写真の層
