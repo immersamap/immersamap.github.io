@@ -166,7 +166,7 @@
 <div id="tab-privacy" class="section">
   <div class="wrap">
     <h1 class="page-title">プライバシーポリシー</h1>
-    <p class="page-updated">制定日：2026年6月2日</p>
+    <p class="page-updated">制定日：2026年6月2日　最終改定日：2026年12月24日</p>
 
     <div class="doc-section">
       <h2>基本方針</h2>
@@ -177,21 +177,24 @@
       <h2>収集する情報</h2>
 
       <h3>① 位置情報</h3>
-      <p>「現在地」ボタンをクリックした場合のみ、お使いのデバイスのGPS位置情報を取得します。取得した位置情報は地図の表示位置の移動にのみ使用し、外部サーバーへの送信・保存は行いません。位置情報の取得はブラウザの標準機能（Geolocation API）を使用しており、許可・拒否はブラウザ側で設定できます。</p>
+      <p>「現在地」ボタンを押したとき、お使いのデバイスの位置情報を取得します。「日本の歴史地図」は、近くの場所を出すため、ページを開いたときにも位置情報の利用をブラウザを通じてお尋ねします（許可しなくても使えます）。取得した位置情報は、地図の表示位置の移動と、現在地からの距離の表示にのみ使用し、外部サーバーへの送信・保存は行いません。位置情報の取得はブラウザの標準機能（Geolocation API）を使用しており、許可・拒否はブラウザ側で設定できます。</p>
 
       <h3>② ブラウザのローカルストレージ</h3>
-      <p>サイドバーの開閉状態を保持するため、ブラウザのローカルストレージ（<code>immersamap.sidebar</code>）に文字列を保存します。個人を識別する情報は含まれず、サーバーへの送信も行いません。</p>
+      <p>サイドバーの開閉状態を保持するため、ブラウザのローカルストレージ（<code>immersamap.sidebar</code>）に文字列を保存します。また、海外の空中写真のページでは、一度表示したアメリカの空中写真を次に早く表示するため、写真の画像をブラウザの中（Cache Storage）に最大30日間保存します。いずれも個人を識別する情報は含まれず、サーバーへの送信も行いません。ブラウザの「サイトデータの削除」で消せます。</p>
 
-      <h3>③ アクセス解析</h3>
+      <h3>③ 検索に入力した文字</h3>
+      <p>地図の検索欄に入力した地名・住所は、候補を表示するため、入力のたびに下の表の検索サービス（Photon、国土地理院）へ送信されます。Enterキーで検索したときは、Nominatim にも送信されることがあります。本サービスのサーバーには保存しません。</p>
+
+      <h3>④ アクセス解析</h3>
       <p>現在、アクセス解析ツール（Google Analytics 等）は導入していません。</p>
 
-      <h3>④ Cookie</h3>
+      <h3>⑤ Cookie</h3>
       <p>本サービスはCookieを使用していません。</p>
     </div>
 
     <div class="doc-section">
       <h2>利用している外部サービス</h2>
-      <p>本サービスは以下の外部サービスを利用しており、これらのサービスにアクセスが発生します。各サービスのプライバシーポリシーも合わせてご確認ください。</p>
+      <p>本サービスは以下の外部サービスを利用しており、これらのサービスにアクセスが発生します（アクセスの際、お使いの端末のIPアドレスなどが各サービスに伝わります）。各サービスのプライバシーポリシーも合わせてご確認ください。</p>
       <table class="service-table">
         <thead>
           <tr><th>サービス</th><th>用途</th><th>プライバシーポリシー</th></tr>
@@ -209,13 +212,33 @@
           </tr>
           <tr>
             <td>国土地理院</td>
-            <td>地図タイル・住所検索API</td>
+            <td>地図・空中写真タイル、住所・地名検索（入力した文字を送信）</td>
             <td><a href="https://www.gsi.go.jp/POLICY/policy.html" target="_blank" rel="noopener">国土地理院</a></td>
           </tr>
           <tr>
-            <td>Nominatim（OpenStreetMap）</td>
-            <td>住所・地名検索（国土地理院で見つからない場合のみ）</td>
+            <td>Photon（komoot）</td>
+            <td>地名検索の候補（入力した文字を送信）</td>
+            <td><a href="https://www.komoot.com/privacy" target="_blank" rel="noopener">komoot</a></td>
+          </tr>
+          <tr>
+            <td>OpenStreetMap／Nominatim</td>
+            <td>背景の地図タイルの配信。Nominatim は、Enterキーで検索して候補が無いときの地名検索（入力した文字を送信）</td>
             <td><a href="https://osmfoundation.org/wiki/Privacy_Policy" target="_blank" rel="noopener">OSM Foundation</a></td>
+          </tr>
+          <tr>
+            <td>今昔マップ on the web</td>
+            <td>旧版地形図タイルの配信</td>
+            <td><a href="https://ktgis.net/kjmapw/" target="_blank" rel="noopener">今昔マップ on the web</a></td>
+          </tr>
+          <tr>
+            <td>Wikipedia／ウィキメディア・コモンズ</td>
+            <td>「日本の歴史地図」の説明の書き出しと写真（選んだ場所の記事名を送信）</td>
+            <td><a href="https://foundation.wikimedia.org/wiki/Policy:Privacy_policy" target="_blank" rel="noopener">Wikimedia Foundation</a></td>
+          </tr>
+          <tr>
+            <td>各国・各州の地図機関（台湾、アメリカ、スイス、フランス、オーストリア、ドイツ、ベルギー、スペイン）</td>
+            <td>海外の空中写真・古地図タイルの配信（表示している場所と年の画像を取得）</td>
+            <td>各機関の名前とリンクは、<a href="overseas/">海外の空中写真のページ</a>の地図の右下に表示しています</td>
           </tr>
           <tr>
             <td>Esri</td>
