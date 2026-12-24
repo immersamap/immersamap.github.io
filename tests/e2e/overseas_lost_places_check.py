@@ -273,6 +273,9 @@ with sync_playwright() as p:
     check("O8 写真の切り替えは動く（年を変えられる）", page.evaluate("window.__overseas().country") == "berlin")
     page.keyboard.press("Escape")
     page.evaluate("window.__breakLost = false")
+    # 画面の文（地図を動かすと、もう一度読みます）のとおり、同じ地域の中で動かしても読み直す（2026-12-24）
+    goto_view(page, CITIES["berlin"][1] + 0.01, CITIES["berlin"][2] + 0.01, 13)
+    check("O8 同じ地域の中で地図を動かしても読み直す", wait_file(page, "berlin") == "ok")
     goto_view(page, 48.8566, 2.3522, 12)   # パリへ出て
     goto_view(page, *CITIES["berlin"][1:], 13)   # 戻る
     check("O8 次にその地域に入ったら読み直す", wait_file(page, "berlin") == "ok")
@@ -376,6 +379,21 @@ with sync_playwright() as p:
     check("O13 英語のページにもバーとスイッチがある",
           page.is_visible("#bar") and page.is_visible(".lost-chip") and "Lost places" in page.inner_text("#lost-toggle"),
           page.inner_text("#bar").replace("\n", " / "))
+    # 2026-12-24：説明を開いたまま縮尺 13 をまたいでも閉じない／英語のページの年の名前は英語
+    goto_view(page, *CITIES["berlin"][1:], 13)
+    wait_file(page, "berlin")
+    open_popup(page, SPORTPALAST)
+    page.wait_for_selector(".lost-popup-layers button", timeout=30000)   # 英語では「Looking for photos…」なので、ボタンが出るまで待つ
+    years = page.eval_on_selector_all(".lost-popup-layers button", "els => els.map(e => e.textContent)")
+    check("O16 英語のページ：説明の年のボタンに日本語が無い", years and not any(re.search(r"[ぁ-ん一-龥]", y) for y in years), ",".join(years))
+    page.evaluate("void window.__overseasMap.setZoom(12, { animate:false })")
+    page.wait_for_timeout(600)
+    check("O16 説明を開いたまま引いても（ズーム 12）閉じない", page.locator(".lost-popup-layers").count() == 1)
+    page.locator(".lost-popup-layers button").first.click()
+    page.wait_for_timeout(1500)
+    check("O16 年を選んでも説明が開いたまま", page.locator(".lost-popup-layers").count() == 1)
+    check("O16 英語のページ：パネルの「いま」の年に日本語が無い", "Now:" in (page.text_content("#lost-era-note") or "")
+          and not re.search(r"[ぁ-ん一-龥]", page.text_content("#lost-era-note") or ""), page.text_content("#lost-era-note") or "")
     check("O13 英語のロゴは英語のトップ（/en/）へ", page.eval_on_selector("#brand", "el => el.href") == BASE + "en/")
     href = page.eval_on_selector("#lang", "el => el.href.split('#')[0]")
     check("O13 英語のページの 日本語 は日本語のページへ", href == BASE + "overseas/", href)

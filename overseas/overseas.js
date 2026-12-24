@@ -1002,7 +1002,7 @@
   // 「今はない場所」（overseas/lost.js）から使う窓口（2026-12-08 から本番でも作る）
   {
     window.__overseasApi = {
-      map, lang, tr, countryAt, countries:COUNTRIES,
+      map, lang, tr, eraName, countryAt, countries:COUNTRIES,
       current:() => ({ country:state.country, kind:kindNow(), era:state.eras[state.index] || null }),
       onChange:(fn) => changeListeners.push(fn),
       // その地点のその年の空中写真に切り替える（古地図を見ていても写真にする）
