@@ -25,6 +25,8 @@
   const MINOR_SRC = (document.currentScript && document.currentScript.src || '').replace(/shrines\.js(\?.*)?$/, 'minor.js');
 
   const state = { ben: null, god: null, sel: null, minor: null, minorState: 'none' };
+  const VERMILION = '#D2382B', GOLD = '#FFD34D', SLATE = '#2C3440';
+  let Torii = null;
   let map = null, renderer = null, mainLayer = null, minorLayer = null, ring = null, here = null, popup = null;
   let DETAIL = null;
 
@@ -90,9 +92,10 @@
     let shown = 0;
     for (const r of MAIN) {
       if (r[LINKS] < need || !inBounds(b, r[LAT], r[LNG]) || !matches(r)) continue;
-      const m = L.circleMarker([r[LAT], r[LNG]], {
-        renderer, radius: r[LINKS] >= 10 ? 8 : 6, color: f ? '#DDBB83' : '#fff', weight: f ? 2.5 : 1.5,
-        fillColor: '#C8483A', fillOpacity: 0.95,
+      // 朱の丸に白い鳥居。有名な神社は少し大きく、寄るとさらに大きく（小さくて色の違いが分からないとオーナー指摘。2026-12-25）
+      const m = new Torii([r[LAT], r[LNG]], {
+        renderer, radius: (r[LINKS] >= 10 ? 12 : 10) + (z >= ALL_ZOOM ? 1 : 0), color: f ? GOLD : '#fff', weight: f ? 3.5 : 2,
+        fillColor: VERMILION, fillOpacity: 1,
       });
       m.bindTooltip(esc(r[NAME]), { className: 'shrine-tip', direction: 'top' });
       m.on('click', () => select({ main: r }));
@@ -105,7 +108,8 @@
       loadMinor();
       if (state.minor) {
         for (const r of minorIn(b)) {
-          const m = L.circleMarker([r[1], r[2]], { renderer, radius: 4, color: '#fff', weight: 1, fillColor: '#6f7884', fillOpacity: 0.95 });
+          // 名前と場所だけの神社は、濃い紺の小さな丸（朱の鳥居の印と、色・大きさ・形のどれでも見分けられるように）
+          const m = L.circleMarker([r[1], r[2]], { renderer, radius: 5.5, color: '#fff', weight: 1.5, fillColor: SLATE, fillOpacity: 1 });
           m.bindTooltip(esc(r[0] || '神社（名前の記録なし）'), { className: 'shrine-tip', direction: 'top' });
           m.on('click', () => select({ minor: r }));
           minorLayer.addLayer(m);
@@ -174,6 +178,25 @@
       if (!loaded && failed >= 6) mapMessage('背景の地図を読み込めません。神社の点と一覧はそのまま使えます。');
     });
     renderer = L.canvas({ padding: 0.3, tolerance: 6 });
+    // 説明のある神社の印：丸の中に鳥居を描く。押せる範囲・描き直す範囲は CircleMarker のまま
+    Torii = L.CircleMarker.extend({
+      _updatePath() {
+        const rd = this._renderer;
+        if (!rd._drawing || this._empty()) return;
+        const ctx = rd._ctx, p = this._point, s = this._radius, o = this.options, u = s / 10;
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, s + o.weight / 2 + 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,.45)'; ctx.fill();            // 明るい地図の上でも縁が見えるように、外に細い影
+        ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, Math.PI * 2);
+        ctx.fillStyle = o.fillColor; ctx.fill();
+        ctx.lineWidth = o.weight; ctx.strokeStyle = o.color; ctx.stroke();
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(p.x - 6.2 * u, p.y - 5 * u, 12.4 * u, 1.9 * u);   // 笠木（上の横木）
+        ctx.fillRect(p.x - 5 * u, p.y - 1.6 * u, 10 * u, 1.5 * u);     // 貫（下の横木）
+        ctx.fillRect(p.x - 4 * u, p.y - 3.2 * u, 1.7 * u, 8.6 * u);    // 柱
+        ctx.fillRect(p.x + 2.3 * u, p.y - 3.2 * u, 1.7 * u, 8.6 * u);
+      },
+    });
     minorLayer = L.layerGroup().addTo(map);
     mainLayer = L.layerGroup().addTo(map);
     let timer = 0;
@@ -527,7 +550,9 @@
     if (r) select({ main: r }, { pan: true, zoom: 15 });
   }
 
-  const api = { state, shown: 0, small: 0, get map() { return map; }, select, setFilter, matches, minLinks, MAIN, GODS, MASK };
+  const api = { state, shown: 0, small: 0, get map() { return map; },
+    // テスト用：いま描いている印（[緯度, 経度, 半径, 塗りの色, 縁の色]）
+    marks: (minor) => (minor ? minorLayer : mainLayer).getLayers().map((l) => [l.getLatLng().lat, l.getLatLng().lng, l.options.radius, l.options.fillColor, l.options.color]), select, setFilter, matches, minLinks, MAIN, GODS, MASK };
   window.__shrinesApi = api;
 
   DETAIL = $('detail');

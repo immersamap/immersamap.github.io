@@ -583,11 +583,43 @@ def page_checks(browser):
           page.evaluate("__shrinesApi.state.minorState") == "error" and "読み込めませんでした" in page.inner_text("#zoomhint") and page.evaluate("__shrinesApi.shown") > 0)
     page.context.close()
 
+    # K 印の見やすさ（2026-12-25 オーナー指摘「マーカーが小さく、色の違いも分からない」）
+    page = open_page(browser)
+    big = page.evaluate("__shrinesApi.marks()")
+    check("K1 説明のある神社の印は、引いた地図でも半径 10px 以上・朱の塗りに白い縁", len(big) > 0 and all(m[2] >= 10 and m[3] == "#D2382B" and m[4] == "#fff" for m in big),
+          str(big[:1]))
+    px = page.evaluate("""(() => { const m = __shrinesApi.map, k = __shrinesApi.marks()[0], c = document.querySelector('#map canvas');
+        const q = m.latLngToContainerPoint([k[0], k[1]]), mr = m.getContainer().getBoundingClientRect(), cr = c.getBoundingClientRect();
+        const sx = c.width / cr.width, u = k[2] / 10, ctx = c.getContext('2d');
+        const at = (dx, dy) => [...ctx.getImageData(Math.round((mr.left + q.x + dx - cr.left) * sx), Math.round((mr.top + q.y + dy - cr.top) * sx), 1, 1).data];
+        return [at(0, -4 * u), at(0, 7 * u)]; })()""")
+    check("K2 印の中に白い鳥居が描かれている（上の横木は白、柱のあいだは朱）",
+          px[0][0] > 235 and px[0][1] > 235 and px[0][2] > 235 and px[1][0] > 180 and px[1][1] < 90 and px[1][2] < 80, str(px))
+    view(page, 35.0116, 135.7681, 14, wait=2500)
+    mains, minors = page.evaluate("__shrinesApi.marks()"), page.evaluate("__shrinesApi.marks(true)")
+    check("K3 名前と場所だけの神社の印は、紺の小さな丸で、説明のある神社の印の半分ほど（色・大きさ・形で見分けられる）",
+          len(mains) > 0 and len(minors) > 0 and all(m[3] == "#2C3440" and m[2] <= 6 for m in minors) and min(m[2] for m in mains) >= 11
+          and min(m[2] for m in mains) >= 1.8 * max(m[2] for m in minors), f"{mains[:1]} {minors[:1]}")
+    pick_ben = page.evaluate("(() => { __shrinesApi.setFilter('en', null); return __shrinesApi.marks(); })()")
+    check("K4 絞り込みに当たる印は、金の太い縁", len(pick_ben) > 0 and all(m[4] == "#FFD34D" for m in pick_ben), str(pick_ben[:1]))
+    lg = page.locator("#legend li")
+    check("K5 地図の右上に印の見方（鳥居の印＝説明あり、紺の丸＝名前と場所だけ）", page.is_visible("#legend") and lg.count() == 2
+          and "説明あり" in lg.nth(0).inner_text() and "名前と場所だけ" in lg.nth(1).inner_text() and lg.locator("svg").count() == 2)
+    lb, zb = page.locator("#legend").bounding_box(), page.locator(".leaflet-control-zoom").bounding_box()
+    check("K6 印の見方は、地図の操作のボタンに重ならない・地図を押すじゃまをしない",
+          lb["x"] > zb["x"] + zb["width"] and page.evaluate("getComputedStyle(document.getElementById('legend')).pointerEvents") == "none")
+    check("K7 背景の地図の色を落としている（印が埋もれない）", "saturate" in page.evaluate("getComputedStyle(document.querySelector('#map .leaflet-tile-pane')).filter"))
+    check("K8 エラーが出ていない", not page.errors, str(page.errors[:2]))
+    page.context.close()
+
     # M スマホ
     page = open_page(browser, viewport=(390, 780), real_tiles=bool(SHOTS), wait=3000 if SHOTS else 1500)
     box_map, box_panel = page.locator("#mapbox").bounding_box(), page.locator("#panel").bounding_box()
     check("M1 スマホでは、地図が上・欄が下に並ぶ・横にはみ出さない",
           box_panel["y"] >= box_map["y"] + box_map["height"] - 1 and page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"))
+    lb, mb = page.locator("#legend").bounding_box(), page.locator("#mapbox").bounding_box()
+    check("K9 スマホでも印の見方が地図の中に収まる", page.is_visible("#legend") and lb["x"] >= mb["x"] and lb["x"] + lb["width"] <= mb["x"] + mb["width"] + 1
+          and lb["width"] < mb["width"] * 0.62, str(lb))
     shot(page, "07_mobile_top")
     view(page, *KYOTO, 14, wait=2500 if SHOTS else 1200)
     h0 = page.locator("#mapbox").bounding_box()["height"]
