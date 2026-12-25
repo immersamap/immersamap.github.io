@@ -159,3 +159,14 @@ flowchart LR
 | 磐音の両国（開いたところ） | 両国（縮尺 16） |
 |---|---|
 | ![](../test_results/20261225_history_town_30_names_iwane.jpg) | ![](../test_results/20261225_history_town_31_names_ryogoku16.jpg) |
+
+## 追加：磐音の神田（2026-12-25）
+
+町の切り替えに「磐音の神田」が「磐音の両国」の次に並ぶ。画面の作りは同じ。説明の最初の文に、もう一方の図の名前を書く。
+
+```mermaid
+flowchart LR
+  R[磐音の両国] <-->|町の切り替え| K[磐音の神田]
+```
+
+![磐音の神田](../test_results/20261225_history_town_32_iwane_kanda.jpg)

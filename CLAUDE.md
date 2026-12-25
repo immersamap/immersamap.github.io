@@ -12,7 +12,7 @@
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`・`washington-dc/`（`tools/build_state_pages.py` で作る。手で直さない） |
 | 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
-| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（川越・江戸・日本橋（店）・両国・磐音の両国（小説の舞台）と、大坂・名古屋・金沢・姫路・松本・彦根・松江・熊本・会津若松。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
+| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（川越・江戸・日本橋（店）・両国・磐音の両国・磐音の神田（小説の舞台）と、大坂・名古屋・金沢・姫路・松本・彦根・松江・熊本・会津若松。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
 | 神社の地図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-24） | `/shrines/`（データは `tools/build_shrines.py`（Wikidata・OpenStreetMap）＋手書きの `tools/shrine_deities.tsv`・`tools/shrine_benefits.tsv` → `shrines/main.js`・`minor.js`・`deities.js`。手で直さない。仕様 `docs/spec/shrines.md`） |
 
 - 公開URL: https://immersamap.github.io/
@@ -100,6 +100,7 @@
 - 印の見方の見本は、その町のその層に実際にあるもの（線・印）から作る。両国で、線の無い層に線の見本が出た（2026-12-25）
 - 江戸切絵図は国立国会図書館デジタルコレクションの画像（権利の表示が PDM のもの）を読む。絵は画面にもリポジトリにも置かず、字を読んで描き直す。1 枚を 1 つの式で当てず、今も続く道を基準にその間を割り振り、今も残る場所（公園・庭園）が区画の中に入るかを検査する。名前は絵図の字のまま（官職名）、読みに自信の無い区画は、名前に「？」と「読みは確かでない」を付け、どの字が確かでないかを説明に書いて出す（オーナー指示）。読んだ表は `docs/design/history_town.md` の 10 章（2026-12-25）
 - 小説の舞台の図は、史実の図と分ける（`?town=iwane`）。架空の場所は印の形・色・字を変え、名前に「（小説の中の場所・目安）」、説明に「架空」と書く。本の付録の地図は絵を写さず・置かず、設定（どの町・どの橋のそばか）だけを読んで、別の資料（空中写真・切絵図）から自分で置く。オーナーが見せてくれた写真はリポジトリに入れない。付録と Wikipedia が合わない所は両方書く（2026-12-25）
+- 小説の図に場所を足して、開いたときの範囲に収まらなくなるときは、範囲を広げず、図を分ける（磐音の神田 `?town=iwane_kanda`）。広げると名前の札が重なる。よその人が載せた地図の画像は、設定を読むだけにして、アドレスを出どころに書かない（2026-12-25）
 - 埋められた堀は、国土地理院の 1945〜1950年の空中写真（`ort_USA10`）に写っていることがある（六間堀）。線はそこからなぞり、橋の名前の当てはめは目安と書く（2026-12-25）
 - 地図を開いたときの範囲は、説明の箱（左下）を開いた状態でも、主役の印が箱の下に隠れないかを画面写真とテストで見る。名前の札が印にかぶるときは、線を分けて札の場所を変える（磐音の図。2026-12-25）
 - 城下町の図の背景は今の地図と今の写真だけ（オーナー指示。昔の写真は外した）。昔の図は左上でまとめて出し入れでき、濃さを変えられる。重ねるものを足したら、消したとき・薄くしたときにも一緒に消える・薄くなるか（Leaflet の入れ物に付けている）を見る（2026-12-25）
