@@ -22,6 +22,7 @@
     // 面の層。城の範囲（破線の青）と分けるため、線は実線にして色も変える
     // 一帯（広い面）は点線。名前は地図に出したままにする
     buke1694: { area: { color: '#1E5E3A', weight: 3, dashArray: '2 7', fillColor: '#6BBF8A', fillOpacity: 0.22 }, on: { weight: 5, color: '#B8001F', dashArray: '2 7' }, zone: true, sw: '<span class="sw-zone"></span>' },
+    moat: { area: { color: '#1F6FA8', weight: 1.5, fillColor: '#4FA3D9', fillOpacity: 0.6 }, sw: '<span class="sw-moat"></span>' },
     lot1873: { area: { color: '#8A4B00', weight: 1.5, fillColor: '#F2A93B', fillOpacity: 0.5 }, sw: '<span class="sw-lot"></span>' },
     samurai1694: { area: { color: '#1E5E3A', weight: 1.5, fillColor: '#4FA873', fillOpacity: 0.45 }, sw: '<span class="sw-lot sw-sam"></span>' },
     bank: { color: '#8B5A2B', weight: 5, opacity: 0.9 },
@@ -96,7 +97,7 @@
           // 区画は小さいので名前を出したままにしない。指を合わせたとき・選んだときに分かるようにする
           if (STYLE[f.layer].zone) {
             layer.bindTooltip(esc(f.name.split('：')[0]), { permanent: true, direction: 'center', offset: f.shift || [0, 0], className: 'tl tl-zone', interactive: true });
-            state.labels.push({ layer: layer, zoom: LABEL_ZOOM, f: f });
+            state.labels.push({ layer: layer, zoom: t.label_zoom || LABEL_ZOOM, f: f });
           } else {
             layer.bindTooltip(tip, { sticky: true, className: 'tl' });
           }
@@ -109,14 +110,14 @@
           // 名前は線のどちら側に出すかをデータで決める（並んだ通りの名前が重ならないように）
           const off = { left: [-7, 0], right: [7, 0], top: [0, -6], bottom: [0, 6] }[f.label] || [0, 0];
           layer.bindTooltip(tip, { permanent: true, direction: f.label || 'center', offset: off, className: 'tl ' + s.label, interactive: true });
-          state.labels.push({ layer: layer, zoom: LABEL_ZOOM, f: f });
+          state.labels.push({ layer: layer, zoom: t.label_zoom || LABEL_ZOOM, f: f });
         }
       } else {
         layer = L.marker(f.at, { icon: icon(f, false), title: f.name, alt: f.name, keyboard: true });
         const left = f.label === 'left';
         const sh = f.shift || [0, 0];
         layer.bindTooltip(tip, { permanent: true, direction: left ? 'left' : 'right', offset: [(left ? -14 : 14) + sh[0], sh[1]], className: 'tl' });
-        state.labels.push({ layer: layer, zoom: POINT_ZOOM, f: f });
+        state.labels.push({ layer: layer, zoom: t.point_zoom || POINT_ZOOM, f: f });
         state.marks[f.id] = layer;
       }
       layer.on('click', (e) => { L.DomEvent.stopPropagation(e); show(f); });
@@ -163,10 +164,19 @@
     $('map').classList.remove('bg-osm', 'bg-photo');
     $('map').classList.add(b.cls);
     document.querySelectorAll('#bg button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.bg === id)));
+    townLinks();
     const q = new URLSearchParams(location.search);
     if (id === 'now') q.delete('bg'); else q.set('bg', id);
     const s = q.toString();
     try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '')); } catch (e) { /* file:// では書けないことがある */ }
+  }
+
+  // 町の切り替え。アドレスの town を替えて開き直す（背景の選びは引き継ぐ）
+  function townLinks() {
+    const all = window.HISTORY_TOWNS, t = state.town;
+    $('towns').innerHTML = all.map((x) =>
+      '<a href="?town=' + encodeURIComponent(x.id) + (state.bg !== 'now' ? '&bg=' + state.bg : '') + '"' + (x.id === t.id ? ' aria-current="page"' : '') + '>' + esc(x.name) + '</a>').join('');
+    $('towns').hidden = all.length < 2;
   }
 
   function swatch(l, t) {
@@ -182,6 +192,8 @@
 
   function panel(t) {
     document.title = t.title + '｜城下町の図（試作）';
+    // 町の切り替え。アドレスの town を替えて開き直す（背景の選びは引き継ぐ）
+    townLinks();
     $('era').textContent = t.era;
     $('title').textContent = t.title;
     $('intro').textContent = t.intro;
@@ -211,6 +223,8 @@
     // 上の背景の切り替え・右の印の見方に、印が隠れないように空ける
     const narrow = window.matchMedia('(max-width: 760px)').matches;
     map.fitBounds(box, { animate: false, paddingTopLeft: [10, 52], paddingBottomRight: [narrow ? 10 : 150, 10] });
+    // せまい画面で全体を入れると印が重なる町（江戸）は、通りの名前が出る縮尺まで寄って開く
+    if (t.label_zoom && map.getZoom() < t.label_zoom) map.setView(box.getCenter(), t.label_zoom, { animate: false });
     setBg(state.bg);
     draw(t);
     map.on('zoomend', labels);

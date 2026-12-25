@@ -33,6 +33,8 @@ TILES = re.compile(r"https://(tile\.openstreetmap\.org|cyberjapandata\.gsi\.go\.
 BLANK_TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4eO8aAAU5ApbVcqvQAAAAAElFTkSuQmCC")
 SRC = json.loads((ROOT / "tools" / "history_towns.json").read_text(encoding="utf-8"))
 KAWAGOE = SRC["towns"][0]
+EDO = next(t for t in SRC["towns"] if t["id"] == "edo")
+EPTS = [f for f in EDO["features"] if f["type"] == "point"]
 POINTS = [f for f in KAWAGOE["features"] if f["type"] == "point"]
 LOTS = [f for f in KAWAGOE["features"] if f["layer"] == "lot1873"]
 BUKE = [f for f in KAWAGOE["features"] if f["layer"] == "samurai1694"]
@@ -103,7 +105,7 @@ def broken(change):
 def data_checks():
     print("== D データと道具")
     towns = bt.check(copy.deepcopy(SRC))
-    check("D1 もとのデータが検査を通る", len(towns) == 1 and towns[0]["id"] == "kawagoe")
+    check("D1 もとのデータが検査を通る（川越・江戸）", [t["id"] for t in towns] == ["kawagoe", "edo"])
     js = (ROOT / "history" / "town" / "towns.js").read_text(encoding="utf-8")
     body = json.loads(js[js.index("window.HISTORY_TOWNS = ") + len("window.HISTORY_TOWNS = "):].rstrip().rstrip(";"))
     check("D2 towns.js がもとのデータと同じ（作り直し忘れがない）", body == towns)
@@ -171,6 +173,18 @@ def data_checks():
     check("D39 一帯は町人の町の通りにかからない", not hit, str(hit))
     check("D40 一帯が 2 点だけ", broken(lambda by: by["zone_n"].update(ring=by["zone_n"]["ring"][:2])))
     check("D41 一帯の名前から（目安）を消すと止まる", broken(lambda by: by["zone_s"].update(name="武家屋敷の一帯", text="元禄の図。")))
+    print("== D 江戸")
+    ef = EDO["features"]
+    check("D42 江戸：堀・門・屋敷・街道・寺社がそろっている", {l["id"] for l in EDO["layers"]} == {"moat", "gate", "samurai", "town", "temple"} and len(ef) == 67, str(len(ef)))
+    check("D43 江戸：場所の出どころは OpenStreetMap の点・面か Wikipedia の記事", all(re.match(r"https://www\.openstreetmap\.org/(node|way|relation)/\d+$|https://ja\.wikipedia\.org/wiki/\S+$", f["src"]["url"]) for f in ef))
+    moats = [f for f in ef if f["layer"] == "moat"]
+    check("D44 江戸：堀は 18、どれも皇居のまわり（外堀は北西）にあり、広さが 0 でない", len(moats) == 18 and all(35.67 < p[0] < 35.705 and 139.73 < p[1] < 139.765 for f in moats for p in f["ring"]) and min(area_m2(f["ring"]) for f in moats) > 500,
+          f"{len(moats)}・最小 {round(min(area_m2(f['ring']) for f in moats))} ㎡")
+    nb = next(f for f in ef if f["id"] == "t_nihonbashi")["at"]
+    tk, nk = (next(f for f in ef if f["id"] == i)["path"] for i in ("t_tokaido", "t_nakasendo"))
+    check("D45 江戸：東海道は日本橋から南へ、中山道は日本橋から北へのびる", tk[-1] == nb and nk[0] == nb and tk[0][0] < nb[0] < nk[-1][0] and all(a[0] < b[0] for a, b in zip(tk, tk[1:])) and all(a[0] < b[0] for a, b in zip(nk, nk[1:])))
+    check("D46 江戸：目安のものは無い（今ある物の場所だけ）", not any(f.get("approx") for f in ef))
+    check("D47 町ごとの縮尺が 12〜19 の外だと止まる", broken(lambda t: t.update(label_zoom=30)))
     check("D21 町が 1 つも無い", broken(lambda t: None) is None and _empty())
 
 
@@ -337,9 +351,70 @@ def lot_checks(browser):
     page.context.close()
 
 
+def edo_checks(browser):
+    print("== T 町の切り替えと江戸")
+    page = open_page(browser)
+    links = page.evaluate("[...document.querySelectorAll('#towns a')].map(a => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])")
+    check("T1 川越の画面に町の切り替え（川越・江戸）があり、川越が選ばれている", page.locator("#towns").is_visible() and links == [["川越", "?town=kawagoe", "page"], ["江戸", "?town=edo", None]], str(links))
+    page.click('#towns a[href="?town=edo"]')
+    page.wait_for_timeout(1200)
+    check("T2 江戸を押すと江戸の図が開く", page.evaluate("__townApi.town()") == "edo" and page.text_content("#title") == EDO["title"] and page.get_attribute('#towns a[aria-current="page"]', "href") == "?town=edo"
+          and page.locator("#mapmsg").is_hidden())
+    check("T3 印の見方が江戸の層（5 行）になる", page.locator("#legend button").count() == 5 and "今も水のある堀" in page.text_content("#legend"))
+    check("T4 印の数がデータと同じ・堀が 18 描かれる", page.locator("#map .tm").count() == len(EPTS)
+          and page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '#4FA3D9').length") == 18)
+    check("T5 開いたときの縮尺は 14", page.evaluate("__townApi.zoom()") == 14)
+    (s, w), (n, e) = EDO["view"]
+    core = [f for f in EPTS if s <= f["at"][0] <= n and w <= f["at"][1] <= e]
+    px = page.evaluate("ids => ids.map(i => __townApi.px(i))", [f["id"] for f in core])
+    box = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
+    check("T6 開いたとき、範囲の中の印が全部、地図の中にある", all(0 <= x <= box[0] and 0 <= y <= box[1] for x, y in px))
+    near = [(a["name"], b["name"]) for i, (a, pa) in enumerate(zip(core, px)) for b, pb in list(zip(core, px))[i + 1:] if abs(pa[0] - pb[0]) < 14 and abs(pa[1] - pb[1]) < 14]
+    check("T7 開いたときの縮尺で、印どうしが半分以上重ならない", not near, str(near))
+    lg = page.evaluate("(() => { const r = document.getElementById('legendbox').getBoundingClientRect(), b = document.getElementById('bg').getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect(); return [r.left - m.left, r.bottom - m.top, b.right - m.left, b.bottom - m.top]; })()")
+    hid = [f["name"] for f, (x, y) in zip(core, px) if (x > lg[0] - 12 and y < lg[1] + 12) or (x < lg[2] + 12 and y < lg[3] + 12)]
+    check("T8 印が、印の見方・背景の切り替えの下に隠れない", not hid, str(hid))
+    shown = page.evaluate("__townApi.labelsShown()")
+    check("T9 開いたときに街道の名前が出て、印の名前は出ない", "t_tokaido" in shown and "t_nakasendo" in shown and "g_ote" not in shown)
+    page.evaluate("void __townApi.focus('g_ote', 16)")
+    page.wait_for_timeout(500)
+    check("T10 拡大（16）すると印の名前も出る", "g_ote" in page.evaluate("__townApi.labelsShown()"))
+    page.locator('#map .leaflet-marker-icon[title="大手門"]').click()
+    f = next(x for x in EPTS if x["id"] == "g_ote")
+    check("T11 門を押すと説明と出どころ（OpenStreetMap）が出て、目安の札は出ない", page.text_content("#d-name") == "大手門" and page.text_content("#d-text") == f["text"] and "openstreetmap.org/way/" in page.get_attribute("#d-src", "href")
+          and page.locator("#d-approx").is_hidden())
+    page.evaluate("__townApi.open('moat_5415355')")
+    check("T12 堀を選ぶと名前が出て、枠が赤くなる", page.text_content("#d-name") == "桜田濠" and page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('stroke') === '#B8001F').length") == 1)
+    page.click('#legend button[data-layer="moat"]')
+    check("T13 堀の層を消すと 18 が消え、説明も閉じる", page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '#4FA3D9').length") == 0 and page.locator("#detail").is_hidden())
+    page.click('#bg button[data-bg="1960"]')
+    page.wait_for_timeout(300)
+    check("T14 背景を替えると、町の切り替えの行き先にも背景が引き継がれる", page.evaluate("__townApi.bg()") == "1960" and page.get_attribute('#towns a:not([aria-current])', "href") == "?town=kawagoe&bg=1960")
+    check("T15 画面の誤りが出ていない", not page.errors, "; ".join(page.errors[:3]))
+    page.context.close()
+
+    page = open_page(browser, "?town=edo&bg=1970")
+    check("T16 アドレスで江戸と背景を一度に選べる", page.evaluate("__townApi.town()") == "edo" and page.evaluate("__townApi.bg()") == "1970" and page.get_attribute('#towns a:not([aria-current])', "href") == "?town=kawagoe&bg=1970")
+    page.context.close()
+
+    page = open_page(browser, "?town=edo", viewport=(390, 844))
+    check("T17 スマホ：横にはみ出さず、町の切り替えが指で押せる大きさ（36px 以上）", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+          and page.evaluate("Math.min(...[...document.querySelectorAll('#towns a')].map(b => b.getBoundingClientRect().height))") >= 36 and not page.errors)
+    mp = page.evaluate("ids => ids.map(i => __townApi.px(i))", [f["id"] for f in EPTS])
+    mb = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
+    vis = [(f, q) for f, q in zip(EPTS, mp) if 0 <= q[0] <= mb[0] and 0 <= q[1] <= mb[1]]
+    mnear = [(a["name"], b["name"]) for i, (a, pa) in enumerate(vis) for b, pb in vis[i + 1:] if abs(pa[0] - pb[0]) < 14 and abs(pa[1] - pb[1]) < 14]
+    check("T17b スマホ：縮尺 14 で開き、見えている印が重ならない", page.evaluate("__townApi.zoom()") == 14 and len(vis) >= 15 and not mnear, f"{len(vis)} 個 {mnear}")
+    page.context.close()
+
+    page = open_page(browser, init="(() => { let v; Object.defineProperty(window, 'HISTORY_TOWNS', { get() { return v; }, set(x) { v = x.slice(0, 1); } }); })();")
+    check("T18 町が 1 つだけのときは、町の切り替えを出さない", page.locator("#towns").is_hidden() and page.evaluate("__townApi.town()") == "kawagoe")
+    page.context.close()
+
+
 def abnormal_checks(browser):
     print("== E 異常系")
-    page = open_page(browser, "?town=edo")
+    page = open_page(browser, "?town=nai")
     check("E1 無い町を頼むと、お知らせを出して川越を開く", page.locator("#mapmsg").is_visible() and "まだありません" in page.text_content("#mapmsg") and page.evaluate("__townApi.town()") == "kawagoe")
     page.context.close()
 
@@ -467,6 +542,21 @@ def shots(browser):
     page.evaluate("__townApi.open('zone_n')")
     shot(page, "11_buke_zone_north")
     page.context.close()
+    page = open_page(browser, "?town=edo", real_tiles=True)
+    shot(page, "12_edo_top")
+    page.evaluate("void __townApi.focus('g_ote', 16)")
+    page.wait_for_timeout(4000)
+    page.evaluate("__townApi.open('g_tenshu')")
+    shot(page, "13_edo_castle")
+    page.click("#d-close")
+    page.evaluate("void __townApi.focus('t_nihonbashi', 16)")
+    page.wait_for_timeout(4000)
+    page.evaluate("__townApi.open('t_nihonbashi')")
+    shot(page, "14_edo_nihonbashi")
+    page.context.close()
+    page = open_page(browser, "?town=edo", real_tiles=True, viewport=(390, 844))
+    shot(page, "15_edo_mobile")
+    page.context.close()
     page = open_page(browser, real_tiles=True, viewport=(390, 844))
     page.evaluate("void __townApi.focus('lot_e06', 18)")
     page.wait_for_timeout(4000)
@@ -482,6 +572,7 @@ def main():
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page_checks(browser)
+        edo_checks(browser)
         abnormal_checks(browser)
         mobile_checks(browser)
         shots(browser)
