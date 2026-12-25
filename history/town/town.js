@@ -29,7 +29,7 @@
     town: { color: '#E07B00', weight: 9, opacity: 0.72, label: 'tl-street' },
     monzen: { color: '#7A4FB5', weight: 7, opacity: 0.75, label: 'tl-monzen', dash: '2 11' },
   };
-  const ICON = { gate: 'tm-gate', samurai: 'tm-samurai', town: 'tm-town' };
+  const ICON = { gate: 'tm-gate', samurai: 'tm-samurai', town: 'tm-town', shop: 'tm-shop' };
   const LABEL_ZOOM = 15;   // 通りの名前を出す縮尺
   const POINT_ZOOM = 17;   // 印の名前を出す縮尺
 
@@ -182,10 +182,12 @@
   function swatch(l, t) {
     const s = STYLE[l.id];
     if (s && s.sw) return s.sw;
-    if (s) return '<span class="sw-line" style="border-top-color:' + s.color + (s.dash ? ';border-top-style:dotted' : '') + '"></span>';
-    // 印の層は、その層の印を字の種類ごとに 1 つずつ（寺と社など）
+    // 線のある層は線、印のある層は印を字の種類ごとに 1 つずつ（寺と社など）。両方あれば両方
+    const mine = t.features.filter((f) => f.layer === l.id);
+    const line = s && mine.some((f) => f.type !== 'point')
+      ? '<span class="sw-line" style="border-top-color:' + s.color + (s.dash ? ';border-top-style:dotted' : '') + '"></span>' : '';
     const seen = {};
-    return t.features.filter((f) => f.layer === l.id && f.type === 'point').filter((f) => {
+    return line + mine.filter((f) => f.type === 'point').filter((f) => {
       const c = iconClass(f); if (seen[c]) return false; seen[c] = true; return true;
     }).map((f) => '<span class="tm ' + iconClass(f) + '" style="width:20px;height:20px;font-size:11px"><span>' + esc(f.mark) + '</span></span>').join('');
   }

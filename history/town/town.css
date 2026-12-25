@@ -26,6 +26,7 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 #legend button[aria-pressed="false"] .sw { opacity: .3; }
 .sw { flex: none; width: 30px; height: 22px; display: flex; align-items: center; justify-content: center; }
 .sw-line { width: 30px; height: 0; border-top: 6px solid; border-radius: 3px; }
+.sw-line + .tm { margin-left: 5px; }
 .sw-lot { width: 28px; height: 18px; border: 1.5px solid #8A4B00; background: linear-gradient(90deg, rgba(242,169,59,.75) 0 31%, #8A4B00 31% 35%, rgba(242,169,59,.75) 35% 65%, #8A4B00 65% 69%, rgba(242,169,59,.75) 69%); }
 .sw-lot.sw-sam { border-color: #1E5E3A; background: linear-gradient(180deg, rgba(79,168,115,.7) 0 46%, #1E5E3A 46% 54%, rgba(79,168,115,.7) 54%); }
 .sw-zone { width: 28px; height: 18px; border: 3px dotted #1E5E3A; background: rgba(79,168,115,.25); }
@@ -58,6 +59,8 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 .tm-samurai { background: #2E7D4F; border-radius: 3px; transform: rotate(45deg); }
 .tm-samurai span { transform: rotate(-45deg); }
 .tm-town { background: #FFB21A; color: #3a2400; border-color: #3a2400; border-radius: 50%; }
+/* 店：のれんの形（上が丸い）と朱色で、ほかの印と分ける */
+.tm-shop { background: #C2401C; border-radius: 12px 12px 2px 2px; }
 .tm.on { outline: 3px solid #FFD34D; outline-offset: 1px; }
 .leaflet-tooltip.tl { background: rgba(255,255,255,.92); border: 0; box-shadow: 0 0 3px rgba(0,0,0,.4); padding: 1px 6px; font-size: 12.5px; font-weight: 700; color: #22262b; }
 .leaflet-tooltip.tl::before { display: none; }

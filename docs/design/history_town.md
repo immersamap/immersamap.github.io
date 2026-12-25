@@ -168,3 +168,48 @@ flowchart LR
 
 - 店の名前など関係ないもの（「〜門」という店など）は、一覧を見て外した。
 - 問い合わせ先（Overpass）は混むと 502・504 を返す。8 秒あけて別の配信元でやり直し、それでも駄目な町は入れない（萩）。
+
+## 9. 日本橋・両国のデータ（2026-12-25）
+
+場所は OpenStreetMap の点・面の中心。説明の文は、文ごとに「記事の本文にこの言い回しがある」ことを機械で照らしてから入れた（合わない文が 1 つでもあれば書き込まない）。
+
+### 日本橋
+
+| 名前 | 層 | 場所の出どころ |
+|---|---|---|
+| 日本橋 | 街道と町の場所 | Wikipedia |
+| 日本橋魚河岸跡 | 街道と町の場所 | https://www.openstreetmap.org/node/6483314739 |
+| 三浦按針の屋敷跡 | 屋敷のあと | https://www.openstreetmap.org/node/7361700115 |
+| 伝馬町牢屋敷跡 | 街道と町の場所 | https://www.openstreetmap.org/node/4624547162 |
+| 玄冶店跡 | 街道と町の場所 | https://www.openstreetmap.org/node/12350960797 |
+| 三越（越後屋） | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/relation/7872611 |
+| にんべん | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/7647026420 |
+| 山本山 | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/3505153907 |
+| 山本海苔店 | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/1367460938 |
+| 千疋屋総本店 | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/2800403118 |
+| 榮太樓總本鋪 | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/7649903005 |
+| 黒江屋 | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/7649911636 |
+| 伊場仙 | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/7647055635 |
+| 小津和紙 | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/4624595252 |
+| 神茂 | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/7646873293 |
+| 竺仙 | 江戸時代に始まり今も続く店（今の場所） | https://www.openstreetmap.org/node/7527680485 |
+
+### 両国
+
+| 名前 | 層 | 場所の出どころ |
+|---|---|---|
+| 両国橋 | 橋と町の場所 | https://www.openstreetmap.org/way/156938650 |
+| 柳橋 | 橋と町の場所 | https://www.openstreetmap.org/way/43100780 |
+| 新大橋 | 橋と町の場所 | https://www.openstreetmap.org/way/54786435 |
+| 浅草御蔵跡（首尾の松） | 橋と町の場所 | https://www.openstreetmap.org/node/2266792362 |
+| 天文台跡 | 橋と町の場所 | https://www.openstreetmap.org/node/5011821257 |
+| 回向院 | 寺 | https://www.openstreetmap.org/node/1790729912 |
+| 吉良邸跡 | 屋敷のあと・人にゆかりの場所 | https://www.openstreetmap.org/node/2812940415 |
+| 勝海舟の生まれた所 | 屋敷のあと・人にゆかりの場所 | https://www.openstreetmap.org/node/2812940412 |
+| 津軽家（弘前藩）の上屋敷跡 | 屋敷のあと・人にゆかりの場所 | https://www.openstreetmap.org/node/9443670132 |
+| 小林一茶の住んだ所 | 屋敷のあと・人にゆかりの場所 | https://www.openstreetmap.org/node/6241479281 |
+| 長谷川平蔵・遠山金四郎の屋敷跡 | 屋敷のあと・人にゆかりの場所 | https://www.openstreetmap.org/node/11781522029 |
+| 芭蕉庵の史跡 | 屋敷のあと・人にゆかりの場所 | https://www.openstreetmap.org/node/3387046404 |
+
+- 葛飾北斎の生誕地の案内は津軽家上屋敷跡の案内と約 25m で、縮尺 15 では重なるので、1 つの印にまとめて説明に書いた。ねずみ小僧の墓は回向院の説明に入れた。
+- OpenStreetMap の「市村座跡」は明治に移ったあとの場所（下谷二長町）なので入れていない。
