@@ -56,6 +56,18 @@ def check(data):
         box = t.get("view")
         if not (isinstance(box, list) and len(box) == 2 and box[0][0] < box[1][0] and box[0][1] < box[1][1]):
             fail(f"{tid}: view は [[南, 西], [北, 東]]")
+        # 広い図は、範囲（areas）ごとに地図を合わせられる。最初の範囲が開いたときの範囲
+        aids = set()
+        for a in t.get("areas") or []:
+            ab = a.get("view")
+            if not a.get("id") or not str(a["id"]).isascii() or a["id"] in aids or not a.get("name"):
+                fail(f"{tid}: areas の id・name が無いか重なっている")
+            aids.add(a["id"])
+            if not (isinstance(ab, list) and len(ab) == 2 and ab[0][0] < ab[1][0] and ab[0][1] < ab[1][1]):
+                fail(f"{tid}: areas の view は [[南, 西], [北, 東]]")
+        # 座標の見張りは、範囲をぜんぶ合わせた広さで見る
+        for a in t.get("areas") or []:
+            box = [[min(box[0][0], a["view"][0][0]), min(box[0][1], a["view"][0][1])], [max(box[1][0], a["view"][1][0]), max(box[1][1], a["view"][1][1])]]
         for k in ("label_zoom", "point_zoom"):
             if t.get(k) is not None and not (isinstance(t[k], int) and 12 <= t[k] <= 19):
                 fail(f"{tid}: {k} は 12〜19 の整数")

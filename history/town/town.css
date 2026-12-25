@@ -94,3 +94,9 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
   #detail { left: 8px; bottom: 26px; width: calc(100% - 66px); }
   #d-text { font-size: 14px; line-height: 1.65; }
 }
+
+/* 広い図の中の範囲へ地図を動かすボタン */
+#areas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 13px; color: #5a5348; }
+#areas span { margin-right: 2px; }
+#areas button { padding: 6px 12px; min-height: 36px; border: 1px solid #b0457a; border-radius: 16px; background: #fff; color: #7a1f4f; font-size: 14px; cursor: pointer; }
+#areas button[aria-pressed="true"] { background: #b0457a; color: #fff; font-weight: 700; }

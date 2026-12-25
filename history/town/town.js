@@ -44,7 +44,10 @@
     const all = window.HISTORY_TOWNS;
     if (!Array.isArray(all) || !all.length) return null;
     const q = new URLSearchParams(location.search);
-    const want = q.get('town');
+    let want = q.get('town');
+    state.area = q.get('area');
+    // 前に分けていた「磐音の神田」のアドレスは、1 つにまとめた図の神田の範囲を開く
+    if (want === 'iwane_kanda') { want = 'iwane'; state.area = 'kanda'; }
     const hit = all.find((t) => t.id === want);
     if (want && !hit) state.unknown = true;
     const bg = q.get('bg');
@@ -260,6 +263,13 @@
     $('era').textContent = t.era;
     $('title').textContent = t.title;
     $('intro').textContent = t.intro;
+    // 広い図は、範囲ごとに地図を合わせるボタンを出す（図は 1 つのまま）
+    const ar = $('areas');
+    if (ar && t.areas && t.areas.length) {
+      ar.innerHTML = '<span>場所へ動かす</span>' + t.areas.map((a) => '<button type="button" data-area="' + esc(a.id) + '" aria-pressed="false">' + esc(a.name) + '</button>').join('');
+      ar.hidden = false;
+      ar.addEventListener('click', (e) => { const b = e.target.closest('button[data-area]'); if (b) goArea(b.dataset.area); });
+    }
     $('aboutlist').innerHTML = t.about.map((a) => '<li>' + esc(a) + '</li>').join('');
     $('sources').innerHTML = t.sources.map((s) => '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a></li>').join('');
     $('legend').innerHTML = t.layers.map((l) =>
@@ -275,6 +285,24 @@
     $('d-close').addEventListener('click', hide);
   }
 
+  // 範囲（areas）に地図を合わせる。上の背景の切り替え・右の印の見方に、印が隠れないように空ける
+  function fitTo(view) {
+    const t = state.town, box = L.latLngBounds(view);
+    const narrow = window.matchMedia('(max-width: 760px)').matches;
+    map.fitBounds(box, { animate: false, paddingTopLeft: [10, 52], paddingBottomRight: [narrow ? 10 : 150, 10] });
+    // せまい画面で全体を入れると印が重なる町（江戸）は、通りの名前が出る縮尺まで寄って開く
+    if (t.label_zoom && map.getZoom() < t.label_zoom) map.setView(box.getCenter(), t.label_zoom, { animate: false });
+  }
+  function goArea(id) {
+    const a = (state.town.areas || []).find((x) => x.id === id);
+    if (!a || !map) return false;
+    hide();
+    fitTo(a.view);
+    state.area = a.id;
+    document.querySelectorAll('#areas button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === a.id)));
+    return true;
+  }
+
   function start() {
     const t = pick();
     if (!t) { say('図のデータを読み込めませんでした。少しおいて、もう一度開いてください。'); return; }
@@ -288,11 +316,9 @@
     map = L.map('map', { zoomControl: false, minZoom: 13, maxZoom: 19, maxBounds: all.pad(0.5), maxBoundsViscosity: 0.8 });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
-    // 上の背景の切り替え・右の印の見方に、印が隠れないように空ける
-    const narrow = window.matchMedia('(max-width: 760px)').matches;
-    map.fitBounds(box, { animate: false, paddingTopLeft: [10, 52], paddingBottomRight: [narrow ? 10 : 150, 10] });
-    // せまい画面で全体を入れると印が重なる町（江戸）は、通りの名前が出る縮尺まで寄って開く
-    if (t.label_zoom && map.getZoom() < t.label_zoom) map.setView(box.getCenter(), t.label_zoom, { animate: false });
+    const first = (t.areas || []).find((a) => a.id === state.area) || (t.areas || [])[0];
+    fitTo(first ? first.view : box);
+    if (first) { state.area = first.id; document.querySelectorAll('#areas button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === first.id))); }
     setBg(state.bg);
     draw(t);
     map.on('zoomend', labels);
@@ -300,6 +326,8 @@
     if (state.unknown) say('その町の図はまだありません。' + t.name + 'を出しています。');
     window.__townApi = {
       town: () => t.id,
+      area: () => state.area || null,
+      goArea: goArea,
       bg: () => state.bg,
       setBg: setBg,
       overlay: () => [state.shown, state.op],
