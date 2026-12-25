@@ -1,0 +1,215 @@
+// 城下町の図（試作）。今の地図の上に、資料から描き直した城・町・寺社を出す。
+// データは towns.js（tools/build_history_towns.py が作る）。仕様 docs/spec/history_town.md
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const say = (text) => { const m = $('mapmsg'); m.textContent = text; m.hidden = !text; };
+
+  // 背景。今の地図は OpenStreetMap、写真は国土地理院
+  const GSI = '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>';
+  const BGS = [
+    { id: 'now', name: '今の地図', cls: 'bg-osm', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19,
+      att: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' },
+    { id: '1960', name: '1960年代の写真', cls: 'bg-photo', url: 'https://cyberjapandata.gsi.go.jp/xyz/ort_old10/{z}/{x}/{y}.png', max: 17, att: GSI + '（1961〜1969年の空中写真）' },
+    { id: '1970', name: '1970年代の写真', cls: 'bg-photo', url: 'https://cyberjapandata.gsi.go.jp/xyz/gazo1/{z}/{x}/{y}.jpg', max: 17, att: GSI + '（1974〜1978年の空中写真）' },
+    { id: 'photo', name: '今の写真', cls: 'bg-photo', url: 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', max: 18, att: GSI + '（今の空中写真）' },
+  ];
+  // 層ごとの見た目。種類は「形・色・字」の 2 つ以上で分ける
+  const STYLE = {
+    castle: { sw: '<span class="sw-area"></span>' },
+    bank: { color: '#8B5A2B', weight: 5, opacity: 0.9 },
+    town: { color: '#E07B00', weight: 9, opacity: 0.72, label: 'tl-street' },
+    monzen: { color: '#7A4FB5', weight: 7, opacity: 0.75, label: 'tl-monzen', dash: '2 11' },
+  };
+  const ICON = { gate: 'tm-gate', samurai: 'tm-samurai', town: 'tm-town' };
+  const LABEL_ZOOM = 15;   // 通りの名前を出す縮尺
+  const POINT_ZOOM = 17;   // 印の名前を出す縮尺
+
+  const state = { town: null, bg: 'now', off: {}, groups: {}, labels: [], marks: {}, sel: null, tile: null };
+  let map = null;
+
+  function pick() {
+    const all = window.HISTORY_TOWNS;
+    if (!Array.isArray(all) || !all.length) return null;
+    const q = new URLSearchParams(location.search);
+    const want = q.get('town');
+    const hit = all.find((t) => t.id === want);
+    if (want && !hit) state.unknown = true;
+    const bg = q.get('bg');
+    if (BGS.some((b) => b.id === bg)) state.bg = bg;
+    return hit || all[0];
+  }
+
+  function iconClass(f) {
+    if (f.layer === 'temple') return f.mark === '社' ? 'tm-shrine' : 'tm-temple';
+    return ICON[f.layer] || 'tm-gate';
+  }
+  function icon(f, on) {
+    // すぐ隣の印と重なる所は、データの shift（px）だけずらす
+    const sh = f.shift || [0, 0];
+    return L.divIcon({ className: '', iconSize: [24, 24], iconAnchor: [12 - sh[0], 12 - sh[1]],
+      html: '<div class="tm ' + iconClass(f) + (on ? ' on' : '') + '" style="width:24px;height:24px"><span>' + esc(f.mark) + '</span></div>' });
+  }
+
+  function show(f) {
+    if (state.sel && state.marks[state.sel.id]) state.marks[state.sel.id].setIcon(icon(state.sel, false));
+    state.sel = f;
+    if (state.marks[f.id]) state.marks[f.id].setIcon(icon(f, true));
+    $('d-name').textContent = f.name;
+    $('d-approx').hidden = !f.approx;
+    $('d-text').textContent = f.text;
+    const a = $('d-src');
+    a.textContent = f.src.name; a.href = f.src.url;
+    $('detail').hidden = false;
+    $('hint').hidden = true;
+  }
+  function hide() {
+    if (state.sel && state.marks[state.sel.id]) state.marks[state.sel.id].setIcon(icon(state.sel, false));
+    state.sel = null;
+    $('detail').hidden = true;
+    $('hint').hidden = false;
+  }
+
+  function draw(t) {
+    t.layers.forEach((l) => { state.groups[l.id] = L.layerGroup(); });
+    t.features.forEach((f) => {
+      const g = state.groups[f.layer];
+      let layer;
+      const tip = esc(f.name);
+      if (f.type === 'area') {
+        layer = L.polygon(f.ring, { color: '#2F5D8C', weight: 2.5, dashArray: '7 6', fillColor: '#2F5D8C', fillOpacity: 0.13 });
+      } else if (f.type === 'line') {
+        const s = STYLE[f.layer] || STYLE.bank;
+        layer = L.polyline(f.path, { color: s.color, weight: s.weight, opacity: s.opacity, lineCap: 'round', dashArray: s.dash || null });
+        if (s.label) {
+          // 名前は線のどちら側に出すかをデータで決める（並んだ通りの名前が重ならないように）
+          const off = { left: [-7, 0], right: [7, 0], top: [0, -6], bottom: [0, 6] }[f.label] || [0, 0];
+          layer.bindTooltip(tip, { permanent: true, direction: f.label || 'center', offset: off, className: 'tl ' + s.label, interactive: true });
+          state.labels.push({ layer: layer, zoom: LABEL_ZOOM, f: f });
+        }
+      } else {
+        layer = L.marker(f.at, { icon: icon(f, false), title: f.name, alt: f.name, keyboard: true });
+        const left = f.label === 'left';
+        const sh = f.shift || [0, 0];
+        layer.bindTooltip(tip, { permanent: true, direction: left ? 'left' : 'right', offset: [(left ? -14 : 14) + sh[0], sh[1]], className: 'tl' });
+        state.labels.push({ layer: layer, zoom: POINT_ZOOM, f: f });
+        state.marks[f.id] = layer;
+      }
+      layer.on('click', (e) => { L.DomEvent.stopPropagation(e); show(f); });
+      g.addLayer(layer);
+    });
+    // 面 → 線 → 印 の順に重ねる（層の並びのまま足すと、あとの面が印を隠す）
+    t.layers.forEach((l) => { if (!state.off[l.id]) state.groups[l.id].addTo(map); });
+    labels();
+  }
+
+  function labels() {
+    const z = map.getZoom();
+    state.labels.forEach((x) => {
+      const tt = x.layer.getTooltip();
+      if (!tt) return;
+      const want = z >= x.zoom && map.hasLayer(x.layer);
+      if (want && !map.hasLayer(tt)) x.layer.openTooltip();
+      if (!want && map.hasLayer(tt)) x.layer.closeTooltip();
+    });
+  }
+
+  function toggle(id) {
+    const g = state.groups[id];
+    if (!g) return;
+    state.off[id] = !state.off[id];
+    if (state.off[id]) {
+      if (state.sel && state.sel.layer === id) hide();
+      map.removeLayer(g);
+    } else {
+      g.addTo(map);
+    }
+    const b = document.querySelector('#legend button[data-layer="' + id + '"]');
+    if (b) b.setAttribute('aria-pressed', String(!state.off[id]));
+    labels();
+  }
+
+  function setBg(id) {
+    const b = BGS.find((x) => x.id === id);
+    if (!b) return;
+    state.bg = id;
+    if (state.tile) map.removeLayer(state.tile);
+    state.tile = L.tileLayer(b.url, { maxNativeZoom: b.max, maxZoom: 19, minZoom: 13, attribution: b.att }).addTo(map);
+    state.tile.bringToBack();
+    $('map').classList.remove('bg-osm', 'bg-photo');
+    $('map').classList.add(b.cls);
+    document.querySelectorAll('#bg button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.bg === id)));
+    const q = new URLSearchParams(location.search);
+    if (id === 'now') q.delete('bg'); else q.set('bg', id);
+    const s = q.toString();
+    try { history.replaceState(null, '', location.pathname + (s ? '?' + s : '')); } catch (e) { /* file:// では書けないことがある */ }
+  }
+
+  function swatch(l, t) {
+    const s = STYLE[l.id];
+    if (s && s.sw) return s.sw;
+    if (s) return '<span class="sw-line" style="border-top-color:' + s.color + (s.dash ? ';border-top-style:dotted' : '') + '"></span>';
+    // 印の層は、その層の印を字の種類ごとに 1 つずつ（寺と社など）
+    const seen = {};
+    return t.features.filter((f) => f.layer === l.id && f.type === 'point').filter((f) => {
+      const c = iconClass(f); if (seen[c]) return false; seen[c] = true; return true;
+    }).map((f) => '<span class="tm ' + iconClass(f) + '" style="width:20px;height:20px;font-size:11px"><span>' + esc(f.mark) + '</span></span>').join('');
+  }
+
+  function panel(t) {
+    document.title = t.title + '｜城下町の図（試作）';
+    $('era').textContent = t.era;
+    $('title').textContent = t.title;
+    $('intro').textContent = t.intro;
+    $('aboutlist').innerHTML = t.about.map((a) => '<li>' + esc(a) + '</li>').join('');
+    $('sources').innerHTML = t.sources.map((s) => '<li><a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a></li>').join('');
+    $('legend').innerHTML = t.layers.map((l) =>
+      '<li><button type="button" data-layer="' + esc(l.id) + '" aria-pressed="true"><span class="sw">' + swatch(l, t) + '</span>' + esc(l.name) + '</button></li>').join('');
+    $('legend').addEventListener('click', (e) => { const b = e.target.closest('button[data-layer]'); if (b) toggle(b.dataset.layer); });
+    $('bg').innerHTML = BGS.map((b) => '<button type="button" data-bg="' + b.id + '" aria-pressed="false">' + esc(b.name) + '</button>').join('');
+    $('bg').addEventListener('click', (e) => { const b = e.target.closest('button[data-bg]'); if (b) setBg(b.dataset.bg); });
+    $('d-close').addEventListener('click', hide);
+  }
+
+  function start() {
+    const t = pick();
+    if (!t) { say('図のデータを読み込めませんでした。少しおいて、もう一度開いてください。'); return; }
+    state.town = t;
+    panel(t);
+    if (!window.L) { say('地図の部品を読み込めませんでした。通信を確かめて、もう一度開いてください。'); return; }
+    // 開いたときは城と町人の町（view）に合わせる。動かせる範囲は、離れた寺社まで入る広さ
+    const box = L.latLngBounds(t.view);
+    const all = L.latLngBounds(t.view);
+    t.features.forEach((f) => { (f.at ? [f.at] : (f.path || f.ring)).forEach((p) => all.extend(p)); });
+    map = L.map('map', { zoomControl: false, minZoom: 13, maxZoom: 19, maxBounds: all.pad(0.5), maxBoundsViscosity: 0.8 });
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+    // 上の背景の切り替え・右の印の見方に、印が隠れないように空ける
+    const narrow = window.matchMedia('(max-width: 760px)').matches;
+    map.fitBounds(box, { animate: false, paddingTopLeft: [10, 52], paddingBottomRight: [narrow ? 10 : 150, 10] });
+    setBg(state.bg);
+    draw(t);
+    map.on('zoomend', labels);
+    map.on('click', hide);
+    if (state.unknown) say('その町の図はまだありません。' + t.name + 'を出しています。');
+    window.__townApi = {
+      town: () => t.id,
+      bg: () => state.bg,
+      setBg: setBg,
+      toggle: toggle,
+      visible: () => t.layers.reduce((o, l) => { o[l.id] = map.hasLayer(state.groups[l.id]); return o; }, {}),
+      open: (id) => { const f = t.features.find((x) => x.id === id); if (f) show(f); return !!f; },
+      selected: () => (state.sel ? state.sel.id : null),
+      zoom: () => map.getZoom(),
+      setZoom: (z) => { map.setZoom(z, { animate: false }); },
+      center: () => { const c = map.getCenter(); return [c.lat, c.lng]; },
+      px: (id) => { const f = t.features.find((x) => x.id === id); const p = map.latLngToContainerPoint(f.at || (f.path || f.ring)[0]); const s = f.shift || [0, 0]; return [p.x + s[0], p.y + s[1]]; },
+      focus: (id, z) => { const f = t.features.find((x) => x.id === id); map.setView(f.at || (f.path || f.ring)[0], z, { animate: false }); },
+      labelsShown: () => state.labels.filter((x) => map.hasLayer(x.layer.getTooltip())).map((x) => x.f.id),
+    };
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
