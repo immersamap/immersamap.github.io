@@ -34,6 +34,9 @@ BLANK_TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD
 SRC = json.loads((ROOT / "tools" / "history_towns.json").read_text(encoding="utf-8"))
 KAWAGOE = SRC["towns"][0]
 POINTS = [f for f in KAWAGOE["features"] if f["type"] == "point"]
+LOTS = [f for f in KAWAGOE["features"] if f["layer"] == "lot1873"]
+BUKE = [f for f in KAWAGOE["features"] if f["layer"] == "samurai1694"]
+NLAYERS = len(KAWAGOE["layers"])
 
 results = []
 
@@ -79,7 +82,7 @@ def area_m2(ring):
 def broken(change):
     """もとのデータを 1 か所こわして、道具が止まるか（SystemExit）を見る"""
     d = copy.deepcopy(SRC)
-    change(d["towns"][0])
+    change({f["id"]: f for f in d["towns"][0]["features"]} if change.__code__.co_varnames[:1] == ("by",) else d["towns"][0])
     try:
         bt.check(d)
     except SystemExit as e:
@@ -110,16 +113,41 @@ def data_checks():
     check("D9 説明は 200 字まで", max(len(f["text"]) for f in fs) <= 200)
     check("D10 書き出しに < がそのまま入らない", "<" not in js.split("\n", 1)[1])
     print("== D 異常系（こわしたデータで道具が止まる）")
-    check("D11 出どころが無い", broken(lambda t: t["features"][3].pop("src")))
-    check("D12 出どころが http", broken(lambda t: t["features"][3]["src"].update(url="http://example.com/")))
-    check("D13 目安なのに「目安」と書いていない", broken(lambda t: t["features"][0].update(name="城の範囲", text="線。")))
-    check("D14 座標が町の外", broken(lambda t: t["features"][10].update(at=[34.0, 135.0])))
-    check("D15 層が無い", broken(lambda t: t["features"][10].update(layer="nai")))
-    check("D16 説明が長すぎる", broken(lambda t: t["features"][10].update(text="あ" * 201)))
-    check("D17 id が重なる", broken(lambda t: t["features"][11].update(id=t["features"][10]["id"])))
-    check("D18 印の字が決めた字でない", broken(lambda t: t["features"][10].update(mark="<b>")))
-    check("D19 線が 1 点だけ", broken(lambda t: t["features"][1].update(path=[[35.92, 139.49]])))
+    check("D11 出どころが無い", broken(lambda by: by["bank_w_outer"].pop("src")))
+    check("D12 出どころが http", broken(lambda by: by["otemon"]["src"].update(url="http://example.com/")))
+    check("D13 目安なのに「目安」と書いていない", broken(lambda by: by["outline"].update(name="城の範囲", text="線。")))
+    check("D14 座標が町の外", broken(lambda by: by["otemon"].update(at=[34.0, 135.0])))
+    check("D15 層が無い", broken(lambda by: by["otemon"].update(layer="nai")))
+    check("D16 説明が長すぎる", broken(lambda by: by["otemon"].update(text="あ" * 201)))
+    check("D17 id が重なる", broken(lambda by: by["goten"].update(id="otemon")))
+    check("D18 印の字が決めた字でない", broken(lambda by: by["otemon"].update(mark="<b>")))
+    check("D19 線が 1 点だけ", broken(lambda by: by["town_kaji"].update(path=[[35.92, 139.4828]])))
     check("D20 使っていない層がある", broken(lambda t: t["layers"].append({"id": "extra", "name": "余り"})))
+    check("D22 区画が 2 点だけ", broken(lambda by: by["lot_w01"].update(ring=by["lot_w01"]["ring"][:2])))
+    check("D23 区画の座標が町の外", broken(lambda by: by["bk_w1"].update(ring=[[34.0, 135.0], [34.0, 135.001], [34.001, 135.0]])))
+    check("D24 区画が目安なのに「目安」と書いていない", broken(lambda by: by["lot_e01"].update(text="明治 6 年の持ち主。")))
+    print("== D 鍛冶町の地所と武家屋敷の並び")
+    w = [f for f in LOTS if f["id"].startswith("lot_w")]
+    e = [f for f in LOTS if f["id"].startswith("lot_e")]
+    check("D25 鍛冶町の地所は 21（図の「屋敷二十一ヶ所」。西 10・東 11）", len(LOTS) == 21 and len(w) == 10 and len(e) == 11, f"{len(w)} + {len(e)}")
+    owners = {f["name"] for f in LOTS}
+    check("D26 表の持ち主は 20 人（裏地だけの 1 人を足すと図の「持主二十一人」）", len(owners) == 20, str(len(owners)))
+    st = next(f for f in fs if f["id"] == "town_kaji")["path"]
+    lng = sum(p[1] for p in st) / len(st)
+    mid = lambda f: sum(p[1] for p in f["ring"]) / len(f["ring"])
+    check("D27 西の地所は通りの西、東の地所は通りの東にある", all(mid(f) < lng for f in w) and all(mid(f) > lng for f in e))
+    lat = lambda f: (min(p[0] for p in f["ring"]), max(p[0] for p in f["ring"]))
+    # 通りは少し斜めなので、緯度の幅でなく、通り側の角どうし（前の北の角と次の南の角）の離れで見る
+    gaps = [(((b["ring"][0][0] - a["ring"][1][0]) * 111000) ** 2 + ((b["ring"][0][1] - a["ring"][1][1]) * 90200) ** 2) ** 0.5 for side in (w, e) for a, b in zip(side, side[1:])]
+    check("D28 地所は南から順に、すき間も重なりもなく並ぶ（1m 以内）", max(gaps) < 1.0, f"最大 {max(gaps):.2f}m")
+    ext = [(lat(side[-1])[1] - lat(side[0])[0]) * 111000 for side in (w, e)]
+    check("D29 並べた長さが図の合計（西 59 間 2 尺＝約 108m・東 64 間 3 尺＝約 117m）と合う", abs(ext[0] - 107.9) < 3 and abs(ext[1] - 117.3) < 3, f"西 {ext[0]:.1f}m・東 {ext[1]:.1f}m")
+    klen = sum((((c - a) * 111000) ** 2 + ((d - b) * 90200) ** 2) ** 0.5 for (a, b), (c, d) in zip(st, st[1:]))
+    check("D30 鍛冶町の通りの長さが図と同じくらい（105〜125m）", 105 < klen < 125, f"{klen:.0f}m")
+    check("D31 どの地所にも明治 6 年・間口・目安と書いてある", all("明治 6 年（1873年）" in f["text"] and "間口" in f["text"] and f.get("approx") for f in LOTS))
+    check("D32 武家屋敷の並びは 14 区画（西 7・東 7）で、どれも元禄 7 年・目安と書いてある", len(BUKE) == 14 and all("元禄 7 年（1694年" in f["text"] and f.get("approx") for f in BUKE))
+    check("D33 読めなかった区画は「読めず」と書いてある（名前を作っていない）", sum(1 for f in BUKE if "読めず" in f["name"]) == 5)
+    check("D34 出どころは図書館のデジタルアーカイブ（図の名前つき）", all("川越市立図書館デジタルアーカイブ" in f["src"]["name"] for f in LOTS + BUKE))
     check("D21 町が 1 つも無い", broken(lambda t: None) is None and _empty())
 
 
@@ -136,9 +164,9 @@ def page_checks(browser):
     page = open_page(browser)
     check("P1 開ける・題と時代が出る", page.text_content("#title") == KAWAGOE["title"] and page.text_content("#era") == KAWAGOE["era"])
     check("P2 検索に出さない印（noindex）がある", page.get_attribute('meta[name="robots"]', "content") == "noindex")
-    check("P3 印の見方が 7 行ある", page.locator("#legend button").count() == len(KAWAGOE["layers"]))
+    check("P3 印の見方が層の数（9 行）ある", page.locator("#legend button").count() == NLAYERS == 9)
     vis = page.evaluate("__townApi.visible()")
-    check("P4 はじめは全部の層が出ている", all(vis.values()) and len(vis) == 7, str(vis))
+    check("P4 はじめは全部の層が出ている", all(vis.values()) and len(vis) == NLAYERS, str(vis))
     n = page.locator("#map .tm").count()
     check("P5 印の数がデータと同じ", n == len(POINTS), f"{n} / {len(POINTS)}")
     kinds = page.evaluate("[...new Set([...document.querySelectorAll('#map .tm')].map(e => e.className.replace('tm ', '')))]")
@@ -212,11 +240,54 @@ def page_checks(browser):
     check("P31 画面の誤りが出ていない", not page.errors, "; ".join(page.errors[:3]))
     page.context.close()
 
+    lot_checks(browser)
+
     page = open_page(browser, "?bg=1970")
     check("P32 アドレスの bg=1970 で 1970年代の写真が開く", page.evaluate("__townApi.bg()") == "1970" and any("gazo1" in u for u in page.tile_urls))
     page.context.close()
     page = open_page(browser, "?bg=nai&town=kawagoe")
     check("P33 知らない背景は今の地図になる", page.evaluate("__townApi.bg()") == "now" and page.locator("#mapmsg").is_hidden())
+    page.context.close()
+
+
+def lot_checks(browser):
+    print("== L 地所と屋敷の区画")
+    page = open_page(browser)
+    fill = "[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '%s').length"
+    check("L1 鍛冶町の地所が 21、武家屋敷が 14 描かれる", page.evaluate(fill % "#F2A93B") == 21 and page.evaluate(fill % "#4FA873") == 14)
+    sw = page.evaluate("['lot1873', 'samurai1694', 'castle'].map(i => { const e = document.querySelector('#legend button[data-layer=\"' + i + '\"] .sw > span'); const s = getComputedStyle(e); return s.borderTopColor + '|' + s.borderTopStyle; })")
+    check("L2 印の見方で、地所・屋敷・城の範囲が色と線の種類で分かれている", len(set(sw)) == 3 and sw[2].endswith("dashed") and sw[0].endswith("solid"), str(sw))
+    page.evaluate("void __townApi.focus('lot_w05', 19)")
+    page.wait_for_timeout(500)
+    f = next(x for x in LOTS if x["id"] == "lot_w05")
+    ring = page.evaluate("id => __townApi.ringPx(id)", "lot_w05")
+    cx, cy = sum(p[0] for p in ring) / 4, sum(p[1] for p in ring) / 4
+    box = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.left, b.top]; })()")
+    page.mouse.move(box[0] + cx, box[1] + cy)
+    page.wait_for_timeout(300)
+    check("L3 地所に指を合わせると持ち主の名前が出る", page.locator("#map .leaflet-tooltip.tl", has_text=f["name"]).count() == 1)
+    c0 = page.evaluate("__townApi.center()")
+    page.mouse.click(box[0] + cx, box[1] + cy)
+    check("L4 地所を押すと、持ち主・間口・出どころ・「目安」の札が出る", page.text_content("#d-name") == f["name"] == "星野三郎兵衛" and "間口 6 間 3 尺" in page.text_content("#d-text")
+          and page.locator("#d-approx").is_visible() and "鍛冶町図" in page.text_content("#d-src") and page.evaluate("__townApi.selected()") == "lot_w05")
+    red = "[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('stroke') === '#B8001F').length"
+    check("L5 選んだ地所だけ枠が赤く太くなり、地図は動かない", page.evaluate(red) == 1 and page.evaluate("__townApi.center()") == c0)
+    page.evaluate("__townApi.open('lot_e03')")
+    check("L6 別の地所を選ぶと、前の枠は戻る", page.evaluate(red) == 1 and page.text_content("#d-name") == "山崎善助")
+    page.evaluate("__townApi.open('otemon')")
+    check("L7 印を選ぶと、地所の枠は戻る", page.evaluate(red) == 0 and page.locator("#map .tm.on").count() == 1)
+    page.evaluate("__townApi.open('lot_e03')")
+    page.click('#legend button[data-layer="lot1873"]')
+    check("L8 地所の層を消すと 21 が消え、説明も閉じる。屋敷の層は残る", page.evaluate(fill % "#F2A93B") == 0 and page.locator("#detail").is_hidden() and page.evaluate(fill % "#4FA873") == 14)
+    page.click('#legend button[data-layer="lot1873"]')
+    check("L9 戻すと 21 が戻り、赤い枠は残っていない", page.evaluate(fill % "#F2A93B") == 21 and page.evaluate(red) == 0)
+    shot_page = None
+    page.evaluate("__townApi.open('bk_e7')")
+    check("L10 武家屋敷の区画を選ぶと、名前・元禄 7 年・「目安」の札が出る", page.text_content("#d-name") == "服部小藤次" and "元禄 7 年（1694年" in page.text_content("#d-text") and page.locator("#d-approx").is_visible()
+          and "柳沢侯時代川越図" in page.text_content("#d-src"))
+    page.evaluate("__townApi.open('bk_e3')")
+    check("L11 読めなかった区画は「読めず」と出る", page.text_content("#d-name") == "読めず" and "読めない" in page.text_content("#d-text"))
+    check("L12 画面の誤りが出ていない", not page.errors, "; ".join(page.errors[:3]))
     page.context.close()
 
 
@@ -232,7 +303,7 @@ def abnormal_checks(browser):
 
     page = open_page(browser, routes=[(re.compile(r"cdnjs\.cloudflare\.com/.*leaflet.*\.js"), lambda r: r.abort())])
     check("E3 地図の部品が読めないとき、お知らせが出て、説明は読める", page.locator("#mapmsg").is_visible() and "地図の部品" in page.text_content("#mapmsg")
-          and page.text_content("#title") == KAWAGOE["title"] and page.locator("#legend button").count() == 7 and not page.errors, "; ".join(page.errors[:2]))
+          and page.text_content("#title") == KAWAGOE["title"] and page.locator("#legend button").count() == NLAYERS and not page.errors, "; ".join(page.errors[:2]))
     page.context.close()
 
     hits = []
@@ -330,6 +401,22 @@ def shots(browser):
     page.evaluate("void __townApi.focus('fudanotsuji', 16)")
     page.wait_for_timeout(4000)
     shot(page, "05_1960")
+    page.evaluate("void __townApi.focus('lot_e06', 19)")
+    page.click('#bg button[data-bg="now"]')
+    page.wait_for_timeout(4000)
+    page.evaluate("__townApi.open('lot_w05')")
+    shot(page, "07_lots")
+    page.click("#d-close")
+    page.evaluate("void __townApi.focus('bk_e5', 18)")
+    page.wait_for_timeout(4000)
+    page.evaluate("__townApi.open('bk_e7')")
+    shot(page, "08_samurai1694")
+    page.context.close()
+    page = open_page(browser, real_tiles=True, viewport=(390, 844))
+    page.evaluate("void __townApi.focus('lot_e06', 18)")
+    page.wait_for_timeout(4000)
+    page.evaluate("__townApi.open('lot_e11')")
+    shot(page, "09_mobile_lots")
     page.context.close()
 
 
