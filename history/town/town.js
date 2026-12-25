@@ -21,6 +21,8 @@
     // 一帯（広い面）は点線。名前は地図に出したままにする
     buke1694: { area: { color: '#1E5E3A', weight: 3, dashArray: '2 7', fillColor: '#6BBF8A', fillOpacity: 0.22 }, on: { weight: 5, color: '#B8001F', dashArray: '2 7' }, zone: true, sw: '<span class="sw-zone"></span>' },
     // 切絵図から読んだ区画。測量図でないので点線（目安）。色は紫で、ほかの面と分ける
+    machi1852: { area: { color: '#A65A00', weight: 1, fillColor: '#F29A2E', fillOpacity: 0.5 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-machi"></span>' },
+    buke1852: { area: { color: '#2E7D4F', weight: 1, fillColor: '#7CC796', fillOpacity: 0.32 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-buke"></span>' },
     kirie1852: { area: { color: '#5B3A8C', weight: 2, dashArray: '5 4', fillColor: '#B79BE0', fillOpacity: 0.38 }, sw: '<span class="sw-kirie"></span>' },
     moat: { area: { color: '#1F6FA8', weight: 1.5, fillColor: '#4FA3D9', fillOpacity: 0.6 }, sw: '<span class="sw-moat"></span>' },
     lot1873: { area: { color: '#8A4B00', weight: 1.5, fillColor: '#F2A93B', fillOpacity: 0.5 }, sw: '<span class="sw-lot"></span>' },
@@ -94,7 +96,7 @@
       const tip = esc(f.name);
       if (f.type === 'area') {
         const a = (STYLE[f.layer] || {}).area;
-        layer = L.polygon(f.ring, a || { color: '#2F5D8C', weight: 2.5, dashArray: '7 6', fillColor: '#2F5D8C', fillOpacity: 0.13 });
+        layer = L.polygon(f.rings || f.ring, a || { color: '#2F5D8C', weight: 2.5, dashArray: '7 6', fillColor: '#2F5D8C', fillOpacity: 0.13 });
         if (a) {
           // 区画は小さいので名前を出したままにしない。指を合わせたとき・選んだときに分かるようにする
           if (STYLE[f.layer].zone) {
@@ -103,6 +105,8 @@
           } else {
             layer.bindTooltip(tip, { sticky: true, className: 'tl' });
           }
+          // 広がり（何区画もまとめた面）は、名前のある区画の下に敷く。出し入れしても上に来ないように
+          if (STYLE[f.layer].under) layer.on('add', () => layer.bringToBack());
           state.lots[f.id] = layer;
         }
       } else if (f.type === 'line') {
@@ -243,7 +247,7 @@
     // 開いたときは城と町人の町（view）に合わせる。動かせる範囲は、離れた寺社まで入る広さ
     const box = L.latLngBounds(t.view);
     const all = L.latLngBounds(t.view);
-    t.features.forEach((f) => { (f.at ? [f.at] : (f.path || f.ring)).forEach((p) => all.extend(p)); });
+    t.features.forEach((f) => { (f.at ? [f.at] : (f.path || f.ring || f.rings.flat())).forEach((p) => all.extend(p)); });
     map = L.map('map', { zoomControl: false, minZoom: 13, maxZoom: 19, maxBounds: all.pad(0.5), maxBoundsViscosity: 0.8 });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
@@ -270,9 +274,10 @@
       zoom: () => map.getZoom(),
       setZoom: (z) => { map.setZoom(z, { animate: false }); },
       center: () => { const c = map.getCenter(); return [c.lat, c.lng]; },
-      px: (id) => { const f = t.features.find((x) => x.id === id); const p = map.latLngToContainerPoint(f.at || (f.path || f.ring)[0]); const s = f.shift || [0, 0]; return [p.x + s[0], p.y + s[1]]; },
+      px: (id) => { const f = t.features.find((x) => x.id === id); const p = map.latLngToContainerPoint(f.at || (f.path || f.ring || f.rings[0])[0]); const s = f.shift || [0, 0]; return [p.x + s[0], p.y + s[1]]; },
+      llPx: (ll) => { const c = map.latLngToContainerPoint(ll); return [c.x, c.y]; },
       ringPx: (id) => t.features.find((x) => x.id === id).ring.map((p) => { const c = map.latLngToContainerPoint(p); return [c.x, c.y]; }),
-      focus: (id, z) => { const f = t.features.find((x) => x.id === id); map.setView(f.at || (f.path || f.ring)[0], z, { animate: false }); },
+      focus: (id, z) => { const f = t.features.find((x) => x.id === id); map.setView(f.at || (f.path || f.ring || f.rings[0])[0], z, { animate: false }); },
       labelsShown: () => state.labels.filter((x) => map.hasLayer(x.layer.getTooltip())).map((x) => x.f.id),
     };
   }
