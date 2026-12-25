@@ -34,7 +34,8 @@ BLANK_TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD
 SRC = json.loads((ROOT / "tools" / "history_towns.json").read_text(encoding="utf-8"))
 KAWAGOE = SRC["towns"][0]
 EDO = next(t for t in SRC["towns"] if t["id"] == "edo")
-CASTLES = [t for t in SRC["towns"] if t["id"] not in ("kawagoe", "edo")]
+CLOSEUPS = [t for t in SRC["towns"] if t["id"] in ("nihonbashi", "ryogoku")]
+CASTLES = [t for t in SRC["towns"] if t["id"] not in ("kawagoe", "edo", "nihonbashi", "ryogoku")]
 EPTS = [f for f in EDO["features"] if f["type"] == "point"]
 POINTS = [f for f in KAWAGOE["features"] if f["type"] == "point"]
 LOTS = [f for f in KAWAGOE["features"] if f["layer"] == "lot1873"]
@@ -106,7 +107,7 @@ def broken(change):
 def data_checks():
     print("== D データと道具")
     towns = bt.check(copy.deepcopy(SRC))
-    check("D1 もとのデータが検査を通る（川越・江戸と 9 つの城）", [t["id"] for t in towns] == ["kawagoe", "edo", "osaka", "nagoya", "kanazawa", "himeji", "matsumoto", "hikone", "matsue", "kumamoto", "aizu"])
+    check("D1 もとのデータが検査を通る（川越・江戸・日本橋・両国と 9 つの城）", [t["id"] for t in towns] == ["kawagoe", "edo", "nihonbashi", "ryogoku", "osaka", "nagoya", "kanazawa", "himeji", "matsumoto", "hikone", "matsue", "kumamoto", "aizu"])
     js = (ROOT / "history" / "town" / "towns.js").read_text(encoding="utf-8")
     body = json.loads(js[js.index("window.HISTORY_TOWNS = ") + len("window.HISTORY_TOWNS = "):].rstrip().rstrip(";"))
     check("D2 towns.js がもとのデータと同じ（作り直し忘れがない）", body == towns)
@@ -176,7 +177,7 @@ def data_checks():
     check("D41 一帯の名前から（目安）を消すと止まる", broken(lambda by: by["zone_s"].update(name="武家屋敷の一帯", text="元禄の図。")))
     print("== D 江戸")
     ef = EDO["features"]
-    check("D42 江戸：堀・門・屋敷・街道・寺社がそろっている", {l["id"] for l in EDO["layers"]} == {"moat", "gate", "samurai", "town", "temple"} and len(ef) == 67, str(len(ef)))
+    check("D42 江戸：堀・門・屋敷・街道・寺社がそろっている", {l["id"] for l in EDO["layers"]} == {"moat", "gate", "samurai", "town", "temple"} and len(ef) == 70, str(len(ef)))
     check("D43 江戸：場所の出どころは OpenStreetMap の点・面か Wikipedia の記事", all(re.match(r"https://www\.openstreetmap\.org/(node|way|relation)/\d+$|https://ja\.wikipedia\.org/wiki/\S+$", f["src"]["url"]) for f in ef))
     moats = [f for f in ef if f["layer"] == "moat"]
     check("D44 江戸：堀は 18、どれも皇居のまわり（外堀は北西）にあり、広さが 0 でない", len(moats) == 18 and all(35.67 < p[0] < 35.705 and 139.73 < p[1] < 139.765 for f in moats for p in f["ring"]) and min(area_m2(f["ring"]) for f in moats) > 500,
@@ -193,6 +194,15 @@ def data_checks():
     check("D50 城：天守（か天守台）の印がある町は 8（金沢は無い）", sorted(t["id"] for t in CASTLES if not any(f.get("mark") == "天" for f in t["features"])) == ["kanazawa"])
     check("D51 城：堀の面は広さが 0 でなく、町の範囲から 2km 以内", all(area_m2(f["ring"]) > 200 for t in CASTLES for f in t["features"] if f["layer"] == "moat"))
     check("D52 城：建物かあとかを説明で言い分けている（跡は「今は建物が無く」）", all(("今は建物が無く" in f["text"]) == ("跡" in f["name"] or "あと" in f["name"]) for t in CASTLES for f in t["features"] if f["layer"] == "gate"))
+    print("== D 日本橋と両国")
+    nb, ry = CLOSEUPS
+    shops = [f for f in nb["features"] if f["layer"] == "shop"]
+    check("D53 日本橋：店は 11、どれも場所の出どころが OpenStreetMap の点・面で、印の字が「店」", len(shops) == 11 and all(osm.match(f["src"]["url"]) and f["mark"] == "店" for f in shops), str(len(shops)))
+    check("D54 日本橋：どの店の説明にも、創業の年か年号がある", all(re.search(r"\d{4}年|天保年間", f["text"]) for f in shops), str([f["name"] for f in shops if not re.search(r"\d{4}年|天保年間", f["text"])]))
+    check("D55 日本橋：店の記事が出典に 1 つずつある（店の数より多い）", sum("ja.wikipedia.org" in x["url"] for x in nb["sources"]) >= len(shops))
+    check("D56 両国：橋 3・寺 1・屋敷のあとと人の場所 6 以上、目安のものは無い", sum(f["mark"] == "橋" for f in ry["features"]) == 3 and sum(f["layer"] == "temple" for f in ry["features"]) == 1 and sum(f["layer"] == "samurai" for f in ry["features"]) >= 6 and not any(f.get("approx") for f in ry["features"]))
+    check("D57 日本橋・両国：点の場所の出どころは OpenStreetMap、線は江戸の図と同じ出どころ", all(osm.match(f["src"]["url"]) or f["type"] == "line" or f["id"] == "p_nihonbashi" for t in CLOSEUPS for f in t["features"]))
+    check("D58 印の字に無いもの（「薬」）だと止まる", broken(lambda t: next(f for f in t["features"] if f["type"] == "point").update(mark="薬")))
     check("D21 町が 1 つも無い", broken(lambda t: None) is None and _empty())
 
 
@@ -447,6 +457,44 @@ def castle_checks(browser):
     page.context.close()
 
 
+def closeup_checks(browser):
+    print("== N 日本橋と両国")
+    for t in CLOSEUPS:
+        page = open_page(browser, "?town=" + t["id"])
+        pts = [f for f in t["features"] if f["type"] == "point"]
+        ok = (page.evaluate("__townApi.town()") == t["id"] and page.text_content("#title") == t["title"] and page.locator("#legend button").count() == len(t["layers"]) and page.locator("#map .tm").count() == len(pts)
+              and page.locator("#mapmsg").is_hidden() and not page.errors)
+        check(f"N {t['name']}：開ける・題・印の見方・印の数が合い、誤りが出ない", ok, f"印 {len(pts)} {page.errors[:1]}")
+        px = page.evaluate("ids => ids.map(i => __townApi.px(i))", [f["id"] for f in pts])
+        box = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
+        out = [f["name"] for f, q in zip(pts, px) if not (0 <= q[0] <= box[0] and 0 <= q[1] <= box[1])]
+        near = [(a["name"], b["name"]) for i, (a, pa) in enumerate(zip(pts, px)) for b, pb in list(zip(pts, px))[i + 1:] if abs(pa[0] - pb[0]) < 14 and abs(pa[1] - pb[1]) < 14]
+        lg = page.evaluate("(() => { const r = document.getElementById('legendbox').getBoundingClientRect(), b = document.getElementById('bg').getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect(); return [r.left - m.left, r.bottom - m.top, b.right - m.left, b.bottom - m.top]; })()")
+        hid = [f["name"] for f, (x, y) in zip(pts, px) if (x > lg[0] - 12 and y < lg[1] + 12) or (x < lg[2] + 12 and y < lg[3] + 12)]
+        check(f"N {t['name']}：開いたとき、印が全部地図の中にあり、重ならず、部品に隠れない", not out and not near and not hid, f"外 {out} 重なり {near} 隠れ {hid}")
+        page.context.close()
+    page = open_page(browser, "?town=nihonbashi")
+    shop = page.evaluate("(() => { const e = document.querySelector('#map .tm-shop'), g = document.querySelector('#map .tm-town'); const a = getComputedStyle(e), b = getComputedStyle(g); return [document.querySelectorAll('#map .tm-shop').length, a.backgroundColor !== b.backgroundColor, a.borderTopLeftRadius !== a.borderBottomLeftRadius, document.querySelectorAll('#legend .tm-shop').length]; })()")
+    check("N 店の印は 11、町の印と色が違い、上だけ丸い形で、印の見方にも出る", shop == [11, True, True, 1], str(shop))
+    sw = page.evaluate("[...document.querySelectorAll('#legend button')].map(b => [b.querySelectorAll('.sw-line').length, b.querySelectorAll('.tm').length])")
+    check("N 印の見方：線と印の両方がある層（街道と町の場所）は、線と印の両方を出す", sw[0] == [1, 1] and sw[1] == [0, 1], str(sw))
+    page.goto(page.url.replace("nihonbashi", "ryogoku"))
+    page.wait_for_function("window.__townApi && __townApi.town() === 'ryogoku'")
+    sw = page.evaluate("[...document.querySelectorAll('#legend button')].map(b => [b.querySelectorAll('.sw-line').length, b.querySelectorAll('.tm').length])")
+    check("N 印の見方：線の無い層（両国の橋と町の場所）に、線の見本を出さない", sw[0] == [0, 1], str(sw))
+    page.goto(page.url.replace("ryogoku", "nihonbashi"))
+    page.wait_for_function("window.__townApi && __townApi.town() === 'nihonbashi'")
+    page.evaluate("__townApi.open('s_senbikiya')")
+    check("N 店を選ぶと、創業の年と「今の総本店で、始めた場所ではありません」が出る", "1834年" in page.text_content("#d-text") and "始めた場所ではありません" in page.text_content("#d-text") and "openstreetmap.org" in page.get_attribute("#d-src", "href"))
+    page.evaluate("__townApi.toggle('shop')")
+    page.wait_for_timeout(400)
+    check("N 店の層を消すと店の印が消え、ほかの印は残る", page.locator("#map .tm-shop").count() == 0 and page.locator("#map .tm-town").count() >= 4)
+    page.context.close()
+    page = open_page(browser, "?town=edo")
+    check("N 江戸：足した 3 つ（井伊家・上杉家の上屋敷跡、伝馬町牢屋敷跡）が出て、説明に日本橋・両国の図の案内がある", page.locator("#map .tm").count() == len(EPTS) and all(any(f["id"] == i for f in EPTS) for i in ("y_ii", "y_uesugi", "t_tenma")) and "日本橋" in page.text_content("#about"), str(page.locator("#map .tm").count()))
+    page.context.close()
+
+
 def abnormal_checks(browser):
     print("== E 異常系")
     page = open_page(browser, "?town=nai")
@@ -589,9 +637,9 @@ def shots(browser):
     page.evaluate("__townApi.open('t_nihonbashi')")
     shot(page, "14_edo_nihonbashi")
     page.context.close()
-    for t in CASTLES:
+    for t in CASTLES + CLOSEUPS:
         page = open_page(browser, "?town=" + t["id"], real_tiles=True)
-        shot(page, "20_" + t["id"])
+        shot(page, ("21_" if t in CLOSEUPS else "20_") + t["id"])
         page.context.close()
     page = open_page(browser, "?town=edo", real_tiles=True, viewport=(390, 844))
     shot(page, "15_edo_mobile")
@@ -613,6 +661,7 @@ def main():
         page_checks(browser)
         edo_checks(browser)
         castle_checks(browser)
+        closeup_checks(browser)
         abnormal_checks(browser)
         mobile_checks(browser)
         shots(browser)

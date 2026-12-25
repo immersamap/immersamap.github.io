@@ -1164,7 +1164,8 @@
     "堀は、今も水がある所だけを描いています。埋められた堀（外堀の東側・南側など）は描いていません。",
     "門・見附のあとと屋敷のあとは、OpenStreetMap に碑や案内板がある所です。江戸の大名屋敷は数百ありましたが、ここにあるのは碑を確かめられた十数か所だけです。",
     "町人の町は、日本橋を通る東海道・中山道の線（今の中央通り）だけを示しました。町の広がりや町名は描いていません。",
-    "説明の文は Wikipedia の記事で確かめた範囲で書いています。"
+    "説明の文は Wikipedia の記事で確かめた範囲で書いています。",
+    "日本橋の店と、両国・本所は、町の切り替えの「日本橋」「両国」に、寄せた図があります。"
    ],
    "sources": [
     {
@@ -2065,6 +2066,628 @@
      "src": {
       "url": "https://ja.wikipedia.org/wiki/築地本願寺",
       "name": "Wikipedia「築地本願寺」"
+     }
+    },
+    {
+     "id": "y_ii",
+     "layer": "samurai",
+     "name": "彦根藩・井伊家の上屋敷跡",
+     "type": "point",
+     "at": [35.67729, 139.74894],
+     "mark": "武",
+     "text": "井伊掃部頭の屋敷のあと。彦根藩の江戸の上屋敷は桜田門外にありました。万延元年（1860年）の桜田門外の変で、藩主の井伊直弼が討たれました。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/3949450156",
+      "name": "場所は OpenStreetMap（井伊掃部邸跡）"
+     }
+    },
+    {
+     "id": "y_uesugi",
+     "layer": "samurai",
+     "name": "米沢藩・上杉家の上屋敷跡",
+     "type": "point",
+     "at": [35.6773, 139.75361],
+     "mark": "武",
+     "text": "米沢藩の江戸の上屋敷は、外桜田御堀通り（今の千代田区霞が関1丁目・法務省の敷地）にありました。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/3949450491",
+      "name": "場所は OpenStreetMap（米沢藩上杉家江戸藩邸跡）"
+     }
+    },
+    {
+     "id": "t_tenma",
+     "layer": "town",
+     "name": "伝馬町牢屋敷跡",
+     "type": "point",
+     "at": [35.69095, 139.77798],
+     "mark": "所",
+     "text": "江戸の牢屋敷のあと。広さは 2,677 坪あり、明治8年（1875年）まで使われました。高野長英や吉田松陰も入れられました。今は一部が十思公園です。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/4624547162",
+      "name": "場所は OpenStreetMap（江戸伝馬町処刑場跡の碑）"
+     }
+    }
+   ]
+  },
+  {
+   "id": "nihonbashi",
+   "name": "日本橋",
+   "title": "日本橋の町と店",
+   "era": "江戸時代",
+   "view": [[35.6805, 139.7705], [35.6918, 139.7832]],
+   "label_zoom": 16,
+   "point_zoom": 17,
+   "intro": "日本橋は五街道の起点で、橋の北と南に町人の町が続きました。江戸時代に始まり今も続く店を、今の店の場所に示しました。",
+   "about": [
+    "昔の絵図を重ねたものではありません。OpenStreetMap にある店・碑の場所を、今の地図の上に置いた図です。",
+    "店の印は今の店の場所です。江戸時代の店の場所と同じとは限りません（説明に、移ったと分かるものは書いています）。",
+    "載せたのは、Wikipedia の記事で江戸時代の創業と確かめられた店だけです。江戸の商店のごく一部です。",
+    "創業の年は、記事にある年（店が公称する年を含む）です。"
+   ],
+   "sources": [
+    {
+     "url": "https://www.openstreetmap.org/copyright",
+     "name": "OpenStreetMap（碑・案内・店・橋の場所）"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/日本橋_(東京都中央区の橋)",
+     "name": "Wikipedia「日本橋 (東京都中央区の橋)」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/三越",
+     "name": "Wikipedia「三越」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/にんべん",
+     "name": "Wikipedia「にんべん」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/山本山",
+     "name": "Wikipedia「山本山」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/山本海苔店",
+     "name": "Wikipedia「山本海苔店」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/千疋屋",
+     "name": "Wikipedia「千疋屋」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/榮太樓總本鋪",
+     "name": "Wikipedia「榮太樓總本鋪」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/黒江屋",
+     "name": "Wikipedia「黒江屋」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/伊場仙",
+     "name": "Wikipedia「伊場仙」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/小津産業",
+     "name": "Wikipedia「小津産業」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/神茂",
+     "name": "Wikipedia「神茂」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/竺仙",
+     "name": "Wikipedia「竺仙」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/伝馬町牢屋敷",
+     "name": "Wikipedia「伝馬町牢屋敷」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/玄冶店",
+     "name": "Wikipedia「玄冶店」"
+    }
+   ],
+   "layers": [
+    {
+     "id": "town",
+     "name": "街道と町の場所"
+    },
+    {
+     "id": "shop",
+     "name": "江戸時代に始まり今も続く店（今の場所）"
+    },
+    {
+     "id": "samurai",
+     "name": "屋敷のあと"
+    }
+   ],
+   "features": [
+    {
+     "id": "l_tokaido",
+     "layer": "town",
+     "name": "東海道",
+     "type": "line",
+     "path": [[35.68078, 139.77261], [35.6814, 139.77299], [35.68189, 139.77329], [35.68254, 139.7737], [35.68319, 139.77411], [35.6836, 139.7744]],
+     "label": "left",
+     "text": "日本橋から南へ、京橋・新橋を通って品川宿へ向かう東海道。今の中央通り。通りに沿って町人の町が続いた。",
+     "src": {
+      "url": "https://ja.wikipedia.org/wiki/中央通り_(東京都)",
+      "name": "Wikipedia「中央通り (東京都)」・線は OpenStreetMap"
+     }
+    },
+    {
+     "id": "l_nakasendo",
+     "layer": "town",
+     "name": "中山道",
+     "type": "line",
+     "path": [[35.6836, 139.7744], [35.68433, 139.77456], [35.68485, 139.77454], [35.68551, 139.77429], [35.68625, 139.77399], [35.68663, 139.77381], [35.68745, 139.77346], [35.68774, 139.77334], [35.68862, 139.77298], [35.68896, 139.77288], [35.68976, 139.77251], [35.69022, 139.7723], [35.69088, 139.77205], [35.69163, 139.77174]],
+     "label": "left",
+     "text": "日本橋から北へ、板橋宿へ向かう中山道。今の中央通りの、日本橋から須田町の手前まで。",
+     "src": {
+      "url": "https://ja.wikipedia.org/wiki/中央通り_(東京都)",
+      "name": "Wikipedia「中央通り (東京都)」・線は OpenStreetMap"
+     }
+    },
+    {
+     "id": "p_nihonbashi",
+     "layer": "town",
+     "name": "日本橋",
+     "type": "point",
+     "at": [35.6836, 139.7744],
+     "mark": "橋",
+     "text": "慶長 8 年（1603年）に架けられた橋。翌年、五街道の起点と決められた。今の橋は 1911年の石の橋。",
+     "src": {
+      "url": "https://ja.wikipedia.org/wiki/日本橋_(東京都中央区の橋)",
+      "name": "Wikipedia「日本橋 (東京都中央区の橋)」"
+     }
+    },
+    {
+     "id": "p_uogashi",
+     "layer": "town",
+     "name": "日本橋魚河岸跡",
+     "type": "point",
+     "at": [35.68434, 139.77485],
+     "mark": "市",
+     "text": "日本橋の北のたもとにあった魚市場（魚河岸）のあと。OpenStreetMap にある碑の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/6483314739",
+      "name": "OpenStreetMap（日本橋魚河岸跡）"
+     }
+    },
+    {
+     "id": "y_anjin",
+     "layer": "samurai",
+     "name": "三浦按針の屋敷跡",
+     "type": "point",
+     "at": [35.68528, 139.77574],
+     "mark": "武",
+     "text": "徳川家康に仕えたイギリス人ウィリアム・アダムス（三浦按針）の屋敷のあと。OpenStreetMap にある碑の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/7361700115",
+      "name": "OpenStreetMap（三浦按針の屋敷跡）"
+     }
+    },
+    {
+     "id": "p_tenma",
+     "layer": "town",
+     "name": "伝馬町牢屋敷跡",
+     "type": "point",
+     "at": [35.69095, 139.77798],
+     "mark": "所",
+     "text": "江戸の牢屋敷のあと。広さは 2,677 坪あり、明治8年（1875年）まで使われました。高野長英や吉田松陰も入れられました。今は一部が十思公園です。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/4624547162",
+      "name": "場所は OpenStreetMap（江戸伝馬町処刑場跡の碑）"
+     }
+    },
+    {
+     "id": "p_genya",
+     "layer": "town",
+     "name": "玄冶店跡",
+     "type": "point",
+     "at": [35.68666, 139.78212],
+     "mark": "所",
+     "text": "徳川家の御典医・岡本玄冶の拝領屋敷のあと一帯を指した地名。玄冶が拝領した土地に借家を建てて貸したことから「玄冶店」と呼ばれました。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/12350960797",
+      "name": "場所は OpenStreetMap（玄冶店跡）"
+     }
+    },
+    {
+     "id": "s_mitsukoshi",
+     "layer": "shop",
+     "name": "三越（越後屋）",
+     "type": "point",
+     "at": [35.68546, 139.77354],
+     "mark": "店",
+     "text": "1673年（延宝元年）、三井高利が江戸本町一丁目に開いた呉服店「越後屋」が始まり。1683年（天和3年）に駿河町（今の日本橋三越本店の場所）へ移りました。",
+     "src": {
+      "url": "https://www.openstreetmap.org/relation/7872611",
+      "name": "場所は OpenStreetMap（日本橋三越本店）"
+     }
+    },
+    {
+     "id": "s_ninben",
+     "layer": "shop",
+     "name": "にんべん",
+     "type": "point",
+     "at": [35.68656, 139.77428],
+     "mark": "店",
+     "text": "かつお節の店。元禄12年（1699年）の創業。創業のときの屋号は「伊勢屋伊兵衛」。印は今の店の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/7647026420",
+      "name": "場所は OpenStreetMap（にんべん日本橋）"
+     }
+    },
+    {
+     "id": "s_yamamotoyama",
+     "layer": "shop",
+     "name": "山本山",
+     "type": "point",
+     "at": [35.68163, 139.77343],
+     "mark": "店",
+     "text": "1690年（元禄3年）に日本橋で和紙やお茶、茶器を扱う「鍵屋」を開いたのが始まり。印は今の店の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/3505153907",
+      "name": "場所は OpenStreetMap（山本山 ふじヱ茶房）"
+     }
+    },
+    {
+     "id": "s_nori",
+     "layer": "shop",
+     "name": "山本海苔店",
+     "type": "point",
+     "at": [35.68532, 139.7746],
+     "mark": "店",
+     "text": "1849年（嘉永2年）、初代山本徳治郎が日本橋室町の今の場所に海苔の専門店を開きました。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/1367460938",
+      "name": "場所は OpenStreetMap（山本海苔店）"
+     }
+    },
+    {
+     "id": "s_senbikiya",
+     "layer": "shop",
+     "name": "千疋屋総本店",
+     "type": "point",
+     "at": [35.68686, 139.77334],
+     "mark": "店",
+     "text": "1834年（天保5年）、葺屋町（今の日本橋人形町3丁目）に果物と野菜を商う店を構えたのが始まり。印は今の総本店で、始めた場所ではありません。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/2800403118",
+      "name": "場所は OpenStreetMap（千疋屋総本店）"
+     }
+    },
+    {
+     "id": "s_eitaro",
+     "layer": "shop",
+     "name": "榮太樓總本鋪",
+     "type": "point",
+     "at": [35.68353, 139.77371],
+     "mark": "店",
+     "text": "菓子の店。創業は 1818年（文政元年）。1857年に細田栄太郎が日本橋に店を構え、本店は今もその「西河岸」の地にあります。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/7649903005",
+      "name": "場所は OpenStreetMap（榮太樓總本鋪）"
+     },
+     "shift": [-14, 0]
+    },
+    {
+     "id": "s_kuroeya",
+     "layer": "shop",
+     "name": "黒江屋",
+     "type": "point",
+     "at": [35.68351, 139.77384],
+     "mark": "店",
+     "text": "漆器の専門店。創業は元禄2年（1689年）。はじめは日本橋本町四丁目に店を構え、のちに日本橋通一丁目の今の場所へ移りました。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/7649911636",
+      "name": "場所は OpenStreetMap（黒江屋）"
+     }
+    },
+    {
+     "id": "s_ibasen",
+     "layer": "shop",
+     "name": "伊場仙",
+     "type": "point",
+     "at": [35.68742, 139.77729],
+     "mark": "店",
+     "text": "団扇・扇子の店。江戸時代には浮世絵の出版も手がけた地本問屋で、団扇問屋も兼ねていました。創業は天正18年（1590年）と公称していますが、実態は不明とされます。印は今の店の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/7647055635",
+      "name": "場所は OpenStreetMap（伊場仙）"
+     }
+    },
+    {
+     "id": "s_ozu",
+     "layer": "shop",
+     "name": "小津和紙",
+     "type": "point",
+     "at": [35.68864, 139.77636],
+     "mark": "店",
+     "text": "和紙の店（小津産業）。1653年の創業で、創業の地（江戸の大伝馬町）が今の本社の場所です。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/4624595252",
+      "name": "場所は OpenStreetMap（小津和紙）"
+     }
+    },
+    {
+     "id": "s_kanmo",
+     "layer": "shop",
+     "name": "神茂",
+     "type": "point",
+     "at": [35.68583, 139.77568],
+     "mark": "店",
+     "text": "1688年（元禄元年）、神崎屋長次郎が今の場所・日本橋に、はんぺん・蒲鉾の店を開いたのが始まり。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/7646873293",
+      "name": "場所は OpenStreetMap（神茂）"
+     }
+    },
+    {
+     "id": "s_chikusen",
+     "layer": "shop",
+     "name": "竺仙",
+     "type": "point",
+     "at": [35.68621, 139.77775],
+     "mark": "店",
+     "text": "浴衣・江戸小紋が中心の呉服屋。初代は天保年間の創業。戦後に浅草から日本橋へ移りました。印は今の店の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/7527680485",
+      "name": "場所は OpenStreetMap（竺仙）"
+     }
+    }
+   ]
+  },
+  {
+   "id": "ryogoku",
+   "name": "両国",
+   "title": "両国・本所",
+   "era": "江戸時代",
+   "view": [[35.682, 139.781], [35.704, 139.811]],
+   "label_zoom": 15,
+   "point_zoom": 16,
+   "intro": "両国橋は隅田川に 2 番目に架けられた橋です。橋の東の本所は、明暦の大火をきっかけに開け、大名の中屋敷・下屋敷や旗本の屋敷が立ち並びました。橋・寺・屋敷のあと・人にゆかりの場所を示しました。",
+   "about": [
+    "昔の絵図を重ねたものではありません。OpenStreetMap にある橋・碑・案内の場所を、今の地図の上に置いた図です。",
+    "説明の文は Wikipedia の記事で確かめた範囲で書いています。",
+    "本所の武家屋敷は 1 軒ずつの名前と区画を描いていません。ここにあるのは、碑や案内を確かめられた所だけです。",
+    "橋の印は今の橋の場所です。江戸時代の橋の場所と少し違うことがあります。"
+   ],
+   "sources": [
+    {
+     "url": "https://www.openstreetmap.org/copyright",
+     "name": "OpenStreetMap（碑・案内・店・橋の場所）"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/両国橋",
+     "name": "Wikipedia「両国橋」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/回向院",
+     "name": "Wikipedia「回向院」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/本所松坂町公園",
+     "name": "Wikipedia「本所松坂町公園」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/本所_(墨田区)",
+     "name": "Wikipedia「本所 (墨田区)」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/勝海舟",
+     "name": "Wikipedia「勝海舟」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/弘前藩",
+     "name": "Wikipedia「弘前藩」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/葛飾北斎",
+     "name": "Wikipedia「葛飾北斎」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/小林一茶",
+     "name": "Wikipedia「小林一茶」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/長谷川宣以",
+     "name": "Wikipedia「長谷川宣以」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/遠山景元",
+     "name": "Wikipedia「遠山景元」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/新大橋",
+     "name": "Wikipedia「新大橋」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/柳橋_(神田川)",
+     "name": "Wikipedia「柳橋 (神田川)」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/首尾の松",
+     "name": "Wikipedia「首尾の松」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/天文方",
+     "name": "Wikipedia「天文方」"
+    },
+    {
+     "url": "https://ja.wikipedia.org/wiki/鼠小僧",
+     "name": "Wikipedia「鼠小僧」"
+    }
+   ],
+   "layers": [
+    {
+     "id": "town",
+     "name": "橋と町の場所"
+    },
+    {
+     "id": "temple",
+     "name": "寺"
+    },
+    {
+     "id": "samurai",
+     "name": "屋敷のあと・人にゆかりの場所"
+    }
+   ],
+   "features": [
+    {
+     "id": "b_ryogoku",
+     "layer": "town",
+     "name": "両国橋",
+     "type": "point",
+     "at": [35.69427, 139.78886],
+     "mark": "橋",
+     "text": "隅田川に 2 番目に架けられた橋。架けられた年は 1659年（万治2年）と 1661年（寛文元年）の 2 説があります。西が武蔵国、東が下総国だったので両国橋と呼ばれました。印は今の橋の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/way/156938650",
+      "name": "場所は OpenStreetMap（京葉道路;両国橋）"
+     }
+    },
+    {
+     "id": "b_yanagi",
+     "layer": "town",
+     "name": "柳橋",
+     "type": "point",
+     "at": [35.69521, 139.78747],
+     "mark": "橋",
+     "text": "神田川が隅田川に流れ込む所の橋。1697年（元禄10年）に架橋を願い出て許され、翌 1698年にできました。印は今の橋の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/way/43100780",
+      "name": "場所は OpenStreetMap（柳橋）"
+     }
+    },
+    {
+     "id": "b_shinohashi",
+     "layer": "town",
+     "name": "新大橋",
+     "type": "point",
+     "at": [35.68737, 139.79183],
+     "mark": "橋",
+     "text": "最初に架けられたのは元禄 6 年。「大橋」と呼ばれた両国橋に続く橋として新大橋と名づけられました。印は今の橋の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/way/54786435",
+      "name": "場所は OpenStreetMap（新大橋）"
+     }
+    },
+    {
+     "id": "p_okura",
+     "layer": "town",
+     "name": "浅草御蔵跡（首尾の松）",
+     "type": "point",
+     "at": [35.70151, 139.79242],
+     "mark": "所",
+     "text": "浅草御蔵のあとの碑。近くの「首尾の松」は御蔵の四番堀と五番堀の間にあり、吉原帰りの客がここで舟を泊めて首尾を語り合ったことから名が付いたといいます。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/2266792362",
+      "name": "場所は OpenStreetMap（浅草御蔵跡碑）"
+     }
+    },
+    {
+     "id": "p_tenmon",
+     "layer": "town",
+     "name": "天文台跡",
+     "type": "point",
+     "at": [35.70147, 139.78873],
+     "mark": "所",
+     "text": "幕府の天文方の天文台は、天明2年（1782年）に浅草へ移りました（浅草天文台）。伊能忠敬が高橋至時のもとで天文学・測量学を学んだ所です。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/5011821257",
+      "name": "場所は OpenStreetMap（天文台跡）"
+     }
+    },
+    {
+     "id": "r_ekoin",
+     "layer": "temple",
+     "name": "回向院",
+     "type": "point",
+     "at": [35.69345, 139.79198],
+     "mark": "寺",
+     "text": "明暦の大火の焼死者を、将軍・徳川家綱の命で葬った万人塚が始まりとされます。鼠小僧次郎吉の墓があります。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/1790729912",
+      "name": "場所は OpenStreetMap（回向院）"
+     }
+    },
+    {
+     "id": "y_kira",
+     "layer": "samurai",
+     "name": "吉良邸跡",
+     "type": "point",
+     "at": [35.69328, 139.79435],
+     "mark": "武",
+     "text": "吉良義央（上野介）の本所の屋敷のあと。元禄 14 年に本所の屋敷へ移り、赤穂浪士の討ち入りの場になりました。今は小さな公園（本所松坂町公園）です。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/2812940415",
+      "name": "場所は OpenStreetMap（赤穂浪士遺蹟 吉良邸跡）"
+     }
+    },
+    {
+     "id": "y_katsu",
+     "layer": "samurai",
+     "name": "勝海舟の生まれた所",
+     "type": "point",
+     "at": [35.69365, 139.79614],
+     "mark": "所",
+     "text": "勝海舟は文政6年（1823年）、江戸本所亀沢町の生まれ。父・小吉の実家の男谷家で生まれました。印は碑の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/2812940412",
+      "name": "場所は OpenStreetMap（勝海舟誕生之地）"
+     }
+    },
+    {
+     "id": "y_tsugaru",
+     "layer": "samurai",
+     "name": "津軽家（弘前藩）の上屋敷跡",
+     "type": "point",
+     "at": [35.69701, 139.80047],
+     "mark": "武",
+     "text": "弘前藩の上屋敷は本所二ツ目（今の墨田区亀沢二丁目・北斎通り）にありました。葛飾北斎は本所割下水のそば（今の墨田区亀沢）の生まれとする説が有力です。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/9443670132",
+      "name": "場所は OpenStreetMap（すみだ北斎美術館前（津軽家上屋敷跡））"
+     }
+    },
+    {
+     "id": "y_issa",
+     "layer": "samurai",
+     "name": "小林一茶の住んだ所",
+     "type": "point",
+     "at": [35.69238, 139.79803],
+     "mark": "所",
+     "text": "俳人・小林一茶は、両国に近い本所相生町5丁目の小さな一軒家に、約 4 年暮らしました。印は案内の場所。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/6241479281",
+      "name": "場所は OpenStreetMap（小林一茶居住の地）"
+     }
+    },
+    {
+     "id": "y_hasegawa",
+     "layer": "samurai",
+     "name": "長谷川平蔵・遠山金四郎の屋敷跡",
+     "type": "point",
+     "at": [35.68855, 139.80714],
+     "mark": "武",
+     "text": "火付盗賊改役を務めた長谷川平蔵（宣以）と、江戸の町奉行を務めた遠山金四郎（景元）の屋敷のあとの碑。遠山景元は晩年、今の墨田区菊川3丁目に住みました。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/11781522029",
+      "name": "場所は OpenStreetMap（長谷川平蔵 遠山金四郎 屋敷跡）"
+     }
+    },
+    {
+     "id": "y_basho",
+     "layer": "samurai",
+     "name": "芭蕉庵の史跡",
+     "type": "point",
+     "at": [35.68406, 139.79438],
+     "mark": "所",
+     "text": "松尾芭蕉が庵を構えた深川の史跡。新大橋ができていく様子を、東岸の深川に芭蕉庵を構えていた芭蕉が句に詠んでいます。",
+     "src": {
+      "url": "https://www.openstreetmap.org/node/3387046404",
+      "name": "場所は OpenStreetMap（芭蕉庵史跡）"
      }
     }
    ]

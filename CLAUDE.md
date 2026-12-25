@@ -12,7 +12,7 @@
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`・`washington-dc/`（`tools/build_state_pages.py` で作る。手で直さない） |
 | 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
-| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（川越・江戸と、大坂・名古屋・金沢・姫路・松本・彦根・松江・熊本・会津若松。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
+| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（川越・江戸・日本橋（店）・両国と、大坂・名古屋・金沢・姫路・松本・彦根・松江・熊本・会津若松。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
 | 神社の地図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-24） | `/shrines/`（データは `tools/build_shrines.py`（Wikidata・OpenStreetMap）＋手書きの `tools/shrine_deities.tsv`・`tools/shrine_benefits.tsv` → `shrines/main.js`・`minor.js`・`deities.js`。手で直さない。仕様 `docs/spec/shrines.md`） |
 
 - 公開URL: https://immersamap.github.io/
@@ -96,6 +96,8 @@
 - Leaflet の出したままの名前の札（tooltip）は、層を外しても 0.2 秒は DOM に残る。テストで数える前に待つ（2026-12-25）
 - 城下町の図の説明の文は、覚えで書かず、Wikipedia の本文に同じ内容の言い回しがあることを機械で 1 つずつ照らす。照らす言葉は単語でなく文の単位にする（「菩提寺」だけだと別の寺の文に当たった。江戸で 8 か所を書き直した。2026-12-25）
 - 城下町の図に町を足すときは、開いたときの縮尺で印が重ならないか・部品に隠れないかを、その町でもテストする（江戸の T6〜T8）。広い町は `label_zoom`・`point_zoom` を決める
+- 城下町の図の店は「今の店の場所」。江戸時代の場所と読まれないよう、層の名前に（今の場所）と書き、移ったと記事にある店は説明に書く。公称の創業年は「公称」と書く（伊場仙。2026-12-25）
+- 印の見方の見本は、その町のその層に実際にあるもの（線・印）から作る。両国で、線の無い層に線の見本が出た（2026-12-25）
 - テストでデータをこわすときは、並びの番号（`features[10]`）でなく id で選ぶ。データを足したら、別の種類のものをこわして意味の違うテストになった（城下町の図 D11〜D19。2026-12-25）
 - 「API で取れる」と「使ってよい」は別。文化遺産オンラインの解説文はジャパンサーチの API で取れるが、サイトは無断の転用を禁じている。同じ文でも、条件は配っているサイトごとに読む（国指定文化財等データベースは「出典を記載の上、自由に」。2026-12-24）
 - Wikidata の所在地（P131）には昔の国・郡（山城国・愛宕郡）も入っている。「市・区・町・村」で終わる名前を先に選ぶ。同じ神社が 2 つ登録されていることもある（神社の地図、2026-12-24）
