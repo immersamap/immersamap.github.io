@@ -3159,7 +3159,7 @@
    "era": "小説の舞台",
    "view": [[35.6842, 139.7817], [35.7092, 139.8146]],
    "label_zoom": 15,
-   "point_zoom": 16,
+   "point_zoom": 15,
    "intro": "佐伯泰英の時代小説『居眠り磐音』に出てくる両国・深川・本所の場所を、今の地図の上に置きました。桃色の印は小説の中の場所（架空）で、場所は目安です。",
    "about": [
     "桃色の印は、小説の中の店や長屋です。実在したものではありません。どの町にあるかという設定は、小説の関連書の付録の地図と Wikipedia の記事から取り、印は自分で置きました。付録の地図の絵は写していません。",
@@ -3367,7 +3367,8 @@
       "url": "https://ja.wikipedia.org/wiki/居眠り磐音",
       "name": "設定は、小説の関連書の付録「居眠り磐音が暮らした 深川・本所地図」と Wikipedia「居眠り磐音」。場所は目安"
      },
-     "shift": [-6, -4]
+     "shift": [-6, -4],
+     "label": "left"
     },
     {
      "id": "i_kinbei",
@@ -3382,7 +3383,8 @@
       "url": "https://ja.wikipedia.org/wiki/居眠り磐音",
       "name": "設定は、小説の関連書の付録「居眠り磐音が暮らした 深川・本所地図」と Wikipedia「居眠り磐音」。場所は目安"
      },
-     "shift": [-8, -4]
+     "shift": [-8, -4],
+     "label": "left"
     },
     {
      "id": "i_miyatogawa",
@@ -3397,7 +3399,8 @@
       "url": "https://ja.wikipedia.org/wiki/居眠り磐音",
       "name": "設定は、小説の関連書の付録「居眠り磐音が暮らした 深川・本所地図」と Wikipedia「居眠り磐音」。場所は目安"
      },
-     "shift": [10, 0]
+     "shift": [10, 0],
+     "label": "right"
     },
     {
      "id": "i_jizo",
@@ -3412,7 +3415,8 @@
       "url": "https://ja.wikipedia.org/wiki/居眠り磐音",
       "name": "設定は、小説の関連書の付録「居眠り磐音が暮らした 深川・本所地図」と Wikipedia「居眠り磐音」。場所は目安"
      },
-     "shift": [-9, 0]
+     "shift": [-9, 0],
+     "label": "bottom"
     },
     {
      "id": "i_takemura",
@@ -3426,7 +3430,8 @@
      "src": {
       "url": "https://ja.wikipedia.org/wiki/居眠り磐音",
       "name": "設定は、小説の関連書の付録「居眠り磐音が暮らした 深川・本所地図」と Wikipedia「居眠り磐音」。場所は目安"
-     }
+     },
+     "label": "left"
     },
     {
      "id": "i_kinteki",
@@ -3441,7 +3446,8 @@
       "url": "https://ja.wikipedia.org/wiki/居眠り磐音",
       "name": "設定は、小説の関連書の付録「居眠り磐音が暮らした 深川・本所地図」と Wikipedia「居眠り磐音」。場所は目安"
      },
-     "shift": [0, -8]
+     "shift": [0, -8],
+     "label": "right"
     },
     {
      "id": "p_hirokoji",
@@ -3455,7 +3461,8 @@
      "src": {
       "url": "https://ja.wikipedia.org/wiki/両国広小路",
       "name": "Wikipedia「両国広小路」"
-     }
+     },
+     "label": "bottom"
     },
     {
      "id": "b_kitano",
@@ -3470,7 +3477,8 @@
      "src": {
       "url": "https://maps.gsi.go.jp/development/ichiran.html",
       "name": "国土地理院の空中写真（1945〜1950年）に写る堀・橋"
-     }
+     },
+     "label": "left"
     },
     {
      "id": "b_saruko",
@@ -3485,7 +3493,8 @@
      "src": {
       "url": "https://maps.gsi.go.jp/development/ichiran.html",
       "name": "国土地理院の空中写真（1945〜1950年）に写る堀・橋"
-     }
+     },
+     "label": "right"
     },
     {
      "id": "b_hoonji",
@@ -3499,7 +3508,8 @@
      "src": {
       "url": "https://www.openstreetmap.org/way/135838439",
       "name": "場所は OpenStreetMap（法恩寺橋）"
-     }
+     },
+     "label": "right"
     },
     {
      "id": "b_ryogoku",
@@ -3512,7 +3522,8 @@
      "src": {
       "url": "https://www.openstreetmap.org/way/156938650",
       "name": "場所は OpenStreetMap（京葉道路;両国橋）"
-     }
+     },
+     "label": "top"
     },
     {
      "id": "b_shinohashi",
@@ -3525,7 +3536,8 @@
      "src": {
       "url": "https://www.openstreetmap.org/way/54786435",
       "name": "場所は OpenStreetMap（新大橋）"
-     }
+     },
+     "label": "left"
     },
     {
      "id": "r_ekoin",
@@ -3538,7 +3550,8 @@
      "src": {
       "url": "https://www.openstreetmap.org/node/1790729912",
       "name": "場所は OpenStreetMap（回向院）"
-     }
+     },
+     "label": "right"
     },
     {
      "id": "k_kuroda",

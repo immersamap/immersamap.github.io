@@ -153,3 +153,9 @@ flowchart LR
 | ![](../test_results/20261225_history_town_27_zones_ryogoku.jpg) | ![](../test_results/20261225_history_town_28_zones_zoom17.jpg) | ![](../test_results/20261225_history_town_29_zones_iwane.jpg) |
 
 橙＝町家、緑＝武家地、紫の点線＝名前を読んだ屋敷と蔵。
+
+## 押さなくても名前が分かる（2026-12-25）
+
+| 磐音の両国（開いたところ） | 両国（縮尺 16） |
+|---|---|
+| ![](../test_results/20261225_history_town_30_names_iwane.jpg) | ![](../test_results/20261225_history_town_31_names_ryogoku16.jpg) |
