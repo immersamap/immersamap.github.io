@@ -205,16 +205,26 @@ def data_checks():
     check("D58 印の字に無いもの（「薬」）だと止まる", broken(lambda t: next(f for f in t["features"] if f["type"] == "point").update(mark="薬")))
     print("== D 切絵図の屋敷（両国）")
     kz = {f["id"]: f for f in ry["features"] if f["layer"] == "kirie1852"}
-    check("D59 切絵図：区画は 15（屋敷 14 と御竹蔵）、どれも面で、目安の印つき、名前に年と「目安」", len(kz) == 15 and all(f["type"] == "area" and f.get("approx") and "嘉永 5 年・目安" in f["name"] for f in kz.values()), str(len(kz)))
+    check("D59 切絵図：区画は 25（屋敷 24 と御竹蔵）、どれも面で、目安の印つき、名前に年と「目安」", len(kz) == 25 and all(f["type"] == "area" and f.get("approx") and "嘉永 5 年・目安" in f["name"] for f in kz.values()), str(len(kz)))
     check("D60 切絵図：出どころは国立国会図書館デジタルコレクションの本所絵図、説明に「測量した図ではない」", all(f["src"]["url"] == "https://dl.ndl.go.jp/pid/1286679" and "測量した図ではない" in f["text"] and "1852年" in f["text"] for f in kz.values()))
     # 今も残る場所（OpenStreetMap の面の真ん中）が、読んだ区画の中に入るか
     check("D61 切絵図：津軽越中守の上屋敷の中に、今の緑町公園が入る", inside([35.69633, 139.80068], kz["k_tsugaru1"]["ring"]))
     check("D62 切絵図：松平伯耆守の下屋敷の中に、今の旧安田庭園が入る", inside([35.69838, 139.79383], kz["k_hoki"]["ring"]))
     check("D63 切絵図：御竹蔵の中に、今の江戸東京博物館と横網町公園が入る", inside([35.69644, 139.79608], kz["k_takegura"]["ring"]) and inside([35.69941, 139.79606], kz["k_takegura"]["ring"]))
-    cen = lambda r: [sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r)]
+    def cen(r):
+        # 面の重心。角の平均だと、L 字形（小笠原加賀守）で欠けた角の側に寄り、隣の区画に入る
+        A = cx = cy = 0
+        for (a, b), (c, d) in zip(r, r[1:] + r[:1]):
+            k = a * d - c * b
+            A += k
+            cx += (a + c) * k
+            cy += (b + d) * k
+        return [cx / (3 * A), cy / (3 * A)]
     over = [(a, b) for a in kz for b in kz if a != b and inside(cen(kz[a]["ring"]), kz[b]["ring"])]
-    check("D64 切絵図：区画どうしが重ならない（真ん中が別の区画に入らない）、広さは 2,000〜200,000 ㎡", not over and all(2000 < area_m2(f["ring"]) < 200000 for f in kz.values()), str(over))
-    check("D65 切絵図：屋敷の種類は上 4・中 3・下 6・読めず 1", [sum(k in f["name"] for f in kz.values()) for k in ("の上屋敷", "の中屋敷", "の下屋敷", "の屋敷（")] == [4, 3, 6, 1])
+    check("D64 切絵図：区画どうしが重ならない（重心が自分の中にあり、別の区画に入らない）、広さは 2,000〜200,000 ㎡", not over and all(inside(cen(f["ring"]), f["ring"]) for f in kz.values()) and all(2000 < area_m2(f["ring"]) < 200000 for f in kz.values()), str(over))
+    check("D65 切絵図：屋敷の種類は上 4・中 4・下 8・印なし 8", [sum(k in f["name"] for f in kz.values()) for k in ("の上屋敷", "の中屋敷", "の下屋敷", "の屋敷（")] == [4, 4, 8, 8])
+    unsure = [f for f in kz.values() if "？" in f["name"]]
+    check("D68 切絵図：読みの確かでない 3 つは、名前に「？」と「読みは確かでない」、説明にどの字かがある。ほかの区画には無い", len(unsure) == 3 and all("読みは確かでない）" in f["name"] and "読みが確かでないのは、" in f["text"] for f in unsure) and not any("確かでない" in f["name"] + f["text"] for f in kz.values() if "？" not in f["name"]), str([f["name"] for f in unsure]))
     def kirie_broken(change):
         d = copy.deepcopy(SRC)
         change(next(f for t in d["towns"] if t["id"] == "ryogoku" for f in t["features"] if f["id"] == "k_kuroda"))
@@ -523,10 +533,13 @@ def kirie_checks(browser):
     kz = [f for f in ry["features"] if f["layer"] == "kirie1852"]
     page = open_page(browser, "?town=ryogoku")
     n = "[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '#B79BE0')"
-    check("K1 紫の点線の区画が 15 出て、印の見方の最初に「切絵図の屋敷と蔵（嘉永 5 年・目安）」がある", page.evaluate(n + ".length") == 15 and page.evaluate(n + ".every(p => p.getAttribute('stroke-dasharray'))") and "切絵図の屋敷と蔵（嘉永 5 年・目安）" in page.locator("#legend button").first.text_content())
+    check("K1 紫の点線の区画が 25 出て、印の見方の最初に「切絵図の屋敷と蔵（嘉永 5 年・目安）」がある", page.evaluate(n + ".length") == 25 and page.evaluate(n + ".every(p => p.getAttribute('stroke-dasharray'))") and "切絵図の屋敷と蔵（嘉永 5 年・目安）" in page.locator("#legend button").first.text_content())
     page.evaluate("__townApi.open('k_tsugaru1')")
     check("K2 区画を選ぶと、名前・年・「目安」の札・国立国会図書館の出どころが出て、線が赤くなる", page.text_content("#d-name") == "津軽越中守の上屋敷（嘉永 5 年・目安）" and page.locator("#d-approx").is_visible() and "dl.ndl.go.jp/pid/1286679" in page.get_attribute("#d-src", "href") and "緑町公園" in page.text_content("#d-text")
           and page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('stroke') === '#B8001F').length") == 1)
+    page.evaluate("__townApi.open('k_makino')")
+    check("K8 読みの確かでない区画を選ぶと、名前に「？」と注が出て、説明にどの字かが出る", page.text_content("#d-name") == "牧野剛太郎？の屋敷（嘉永 5 年・目安・読みは確かでない）" and "下の名の 1 字目" in page.text_content("#d-text") and page.locator("#d-approx").is_visible())
+    check("K9 「この図について」に、「？」の付く 3 つは読みが確かでないとある", "名前に「？」の付く 3 つは、字の読みが確かではありません" in page.text_content("#about"))
     box = page.evaluate("ids => ids.map(i => __townApi.ringPx(i))", [f["id"] for f in kz])
     size = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
     small = [f["name"] for f, r in zip(kz, box) if max(p[0] for p in r) - min(p[0] for p in r) < 12 or max(p[1] for p in r) - min(p[1] for p in r) < 12]
