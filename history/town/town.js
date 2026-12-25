@@ -27,11 +27,13 @@
     moat: { area: { color: '#1F6FA8', weight: 1.5, fillColor: '#4FA3D9', fillOpacity: 0.6 }, sw: '<span class="sw-moat"></span>' },
     lot1873: { area: { color: '#8A4B00', weight: 1.5, fillColor: '#F2A93B', fillOpacity: 0.5 }, sw: '<span class="sw-lot"></span>' },
     samurai1694: { area: { color: '#1E5E3A', weight: 1.5, fillColor: '#4FA873', fillOpacity: 0.45 }, sw: '<span class="sw-lot sw-sam"></span>' },
+    // 埋められた堀。水色の破線
+    canal: { color: '#2F7FB8', weight: 6, opacity: 0.85, label: 'tl-canal', dash: '10 7' },
     bank: { color: '#8B5A2B', weight: 5, opacity: 0.9 },
     town: { color: '#E07B00', weight: 9, opacity: 0.72, label: 'tl-street' },
     monzen: { color: '#7A4FB5', weight: 7, opacity: 0.75, label: 'tl-monzen', dash: '2 11' },
   };
-  const ICON = { gate: 'tm-gate', samurai: 'tm-samurai', town: 'tm-town', shop: 'tm-shop' };
+  const ICON = { gate: 'tm-gate', samurai: 'tm-samurai', town: 'tm-town', shop: 'tm-shop', iwane: 'tm-iwane' };
   const LABEL_ZOOM = 15;   // 通りの名前を出す縮尺
   const POINT_ZOOM = 17;   // 印の名前を出す縮尺
 

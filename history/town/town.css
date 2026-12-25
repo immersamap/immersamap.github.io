@@ -61,12 +61,15 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 .tm-samurai span { transform: rotate(-45deg); }
 .tm-town { background: #FFB21A; color: #3a2400; border-color: #3a2400; border-radius: 50%; }
 /* 店：のれんの形（上が丸い）と朱色で、ほかの印と分ける */
+/* 小説の中の場所（架空）：木の葉の形と桃色で、実在の場所の印と分ける */
+.tm-iwane { background: #C2337B; border-radius: 50% 4px 50% 4px; }
 .tm-shop { background: #C2401C; border-radius: 12px 12px 2px 2px; }
 .tm.on { outline: 3px solid #FFD34D; outline-offset: 1px; }
 .leaflet-tooltip.tl { background: rgba(255,255,255,.92); border: 0; box-shadow: 0 0 3px rgba(0,0,0,.4); padding: 1px 6px; font-size: 12.5px; font-weight: 700; color: #22262b; }
 .leaflet-tooltip.tl::before { display: none; }
 .leaflet-tooltip.tl-street { color: #7a3d00; }
 .leaflet-tooltip.tl-zone { color: #1E5E3A; background: rgba(240,250,243,.9); }
+.leaflet-tooltip.tl-canal { color: #1F5F8A; }
 .leaflet-tooltip.tl-monzen { color: #4d2c86; }
 @media (max-width: 760px) {
   body { height: auto; min-height: 100%; }

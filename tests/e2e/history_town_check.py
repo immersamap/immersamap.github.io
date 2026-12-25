@@ -9,6 +9,7 @@
 """
 import base64
 import copy
+import math
 import json
 import re
 import subprocess
@@ -35,7 +36,8 @@ SRC = json.loads((ROOT / "tools" / "history_towns.json").read_text(encoding="utf
 KAWAGOE = SRC["towns"][0]
 EDO = next(t for t in SRC["towns"] if t["id"] == "edo")
 CLOSEUPS = [t for t in SRC["towns"] if t["id"] in ("nihonbashi", "ryogoku")]
-CASTLES = [t for t in SRC["towns"] if t["id"] not in ("kawagoe", "edo", "nihonbashi", "ryogoku")]
+IWANE = next(t for t in SRC["towns"] if t["id"] == "iwane")
+CASTLES = [t for t in SRC["towns"] if t["id"] not in ("kawagoe", "edo", "nihonbashi", "ryogoku", "iwane")]
 EPTS = [f for f in EDO["features"] if f["type"] == "point"]
 POINTS = [f for f in KAWAGOE["features"] if f["type"] == "point"]
 LOTS = [f for f in KAWAGOE["features"] if f["layer"] == "lot1873"]
@@ -107,7 +109,7 @@ def broken(change):
 def data_checks():
     print("== D データと道具")
     towns = bt.check(copy.deepcopy(SRC))
-    check("D1 もとのデータが検査を通る（川越・江戸・日本橋・両国と 9 つの城）", [t["id"] for t in towns] == ["kawagoe", "edo", "nihonbashi", "ryogoku", "osaka", "nagoya", "kanazawa", "himeji", "matsumoto", "hikone", "matsue", "kumamoto", "aizu"])
+    check("D1 もとのデータが検査を通る（川越・江戸・日本橋・両国・磐音の両国と 9 つの城）", [t["id"] for t in towns] == ["kawagoe", "edo", "nihonbashi", "ryogoku", "iwane", "osaka", "nagoya", "kanazawa", "himeji", "matsumoto", "hikone", "matsue", "kumamoto", "aizu"])
     js = (ROOT / "history" / "town" / "towns.js").read_text(encoding="utf-8")
     body = json.loads(js[js.index("window.HISTORY_TOWNS = ") + len("window.HISTORY_TOWNS = "):].rstrip().rstrip(";"))
     check("D2 towns.js がもとのデータと同じ（作り直し忘れがない）", body == towns)
@@ -235,6 +237,29 @@ def data_checks():
         return False
     check("D66 切絵図の区画の名前と説明から「目安」の字を消すと止まる", kirie_broken(lambda f: f.update(name="黒田豊前守の下屋敷", text="切絵図にある区画。")))
     check("D67 切絵図の区画の出どころを http にすると止まる", kirie_broken(lambda f: f.update(src={"url": "http://dl.ndl.go.jp/pid/1286679", "name": "x"})))
+    print("== D 小説の舞台（磐音の両国）")
+    fic = [f for f in IWANE["features"] if f["layer"] == "iwane"]
+    check("D69 小説：小説の中の場所は 6、どれも目安の印つきで、名前に「小説の中の場所・目安」、説明に「架空の場所」", len(fic) == 6 and all(f.get("approx") and "（小説の中の場所・目安）" in f["name"] and "架空の場所で、印は目安です。" in f["text"] and f["mark"] == "磐" for f in fic), str(len(fic)))
+    check("D70 小説：どの場所の説明にも「付録の地図」の設定が書いてあり、出どころに付録の地図と Wikipedia", all("付録の地図" in f["text"] and "付録" in f["src"]["name"] and "Wikipedia" in f["src"]["name"] for f in fic))
+    check("D71 小説：実在の場所の層（橋・寺・切絵図・堀）に、小説の中の場所が混ざっていない", not any("小説の中の場所" in f["name"] for f in IWANE["features"] if f["layer"] != "iwane") and not any(f["mark"] == "磐" for t in SRC["towns"] for f in t["features"] if f["type"] == "point" and f["layer"] != "iwane"))
+    cn, cs = (next(f for f in IWANE["features"] if f["id"] == i)["path"] for i in ("c_rokken_n", "c_rokken_s"))
+    canal = cn + cs[1:]
+    check("D72 小説：六間堀の線（北と南の 2 本がつながる）は、竪川（北緯 35.692）から小名木川（35.684）まで南へ続き、清澄通りより西にある", cn[-1] == cs[0] and abs(canal[0][0] - 35.692) < 0.0005 and abs(canal[-1][0] - 35.684) < 0.0005 and all(a[0] > b[0] for a, b in zip(canal, canal[1:])) and all(139.795 < p[1] < 139.7975 for p in canal))
+    def to_line(pt):
+        return min(math.hypot((pt[0] - q[0]) * 111000, (pt[1] - q[1]) * 90500) for q in canal)
+    by = {f["id"]: f for f in IWANE["features"]}
+    check("D73 小説：北之橋・猿子橋は六間堀の線の上、宮戸川・金兵衛長屋は堀から 60m 以内", to_line(by["b_kitano"]["at"]) < 5 and to_line(by["b_saruko"]["at"]) < 5 and to_line(by["i_miyatogawa"]["at"]) < 60 and to_line(by["i_kinbei"]["at"]) < 60)
+    check("D74 小説：今津屋は両国橋の西、金的銀的は東にある", by["i_imazuya"]["at"][1] < by["b_ryogoku"]["at"][1] < by["i_kinteki"]["at"][1])
+    check("D75 小説：切絵図の区画は両国の図と同じ 25", sum(f["layer"] == "kirie1852" for f in IWANE["features"]) == 25)
+    def iw_broken(change):
+        d = copy.deepcopy(SRC)
+        change(next(f for t in d["towns"] if t["id"] == "iwane" for f in t["features"] if f["id"] == "i_imazuya"))
+        try:
+            bt.check(d)
+        except SystemExit:
+            return True
+        return False
+    check("D76 小説の中の場所から「目安」の字を消すと止まる", iw_broken(lambda f: f.update(name="今津屋", text="両替商。")))
     check("D21 町が 1 つも無い", broken(lambda t: None) is None and _empty())
 
 
@@ -557,6 +582,43 @@ def kirie_checks(browser):
     page.context.close()
 
 
+def iwane_checks(browser):
+    print("== W 小説の舞台（磐音の両国）")
+    t = IWANE
+    pts = [f for f in t["features"] if f["type"] == "point"]
+    page = open_page(browser, "?town=iwane")
+    check("W1 開ける：題・町の切り替えに「磐音の両国」・印の見方の最初が小説の層", page.text_content("#title") == t["title"] and page.get_attribute('#towns a[aria-current="page"]', "href").startswith("?town=iwane") and "小説『居眠り磐音』の中の場所（架空・目安）" in page.locator("#legend button").first.text_content() and not page.errors)
+    st = page.evaluate("(() => { const a = getComputedStyle(document.querySelector('#map .tm-iwane')), b = getComputedStyle(document.querySelector('#map .tm-town')), c = getComputedStyle(document.querySelector('#map .tm-temple')); return [document.querySelectorAll('#map .tm-iwane').length, a.backgroundColor !== b.backgroundColor && a.backgroundColor !== c.backgroundColor, a.borderTopLeftRadius !== a.borderTopRightRadius, document.querySelectorAll('#map .tm').length]; })()")
+    check("W2 小説の印は 6、実在の場所の印と色も形も違う。印は全部で " + str(len(pts)), st == [6, True, True, len(pts)], str(st))
+    px = page.evaluate("ids => ids.map(i => __townApi.px(i))", [f["id"] for f in pts])
+    box = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
+    out = [f["name"] for f, q in zip(pts, px) if not (0 <= q[0] <= box[0] and 0 <= q[1] <= box[1])]
+    near = [(a["name"], b["name"]) for i, (a, pa) in enumerate(zip(pts, px)) for b, pb in list(zip(pts, px))[i + 1:] if abs(pa[0] - pb[0]) < 16 and abs(pa[1] - pb[1]) < 16]
+    lg = page.evaluate("(() => { const r = document.getElementById('legendbox').getBoundingClientRect(), b = document.getElementById('bg').getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect(); return [r.left - m.left, r.bottom - m.top, b.right - m.left, b.bottom - m.top]; })()")
+    hid = [f["name"] for f, (x, y) in zip(pts, px) if (x > lg[0] - 12 and y < lg[1] + 12) or (x < lg[2] + 12 and y < lg[3] + 12)]
+    check("W3 開いたとき、印が全部地図の中にあり、重ならず、部品に隠れない", not out and not near and not hid, f"外 {out} 重なり {near} 隠れ {hid}")
+    page.evaluate("__townApi.open('i_kinbei')")
+    hide = page.evaluate("""ids => { const m = document.getElementById('map').getBoundingClientRect(), d = document.getElementById('detail').getBoundingClientRect(); return ids.filter(i => { const p = __townApi.px(i); return p[0] + m.left > d.left - 10 && p[0] + m.left < d.right + 10 && p[1] + m.top > d.top - 10; }); }""", [f["id"] for f in pts if f["layer"] == "iwane"])
+    check("W4b 説明の箱を開いても、小説の印はどれも箱の下に隠れない", not hide, str(hide))
+    check("W4 小説の場所を選ぶと、「小説の中の場所・目安」の名前、目安の札、架空と書いた説明、出どころが出る", page.text_content("#d-name") == "金兵衛長屋（小説の中の場所・目安）" and page.locator("#d-approx").is_visible() and "架空の場所で、印は目安です。" in page.text_content("#d-text") and "付録" in page.text_content("#d-src"))
+    canal = page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('stroke') === '#2F7FB8' && p.getAttribute('stroke-dasharray')).length")
+    check("W5 六間堀が水色の破線 2 本（北・南）で出て、名前の札が出る", canal == 2 and page.locator("#map .tl-canal").count() == 2 and page.locator("#map .tl-canal").first.text_content() == "六間堀")
+    tips = page.evaluate("""ids => { const m = document.getElementById('map').getBoundingClientRect(); const ts = [...document.querySelectorAll('#map .tl-canal')].map(e => e.getBoundingClientRect()); return ids.filter(i => { const p = __townApi.px(i); return ts.some(r => p[0] + m.left > r.left - 10 && p[0] + m.left < r.right + 10 && p[1] + m.top > r.top - 10 && p[1] + m.top < r.bottom + 10); }); }""", [f["id"] for f in pts])
+    check("W5b 六間堀の名前の札が、印にかぶらない", not tips, str(tips))
+    page.evaluate("__townApi.toggle('iwane')")
+    page.wait_for_timeout(400)
+    check("W6 小説の層を消すと、小説の印だけ消える（橋・寺・堀・切絵図は残る）", page.locator("#map .tm-iwane").count() == 0 and page.locator("#map .tm").count() == len(pts) - 6 and page.locator("#map .tl-canal").count() == 2)
+    check("W7 「この図について」に、架空であること・付録の地図の絵を写していないこと・まだ載せていない場所がある", all(w in page.text_content("#about") for w in ("実在したものではありません", "付録の地図の絵は写していません", "まだ載せていない場所")))
+    page.context.close()
+    page = open_page(browser, "?town=ryogoku")
+    check("W8 両国の図（史実）には、小説の印が出ない", page.locator("#map .tm-iwane").count() == 0 and "居眠り磐音" not in page.text_content("#legend"))
+    page.context.close()
+    page = open_page(browser, "?town=iwane", viewport=(390, 844))
+    page.evaluate("__townApi.open('i_imazuya')")
+    check("W9 スマホ：小説の場所を選べて、横にはみ出さない", page.text_content("#d-name").startswith("今津屋") and page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and not page.errors)
+    page.context.close()
+
+
 def abnormal_checks(browser):
     print("== E 異常系")
     page = open_page(browser, "?town=nai")
@@ -703,6 +765,12 @@ def shots(browser):
         page = open_page(browser, "?town=" + t["id"], real_tiles=True)
         shot(page, ("21_" if t in CLOSEUPS else "20_") + t["id"])
         page.context.close()
+    page = open_page(browser, "?town=iwane", real_tiles=True)
+    shot(page, "23_iwane")
+    page.evaluate("__townApi.open('i_miyatogawa')")
+    page.wait_for_timeout(800)
+    shot(page, "24_iwane_open")
+    page.context.close()
     page = open_page(browser, "?town=ryogoku", real_tiles=True)
     page.evaluate("__townApi.setZoom(16)")
     page.evaluate("__townApi.open('k_tsugaru1')")
@@ -731,6 +799,7 @@ def main():
         castle_checks(browser)
         closeup_checks(browser)
         kirie_checks(browser)
+        iwane_checks(browser)
         abnormal_checks(browser)
         mobile_checks(browser)
         shots(browser)
