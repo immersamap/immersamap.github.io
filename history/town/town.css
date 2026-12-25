@@ -74,6 +74,10 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 .tm.on { outline: 3px solid #FFD34D; outline-offset: 1px; }
 .leaflet-tooltip.tl { background: rgba(255,255,255,.92); border: 0; box-shadow: 0 0 3px rgba(0,0,0,.4); padding: 1px 6px; font-size: 12.5px; font-weight: 700; color: #22262b; }
 .leaflet-tooltip.tl::before { display: none; }
+.fl { pointer-events: none; text-align: center; font-size: 11.5px; line-height: 16px; font-weight: 700; white-space: nowrap; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+.fl-kirie { color: #3E2470; }
+.fl-machi { color: #7A3F00; }
+.fl-buke { color: #1E5E3A; }
 .leaflet-tooltip.tl-street { color: #7a3d00; }
 .leaflet-tooltip.tl-zone { color: #1E5E3A; background: rgba(240,250,243,.9); }
 .leaflet-tooltip.tl-canal { color: #1F5F8A; }

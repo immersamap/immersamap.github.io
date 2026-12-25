@@ -21,9 +21,9 @@
     // 一帯（広い面）は点線。名前は地図に出したままにする
     buke1694: { area: { color: '#1E5E3A', weight: 3, dashArray: '2 7', fillColor: '#6BBF8A', fillOpacity: 0.22 }, on: { weight: 5, color: '#B8001F', dashArray: '2 7' }, zone: true, sw: '<span class="sw-zone"></span>' },
     // 切絵図から読んだ区画。測量図でないので点線（目安）。色は紫で、ほかの面と分ける
-    machi1852: { area: { color: '#A65A00', weight: 1, fillColor: '#F29A2E', fillOpacity: 0.5 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-machi"></span>' },
-    buke1852: { area: { color: '#2E7D4F', weight: 1, fillColor: '#7CC796', fillOpacity: 0.32 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-buke"></span>' },
-    kirie1852: { area: { color: '#5B3A8C', weight: 2, dashArray: '5 4', fillColor: '#B79BE0', fillOpacity: 0.38 }, sw: '<span class="sw-kirie"></span>' },
+    machi1852: { name: { cls: 'fl-machi', max: 8, text: () => '町家' }, area: { color: '#A65A00', weight: 1, fillColor: '#F29A2E', fillOpacity: 0.5 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-machi"></span>' },
+    buke1852: { name: { cls: 'fl-buke', max: 8, text: () => '武家地' }, area: { color: '#2E7D4F', weight: 1, fillColor: '#7CC796', fillOpacity: 0.32 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-buke"></span>' },
+    kirie1852: { name: { cls: 'fl-kirie', text: (f) => f.name.split('（')[0].replace(/の(上|中|下)?屋敷$/, '') }, area: { color: '#5B3A8C', weight: 2, dashArray: '5 4', fillColor: '#B79BE0', fillOpacity: 0.38 }, sw: '<span class="sw-kirie"></span>' },
     moat: { area: { color: '#1F6FA8', weight: 1.5, fillColor: '#4FA3D9', fillOpacity: 0.6 }, sw: '<span class="sw-moat"></span>' },
     lot1873: { area: { color: '#8A4B00', weight: 1.5, fillColor: '#F2A93B', fillOpacity: 0.5 }, sw: '<span class="sw-lot"></span>' },
     samurai1694: { area: { color: '#1E5E3A', weight: 1.5, fillColor: '#4FA873', fillOpacity: 0.45 }, sw: '<span class="sw-lot sw-sam"></span>' },
@@ -37,7 +37,7 @@
   const LABEL_ZOOM = 15;   // 通りの名前を出す縮尺
   const POINT_ZOOM = 17;   // 印の名前を出す縮尺
 
-  const state = { town: null, bg: 'now', shown: true, op: 100, off: {}, groups: {}, labels: [], marks: {}, lots: {}, sel: null, tile: null };
+  const state = { town: null, bg: 'now', shown: true, op: 100, off: {}, groups: {}, labels: [], fits: [], marks: {}, lots: {}, sel: null, tile: null };
   let map = null;
 
   function pick() {
@@ -93,7 +93,8 @@
     t.features.forEach((f) => {
       const g = state.groups[f.layer];
       let layer;
-      const tip = esc(f.name);
+      // 印の横に出す名前。小説の場所は長い断り書き（印の形と色・説明で分かる）を省く
+      const tip = esc(f.name.replace(/（小説の中の場所・目安）$/, ''));
       if (f.type === 'area') {
         const a = (STYLE[f.layer] || {}).area;
         layer = L.polygon(f.rings || f.ring, a || { color: '#2F5D8C', weight: 2.5, dashArray: '7 6', fillColor: '#2F5D8C', fillOpacity: 0.13 });
@@ -108,6 +109,8 @@
           // 広がり（何区画もまとめた面）は、名前のある区画の下に敷く。出し入れしても上に来ないように
           if (STYLE[f.layer].under) layer.on('add', () => layer.bringToBack());
           state.lots[f.id] = layer;
+          // 面の中に名前を書く（押さなくても分かるように）。面に収まる縮尺のときだけ出す
+          if (STYLE[f.layer].name) fitLabels(f, layer, g, t);
         }
       } else if (f.type === 'line') {
         const s = STYLE[f.layer] || STYLE.bank;
@@ -120,9 +123,11 @@
         }
       } else {
         layer = L.marker(f.at, { icon: icon(f, false), title: f.name, alt: f.name, keyboard: true });
-        const left = f.label === 'left';
+        // 名前を印のどちら側に出すか（近い印どうしで名前が重ならないように、データで決める）
+        const dir = f.label || 'right';
         const sh = f.shift || [0, 0];
-        layer.bindTooltip(tip, { permanent: true, direction: left ? 'left' : 'right', offset: [(left ? -14 : 14) + sh[0], sh[1]], className: 'tl' });
+        const off = { left: [-14, 0], right: [14, 0], top: [0, -14], bottom: [0, 14] }[dir];
+        layer.bindTooltip(tip, { permanent: true, direction: dir, offset: [off[0] + sh[0], off[1] + sh[1]], className: 'tl' });
         state.labels.push({ layer: layer, zoom: t.point_zoom || POINT_ZOOM, f: f });
         state.marks[f.id] = layer;
       }
@@ -134,8 +139,40 @@
     labels();
   }
 
+  function ringArea(r) { let s = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; s += a[1] * b[0] - b[1] * a[0]; } return s / 2; }
+  function ringCenter(r) {
+    const A = ringArea(r); let y = 0, x = 0;
+    for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; const c = a[1] * b[0] - b[1] * a[0]; y += (a[0] + b[0]) * c; x += (a[1] + b[1]) * c; }
+    return [y / (6 * A), x / (6 * A)];
+  }
+  function inRing(p, r) {
+    let n = false;
+    for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < a[0] + (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1])) n = !n; }
+    return n;
+  }
+  function fitLabels(f, owner, g, t) {
+    const st = STYLE[f.layer].name;
+    // 区画は 1 つずつ（「津軽越中守」）、広がりは大きな輪から数個だけ（「町家」「武家地」）
+    const text = st.text(f);
+    const rings = f.rings ? f.rings.slice().sort((a, b) => Math.abs(ringArea(b)) - Math.abs(ringArea(a))).slice(0, st.max) : [f.ring];
+    const lots = f.rings ? t.features.filter((x) => x.ring && STYLE[x.layer] && STYLE[x.layer].name) : [];
+    rings.forEach((r, i) => {
+      const c = ringCenter(r);
+      if (!inRing(c, r) || lots.some((x) => inRing(c, x.ring))) return;   // 名前つきの区画の上には書かない
+      const w = Math.ceil(text.length * 11.5) + 2;
+      const m = L.marker(c, { interactive: false, keyboard: false, opacity: 0, icon: L.divIcon({ className: 'fl ' + st.cls, iconSize: [w, 16], html: esc(text) }) });
+      g.addLayer(m);
+      state.fits.push({ id: f.id + (f.rings ? '#' + i : ''), text: text, mark: m, owner: owner, box: L.latLngBounds(r), w: w, on: false });
+    });
+  }
+
   function labels() {
     const z = map.getZoom();
+    state.fits.forEach((x) => {
+      const a = map.latLngToContainerPoint(x.box.getNorthWest()), b = map.latLngToContainerPoint(x.box.getSouthEast());
+      x.on = map.hasLayer(x.owner) && b.x - a.x >= x.w && b.y - a.y >= 18;
+      x.mark.setOpacity(x.on ? 1 : 0);
+    });
     state.labels.forEach((x) => {
       const tt = x.layer.getTooltip();
       if (!tt) return;
@@ -278,6 +315,7 @@
       llPx: (ll) => { const c = map.latLngToContainerPoint(ll); return [c.x, c.y]; },
       ringPx: (id) => t.features.find((x) => x.id === id).ring.map((p) => { const c = map.latLngToContainerPoint(p); return [c.x, c.y]; }),
       focus: (id, z) => { const f = t.features.find((x) => x.id === id); map.setView(f.at || (f.path || f.ring || f.rings[0])[0], z, { animate: false }); },
+      fitShown: () => state.fits.filter((x) => x.on).map((x) => [x.id, x.text]),
       labelsShown: () => state.labels.filter((x) => map.hasLayer(x.layer.getTooltip())).map((x) => x.f.id),
     };
   }

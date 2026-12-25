@@ -675,6 +675,46 @@ def zone_checks(browser):
         page.context.close()
 
 
+def name_checks(browser):
+    print("== A 押さなくても名前が分かる")
+    page = open_page(browser, "?town=iwane")
+    pts = [f for f in IWANE["features"] if f["type"] == "point"]
+    shown = page.evaluate("__townApi.labelsShown()")
+    check("A1 磐音の両国：開いたときから、印の名前が全部出ている（宮戸川・金兵衛長屋・今津屋も）", all(f["id"] in shown for f in pts), str([f["id"] for f in pts if f["id"] not in shown]))
+    tips = page.evaluate("[...document.querySelectorAll('#map .leaflet-tooltip.tl')].map(e => { const r = e.getBoundingClientRect(); return [e.textContent, r.left, r.top, r.right, r.bottom]; })")
+    names = [t[0] for t in tips]
+    check("A2 小説の場所の名前の札は短い名前（「鰻処 宮戸川」）で、断り書きは印の見方と説明に残る", "鰻処 宮戸川" in names and "金兵衛長屋" in names and "今津屋" in names and not any("小説の中の場所" in n for n in names)
+          and "架空" in page.text_content('#legend button[data-layer="iwane"]'))
+    hit = [(a[0], b[0]) for i, a in enumerate(tips) for b in tips[i + 1:] if a[1] < b[3] - 2 and b[1] < a[3] - 2 and a[2] < b[4] - 2 and b[2] < a[4] - 2 and "六間堀" not in (a[0], b[0])]
+    check("A3 印の名前の札どうしが重ならない", not hit, str(hit))
+    m = page.evaluate("(() => { const r = document.getElementById('map').getBoundingClientRect(); return [r.left, r.top]; })()")
+    px = {f["name"].replace("（小説の中の場所・目安）", ""): page.evaluate("i => __townApi.px(i)", f["id"]) for f in pts}
+    cover = [(t[0], n) for t in tips for n, p in px.items() if n != t[0] and t[1] + 2 < p[0] + m[0] < t[3] - 2 and t[2] + 2 < p[1] + m[1] < t[4] - 2]
+    check("A4 名前の札が、ほかの印の真ん中を隠さない", not cover, str(cover))
+    lg = page.evaluate("(() => { const r = document.getElementById('legendbox').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })()")
+    under = [t[0] for t in tips if t[1] < lg[2] and lg[0] < t[3] and t[2] < lg[3] and lg[1] < t[4]]
+    check("A5 名前の札が、印の見方の下に入らない", not under, str(under))
+    page.context.close()
+
+    page = open_page(browser, "?town=ryogoku")
+    page.evaluate("void __townApi.focus('k_tsugaru1', 16)")
+    page.wait_for_timeout(500)
+    fit = dict(page.evaluate("__townApi.fitShown()"))
+    check("A6 両国（縮尺 16）：屋敷の中に名前（御竹蔵・津軽越中守）、広がりの中に「町家」「武家地」が書かれる", fit.get("k_takegura") == "御竹蔵" and fit.get("k_tsugaru1") == "津軽越中守" and "町家" in fit.values() and "武家地" in fit.values(), str(fit)[:200])
+    box = page.evaluate("""() => [...document.querySelectorAll('#map .fl')].filter(e => getComputedStyle(e).opacity === '1').map(e => { const r = e.getBoundingClientRect(); const p = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return [e.textContent, getComputedStyle(e).pointerEvents, !!(p && (p.tagName === 'path' || p.closest('.tm, .leaflet-tooltip, #legendbox, #bg, .leaflet-control')))]; })""")
+    check("A7 面の名前は押すじゃまをしない（下の面や印が押せる）", box and all(b[1] == "none" and b[2] for b in box), str([b for b in box if not (b[1] == "none" and b[2])][:3]))
+    check("A8 読みの確かでない区画は、名前にも「？」が付いたまま", all("？" in v for k, v in fit.items() if k in ("k_makino", "k_kutsuki", "k_uemura")))
+    page.evaluate("__townApi.toggle('kirie1852')")
+    page.wait_for_timeout(300)
+    fit2 = dict(page.evaluate("__townApi.fitShown()"))
+    check("A9 区画の層を消すと区画の名前も消え、広がりの名前は残る", not any(k.startswith("k_") for k in fit2) and "武家地" in fit2.values())
+    page.evaluate("__townApi.toggle('kirie1852')")
+    page.evaluate("__townApi.setZoom(13)")
+    page.wait_for_timeout(500)
+    check("A10 引いて面が小さくなると、収まらない名前は出さない", not page.evaluate("__townApi.fitShown()") and not page.errors, str(page.errors[:1]))
+    page.context.close()
+
+
 def overlay_checks(browser):
     print("== O 昔の図の出し入れと濃さ")
     vis = "['overlayPane', 'markerPane', 'tooltipPane'].map(n => { const p = document.querySelector('#map .leaflet-' + n.replace('Pane', '-pane')); const c = getComputedStyle(p); return [c.visibility, c.opacity]; })"
@@ -892,6 +932,7 @@ def main():
         iwane_checks(browser)
         overlay_checks(browser)
         zone_checks(browser)
+        name_checks(browser)
         abnormal_checks(browser)
         mobile_checks(browser)
         shots(browser)
