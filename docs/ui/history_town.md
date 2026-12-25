@@ -20,7 +20,7 @@ flowchart LR
 ```
 ┌ 城下町の図 [試作] ─────────────── 日本の歴史地図へ ┐
 ├──────────┬────────────────────────────────┤
-│ 時代          │ [今の地図|1960年代|1970年代|今の写真]  ┌印の見方┐│
+│ 時代          │ [今の地図|今の写真] ☑昔の図を出す 濃さ━●  ┌印の見方┐│
 │ 川越の城下町  │                                        │城の範囲 ││
 │ 説明          │            地図                        │土塁 …  ││
 │ 案内          │                                        └────┘│
@@ -36,7 +36,7 @@ flowchart LR
 | 開いたところ | ![](../test_results/20261225_history_town_01_top.jpg) |
 | 印を押した | ![](../test_results/20261225_history_town_02_detail.jpg) |
 | 拡大（印の名前が出る） | ![](../test_results/20261225_history_town_03_zoom17.jpg) |
-| 1960年代の写真 | ![](../test_results/20261225_history_town_05_1960.jpg) |
+| 今の写真 | ![](../test_results/20261225_history_town_05_photo.jpg) |
 | スマホ | ![](../test_results/20261225_history_town_06_mobile_detail.jpg) |
 
 ## 印の見分け
@@ -139,3 +139,9 @@ flowchart LR
 | ![](../test_results/20261225_history_town_23_iwane.jpg) | ![](../test_results/20261225_history_town_24_iwane_open.jpg) |
 
 通しで見て直したこと：六間堀の名前の札が宮戸川の印にかぶった → 堀の線を北之橋で北と南に分け、札を 2 つにした。説明の箱の下に深川の印が隠れた → 開く範囲を動かした。縮尺を 1 段引く案は、印が固まって見づらいのでやめた。
+
+## 昔の図の出し入れと濃さ（2026-12-25）
+
+| 今の写真の上に、濃さ 50% | 昔の図を消したところ |
+|---|---|
+| ![](../test_results/20261225_history_town_25_overlay_50.jpg) | ![](../test_results/20261225_history_town_26_overlay_off.jpg) |
