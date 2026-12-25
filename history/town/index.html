@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 城下町の図（試作）。オーナーが画面で確かめるまで、どこからもリンクせず検索にも出さない（noindex。仕様 docs/spec/history_town.md） -->
+<title>城下町の図（試作）｜川越の城と町を今の地図の上で見る</title>
+<meta name="description" content="江戸時代の城下町を、今の地図の上に描き直した図。城の範囲・門や櫓のあと・町人の町・寺社を、資料の出どころつきで見られます。">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="192x192" href="../../favicon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="town.css">
+</head>
+<body>
+<header id="top">
+  <h1 class="brand">城下町の図<span class="proto">試作</span></h1>
+  <a id="tohistory" href="../map/">日本の歴史地図へ</a>
+</header>
+<main id="wrap">
+  <div id="mapbox">
+    <div id="map" role="region" aria-label="城下町の図"></div>
+    <p id="mapmsg" role="status" hidden></p>
+    <div id="bg" role="group" aria-label="背景の地図"></div>
+    <section id="detail" hidden aria-live="polite">
+      <button type="button" id="d-close" aria-label="説明を閉じる">×</button>
+      <h3 id="d-name"></h3>
+      <p id="d-approx" hidden>場所は目安です</p>
+      <p id="d-text"></p>
+      <p class="src">出どころ：<a id="d-src" target="_blank" rel="noopener"></a></p>
+    </section>
+  </div>
+  <section id="legendbox" aria-label="印の見方">
+    <h2>印の見方<small>（押すと出し入れ）</small></h2>
+    <ul id="legend"></ul>
+  </section>
+  <aside id="card" aria-label="この町の説明">
+    <p id="era"></p>
+    <h2 id="title"></h2>
+    <p id="intro"></p>
+    <p id="hint">印や線を押すと、説明と出どころが出ます。背景を昔の写真に替えて見比べられます。</p>
+    <details id="about">
+      <summary>この図について（作り方と限界）</summary>
+      <ul id="aboutlist"></ul>
+      <h3>出典</h3>
+      <ul id="sources"></ul>
+    </details>
+  </aside>
+</main>
+<script src="towns.js"></script>
+<script src="town.js"></script>
+</body>
+</html>

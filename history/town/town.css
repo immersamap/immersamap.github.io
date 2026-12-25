@@ -1,0 +1,70 @@
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; color: #22262b; background: #f4f1ea; display: flex; flex-direction: column; }
+#top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; background: #2b2420; color: #fff; }
+.brand { font-size: 18px; margin: 0; letter-spacing: .04em; }
+.proto { font-size: 11px; font-weight: 500; margin-left: 8px; padding: 2px 7px; border: 1px solid #d9b98a; border-radius: 10px; color: #f1d9b0; vertical-align: 2px; }
+#tohistory { color: #f1d9b0; font-size: 13px; }
+#wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px 1fr; grid-template-rows: 1fr; grid-template-areas: "card map"; position: relative; }
+#mapbox { grid-area: map; position: relative; min-height: 0; }
+#map { position: absolute; inset: 0; background: #e6e2d8; }
+#map.bg-photo .leaflet-tile-pane { filter: none; }
+#map.bg-osm .leaflet-tile-pane { filter: saturate(.35) brightness(1.04); }
+#mapmsg { position: absolute; z-index: 900; left: 50%; top: 56px; transform: translateX(-50%); margin: 0; padding: 8px 14px; background: #fff7e0; border: 1px solid #d9a441; border-radius: 6px; font-size: 14px; max-width: 90%; }
+#bg { position: absolute; z-index: 800; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 0; background: #fff; border-radius: 6px; box-shadow: 0 1px 5px rgba(0,0,0,.35); overflow: hidden; max-width: calc(100% - 20px); }
+#bg button { border: 0; border-right: 1px solid #ddd; background: #fff; padding: 8px 11px; font-size: 13px; cursor: pointer; color: #22262b; min-height: 36px; }
+#bg button:last-child { border-right: 0; }
+#bg button[aria-pressed="true"] { background: #2b2420; color: #fff; font-weight: 700; }
+#legendbox { position: absolute; z-index: 800; right: 10px; top: 10px; background: rgba(255,255,255,.95); border-radius: 6px; box-shadow: 0 1px 5px rgba(0,0,0,.35); padding: 8px 8px 6px; max-width: 230px; }
+#legendbox h2 { font-size: 13px; margin: 0 4px 4px; }
+#legendbox h2 small { font-weight: 400; color: #666; font-size: 11px; }
+#legend { list-style: none; margin: 0; padding: 0; }
+#legend button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 4px; font-size: 13px; text-align: left; cursor: pointer; color: #22262b; border-radius: 4px; min-height: 30px; }
+#legend button:hover { background: #f0ece2; }
+#legend button[aria-pressed="false"] { color: #999; text-decoration: line-through; }
+#legend button[aria-pressed="false"] .sw { opacity: .3; }
+.sw { flex: none; width: 30px; height: 22px; display: flex; align-items: center; justify-content: center; }
+.sw-line { width: 30px; height: 0; border-top: 6px solid; border-radius: 3px; }
+.sw-area { width: 28px; height: 18px; border: 2px dashed #2F5D8C; background: rgba(47,93,140,.18); }
+#card { grid-area: card; overflow-y: auto; padding: 16px 16px 24px; background: #fffdf8; border-right: 1px solid #ddd5c5; }
+#era { margin: 0; font-size: 12px; color: #7a6a55; }
+#title { margin: 2px 0 8px; font-size: 22px; font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; }
+#intro { margin: 0 0 10px; line-height: 1.75; font-size: 14.5px; }
+#hint { margin: 0 0 14px; font-size: 13px; color: #555; line-height: 1.6; }
+#detail { position: absolute; z-index: 850; left: 10px; bottom: 30px; width: min(380px, calc(100% - 70px)); margin: 0; padding: 12px 14px; box-shadow: 0 2px 8px rgba(0,0,0,.35); background: #fff; border: 1px solid #d8cdb8; border-left: 5px solid #2b2420; border-radius: 6px; }
+#d-close { position: absolute; right: 4px; top: 4px; width: 36px; height: 36px; border: 0; background: none; font-size: 20px; cursor: pointer; color: #555; }
+#d-name { margin: 0 34px 4px 0; font-size: 17px; }
+#d-approx { display: inline-block; margin: 0 0 6px; padding: 1px 8px; font-size: 12px; background: #fff1cc; border: 1px solid #d9a441; border-radius: 10px; }
+#d-text { margin: 0 0 8px; line-height: 1.75; font-size: 14.5px; }
+.src { margin: 0; font-size: 12.5px; color: #555; }
+.src a, #sources a { color: #1a5a96; word-break: break-all; }
+#about { font-size: 13.5px; line-height: 1.7; border-top: 1px solid #e3dccd; padding-top: 10px; }
+#about summary { cursor: pointer; font-weight: 700; padding: 4px 0; }
+#about ul { padding-left: 1.2em; margin: 6px 0 10px; }
+#about h3 { font-size: 13px; margin: 8px 0 2px; }
+/* 地図の上の印。位置（position）は Leaflet が決めるので変えない */
+.tm { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; line-height: 1; color: #fff; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.55); cursor: pointer; }
+.tm-gate { background: #1F2D45; border-radius: 3px; }
+.tm-temple { background: #5B6770; border-radius: 50%; }
+.tm-shrine { background: #D2382B; border-radius: 50%; }
+.tm-samurai { background: #2E7D4F; border-radius: 3px; transform: rotate(45deg); }
+.tm-samurai span { transform: rotate(-45deg); }
+.tm-town { background: #FFB21A; color: #3a2400; border-color: #3a2400; border-radius: 50%; }
+.tm.on { outline: 3px solid #FFD34D; outline-offset: 1px; }
+.leaflet-tooltip.tl { background: rgba(255,255,255,.92); border: 0; box-shadow: 0 0 3px rgba(0,0,0,.4); padding: 1px 6px; font-size: 12.5px; font-weight: 700; color: #22262b; }
+.leaflet-tooltip.tl::before { display: none; }
+.leaflet-tooltip.tl-street { color: #7a3d00; }
+.leaflet-tooltip.tl-monzen { color: #4d2c86; }
+@media (max-width: 760px) {
+  body { height: auto; min-height: 100%; }
+  #wrap { display: block; }
+  #mapbox { height: 62vh; min-height: 320px; }
+  #legendbox { position: static; max-width: none; box-shadow: none; border-radius: 0; border-bottom: 1px solid #ddd5c5; padding: 8px 10px; }
+  #legend { display: grid; grid-template-columns: 1fr 1fr; gap: 0 6px; }
+  #legend button { font-size: 12.5px; min-height: 36px; }
+  #card { border-right: 0; overflow: visible; }
+  #bg button { padding: 8px 8px; font-size: 12px; }
+  #detail { left: 8px; bottom: 26px; width: calc(100% - 66px); }
+  #d-text { font-size: 14px; line-height: 1.65; }
+}
