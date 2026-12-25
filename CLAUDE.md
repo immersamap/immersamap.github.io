@@ -12,7 +12,7 @@
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`・`washington-dc/`（`tools/build_state_pages.py` で作る。手で直さない） |
 | 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
-| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（川越と江戸。`?town=edo` で切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
+| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（川越・江戸と、大坂・名古屋・金沢・姫路・松本・彦根・松江・熊本・会津若松。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
 | 神社の地図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-24） | `/shrines/`（データは `tools/build_shrines.py`（Wikidata・OpenStreetMap）＋手書きの `tools/shrine_deities.tsv`・`tools/shrine_benefits.tsv` → `shrines/main.js`・`minor.js`・`deities.js`。手で直さない。仕様 `docs/spec/shrines.md`） |
 
 - 公開URL: https://immersamap.github.io/
