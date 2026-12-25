@@ -12,8 +12,6 @@
   const BGS = [
     { id: 'now', name: '今の地図', cls: 'bg-osm', url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', max: 19,
       att: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' },
-    { id: '1960', name: '1960年代の写真', cls: 'bg-photo', url: 'https://cyberjapandata.gsi.go.jp/xyz/ort_old10/{z}/{x}/{y}.png', max: 17, att: GSI + '（1961〜1969年の空中写真）' },
-    { id: '1970', name: '1970年代の写真', cls: 'bg-photo', url: 'https://cyberjapandata.gsi.go.jp/xyz/gazo1/{z}/{x}/{y}.jpg', max: 17, att: GSI + '（1974〜1978年の空中写真）' },
     { id: 'photo', name: '今の写真', cls: 'bg-photo', url: 'https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', max: 18, att: GSI + '（今の空中写真）' },
   ];
   // 層ごとの見た目。種類は「形・色・字」の 2 つ以上で分ける
@@ -37,7 +35,7 @@
   const LABEL_ZOOM = 15;   // 通りの名前を出す縮尺
   const POINT_ZOOM = 17;   // 印の名前を出す縮尺
 
-  const state = { town: null, bg: 'now', off: {}, groups: {}, labels: [], marks: {}, lots: {}, sel: null, tile: null };
+  const state = { town: null, bg: 'now', shown: true, op: 100, off: {}, groups: {}, labels: [], marks: {}, lots: {}, sel: null, tile: null };
   let map = null;
 
   function pick() {
@@ -158,6 +156,24 @@
     labels();
   }
 
+  // 昔の図をまとめて出し入れし、濃さを変える。層ごとの出し入れ（印の見方）はそのまま残る
+  function overlay(shown, op) {
+    state.shown = !!shown;
+    const v = Number(op);
+    state.op = Number.isFinite(v) ? Math.max(10, Math.min(100, Math.round(v / 10) * 10)) : 100;   // 数でなければ 100%
+    ['overlayPane', 'shadowPane', 'markerPane', 'tooltipPane'].forEach((n) => {
+      const p = map.getPane(n);
+      p.style.opacity = String(state.op / 100);
+      p.style.visibility = state.shown ? '' : 'hidden';
+    });
+    $('ovl-on').checked = state.shown;
+    $('ovl-op').value = String(state.op);
+    $('ovl-op').disabled = !state.shown;
+    $('ovl-val').textContent = state.op + '%';
+    $('legendbox').classList.toggle('off', !state.shown);
+    if (!state.shown && state.sel) hide();
+  }
+
   function setBg(id) {
     const b = BGS.find((x) => x.id === id);
     if (!b) return;
@@ -208,7 +224,12 @@
     $('legend').innerHTML = t.layers.map((l) =>
       '<li><button type="button" data-layer="' + esc(l.id) + '" aria-pressed="true"><span class="sw">' + swatch(l, t) + '</span>' + esc(l.name) + '</button></li>').join('');
     $('legend').addEventListener('click', (e) => { const b = e.target.closest('button[data-layer]'); if (b) toggle(b.dataset.layer); });
-    $('bg').innerHTML = BGS.map((b) => '<button type="button" data-bg="' + b.id + '" aria-pressed="false">' + esc(b.name) + '</button>').join('');
+    // 背景の切り替えの右に、昔の図（重ねた線・面・印）の出し入れと濃さ
+    $('bg').innerHTML = BGS.map((b) => '<button type="button" data-bg="' + b.id + '" aria-pressed="false">' + esc(b.name) + '</button>').join('') +
+      '<span id="ovl"><label><input type="checkbox" id="ovl-on" checked> 昔の図を出す</label>' +
+      '<label>濃さ <input type="range" id="ovl-op" min="10" max="100" step="10" value="100"> <output id="ovl-val" for="ovl-op">100%</output></label></span>';
+    $('ovl-on').addEventListener('change', (e) => overlay(e.target.checked, state.op));
+    $('ovl-op').addEventListener('input', (e) => overlay(state.shown, Number(e.target.value)));
     $('bg').addEventListener('click', (e) => { const b = e.target.closest('button[data-bg]'); if (b) setBg(b.dataset.bg); });
     $('d-close').addEventListener('click', hide);
   }
@@ -240,6 +261,8 @@
       town: () => t.id,
       bg: () => state.bg,
       setBg: setBg,
+      overlay: () => [state.shown, state.op],
+      setOverlay: overlay,
       toggle: toggle,
       visible: () => t.layers.reduce((o, l) => { o[l.id] = map.hasLayer(state.groups[l.id]); return o; }, {}),
       open: (id) => { const f = t.features.find((x) => x.id === id); if (f) show(f); return !!f; },

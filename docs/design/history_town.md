@@ -294,3 +294,21 @@ flowchart LR
 - 橋：写真に写る橋のうち、新大橋通りの所を北之橋、その南 2 つ目を猿子橋に当てた（付録の地図の並び：北之橋・中橋・猿子橋）。名前の当てはめは目安。
 - 両国西広小路：両国橋の西詰（Wikipedia「両国広小路」）。印は目安。
 - 切絵図の区画・両国橋・新大橋・回向院は、両国の図のものを写している。両国の図を直したら、こちらも合わせる。
+
+## 12. 昔の図の出し入れと濃さの作り（2026-12-25）
+
+```mermaid
+sequenceDiagram
+  participant U as 見る人
+  participant B as 左上の部品（チェック・つまみ）
+  participant J as town.js overlay()
+  participant L as Leaflet の層の入れ物（線と面・印・名前の札）
+  U->>B: チェックを外す／つまみを動かす
+  B->>J: overlay(出すか, 濃さ)
+  J->>L: visibility と opacity を付ける
+  J->>B: 数字（%）・つまみの使える使えないを合わせる
+  J-->>U: 消したときは、開いていた説明を閉じる
+```
+
+- 層を 1 つずつ外さず、Leaflet の入れ物（overlayPane・markerPane・tooltipPane・shadowPane）に付ける。層ごとの出し入れの状態に触らないので、戻したときに元どおりになる。
+- 数でない値は 100%、範囲の外は 10〜100% に収める。

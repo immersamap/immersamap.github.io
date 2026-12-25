@@ -14,7 +14,12 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 #mapmsg { position: absolute; z-index: 900; left: 50%; top: 56px; transform: translateX(-50%); margin: 0; padding: 8px 14px; background: #fff7e0; border: 1px solid #d9a441; border-radius: 6px; font-size: 14px; max-width: 90%; }
 #bg { position: absolute; z-index: 800; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 0; background: #fff; border-radius: 6px; box-shadow: 0 1px 5px rgba(0,0,0,.35); overflow: hidden; max-width: calc(100% - 20px); }
 #bg button { border: 0; border-right: 1px solid #ddd; background: #fff; padding: 8px 11px; font-size: 13px; cursor: pointer; color: #22262b; min-height: 36px; }
-#bg button:last-child { border-right: 0; }
+#ovl { display: flex; align-items: center; gap: 10px; padding: 0 10px; font-size: 13px; color: #22262b; min-height: 36px; }
+#ovl label { display: flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
+#ovl input[type="checkbox"] { width: 17px; height: 17px; margin: 0; }
+#ovl input[type="range"] { width: 86px; }
+#ovl output { min-width: 3em; font-variant-numeric: tabular-nums; }
+#legendbox.off #legend { opacity: .35; }
 #bg button[aria-pressed="true"] { background: #2b2420; color: #fff; font-weight: 700; }
 #legendbox { position: absolute; z-index: 800; right: 10px; top: 10px; background: rgba(255,255,255,.95); border-radius: 6px; box-shadow: 0 1px 5px rgba(0,0,0,.35); padding: 8px 8px 6px; max-width: 230px; }
 #legendbox h2 { font-size: 13px; margin: 0 4px 4px; }
