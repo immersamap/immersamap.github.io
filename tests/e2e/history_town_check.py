@@ -200,9 +200,31 @@ def data_checks():
     check("D53 日本橋：店は 11、どれも場所の出どころが OpenStreetMap の点・面で、印の字が「店」", len(shops) == 11 and all(osm.match(f["src"]["url"]) and f["mark"] == "店" for f in shops), str(len(shops)))
     check("D54 日本橋：どの店の説明にも、創業の年か年号がある", all(re.search(r"\d{4}年|天保年間", f["text"]) for f in shops), str([f["name"] for f in shops if not re.search(r"\d{4}年|天保年間", f["text"])]))
     check("D55 日本橋：店の記事が出典に 1 つずつある（店の数より多い）", sum("ja.wikipedia.org" in x["url"] for x in nb["sources"]) >= len(shops))
-    check("D56 両国：橋 3・寺 1・屋敷のあとと人の場所 6 以上、目安のものは無い", sum(f["mark"] == "橋" for f in ry["features"]) == 3 and sum(f["layer"] == "temple" for f in ry["features"]) == 1 and sum(f["layer"] == "samurai" for f in ry["features"]) >= 6 and not any(f.get("approx") for f in ry["features"]))
-    check("D57 日本橋・両国：点の場所の出どころは OpenStreetMap、線は江戸の図と同じ出どころ", all(osm.match(f["src"]["url"]) or f["type"] == "line" or f["id"] == "p_nihonbashi" for t in CLOSEUPS for f in t["features"]))
+    check("D56 両国：橋 3・寺 1・屋敷のあとと人の場所 6 以上、印に目安のものは無い", sum(f.get("mark") == "橋" for f in ry["features"]) == 3 and sum(f["layer"] == "temple" for f in ry["features"]) == 1 and sum(f["layer"] == "samurai" for f in ry["features"]) >= 6 and not any(f.get("approx") for f in ry["features"] if f["type"] == "point"))
+    check("D57 日本橋・両国：点の場所の出どころは OpenStreetMap、線は江戸の図と同じ出どころ", all(osm.match(f["src"]["url"]) or f["type"] == "line" or f["id"] == "p_nihonbashi" for t in CLOSEUPS for f in t["features"] if f["layer"] != "kirie1852"))
     check("D58 印の字に無いもの（「薬」）だと止まる", broken(lambda t: next(f for f in t["features"] if f["type"] == "point").update(mark="薬")))
+    print("== D 切絵図の屋敷（両国）")
+    kz = {f["id"]: f for f in ry["features"] if f["layer"] == "kirie1852"}
+    check("D59 切絵図：区画は 15（屋敷 14 と御竹蔵）、どれも面で、目安の印つき、名前に年と「目安」", len(kz) == 15 and all(f["type"] == "area" and f.get("approx") and "嘉永 5 年・目安" in f["name"] for f in kz.values()), str(len(kz)))
+    check("D60 切絵図：出どころは国立国会図書館デジタルコレクションの本所絵図、説明に「測量した図ではない」", all(f["src"]["url"] == "https://dl.ndl.go.jp/pid/1286679" and "測量した図ではない" in f["text"] and "1852年" in f["text"] for f in kz.values()))
+    # 今も残る場所（OpenStreetMap の面の真ん中）が、読んだ区画の中に入るか
+    check("D61 切絵図：津軽越中守の上屋敷の中に、今の緑町公園が入る", inside([35.69633, 139.80068], kz["k_tsugaru1"]["ring"]))
+    check("D62 切絵図：松平伯耆守の下屋敷の中に、今の旧安田庭園が入る", inside([35.69838, 139.79383], kz["k_hoki"]["ring"]))
+    check("D63 切絵図：御竹蔵の中に、今の江戸東京博物館と横網町公園が入る", inside([35.69644, 139.79608], kz["k_takegura"]["ring"]) and inside([35.69941, 139.79606], kz["k_takegura"]["ring"]))
+    cen = lambda r: [sum(p[0] for p in r) / len(r), sum(p[1] for p in r) / len(r)]
+    over = [(a, b) for a in kz for b in kz if a != b and inside(cen(kz[a]["ring"]), kz[b]["ring"])]
+    check("D64 切絵図：区画どうしが重ならない（真ん中が別の区画に入らない）、広さは 2,000〜200,000 ㎡", not over and all(2000 < area_m2(f["ring"]) < 200000 for f in kz.values()), str(over))
+    check("D65 切絵図：屋敷の種類は上 4・中 3・下 6・読めず 1", [sum(k in f["name"] for f in kz.values()) for k in ("の上屋敷", "の中屋敷", "の下屋敷", "の屋敷（")] == [4, 3, 6, 1])
+    def kirie_broken(change):
+        d = copy.deepcopy(SRC)
+        change(next(f for t in d["towns"] if t["id"] == "ryogoku" for f in t["features"] if f["id"] == "k_kuroda"))
+        try:
+            bt.check(d)
+        except SystemExit:
+            return True
+        return False
+    check("D66 切絵図の区画の名前と説明から「目安」の字を消すと止まる", kirie_broken(lambda f: f.update(name="黒田豊前守の下屋敷", text="切絵図にある区画。")))
+    check("D67 切絵図の区画の出どころを http にすると止まる", kirie_broken(lambda f: f.update(src={"url": "http://dl.ndl.go.jp/pid/1286679", "name": "x"})))
     check("D21 町が 1 つも無い", broken(lambda t: None) is None and _empty())
 
 
@@ -481,7 +503,7 @@ def closeup_checks(browser):
     page.goto(page.url.replace("nihonbashi", "ryogoku"))
     page.wait_for_function("window.__townApi && __townApi.town() === 'ryogoku'")
     sw = page.evaluate("[...document.querySelectorAll('#legend button')].map(b => [b.querySelectorAll('.sw-line').length, b.querySelectorAll('.tm').length])")
-    check("N 印の見方：線の無い層（両国の橋と町の場所）に、線の見本を出さない", sw[0] == [0, 1], str(sw))
+    check("N 印の見方：線の無い層（両国の橋と町の場所。切絵図の層の次）に、線の見本を出さない", sw[1] == [0, 1], str(sw))
     page.goto(page.url.replace("ryogoku", "nihonbashi"))
     page.wait_for_function("window.__townApi && __townApi.town() === 'nihonbashi'")
     page.evaluate("__townApi.open('s_senbikiya')")
@@ -492,6 +514,33 @@ def closeup_checks(browser):
     page.context.close()
     page = open_page(browser, "?town=edo")
     check("N 江戸：足した 3 つ（井伊家・上杉家の上屋敷跡、伝馬町牢屋敷跡）が出て、説明に日本橋・両国の図の案内がある", page.locator("#map .tm").count() == len(EPTS) and all(any(f["id"] == i for f in EPTS) for i in ("y_ii", "y_uesugi", "t_tenma")) and "日本橋" in page.text_content("#about"), str(page.locator("#map .tm").count()))
+    page.context.close()
+
+
+def kirie_checks(browser):
+    print("== K 切絵図の屋敷（両国）")
+    ry = CLOSEUPS[1]
+    kz = [f for f in ry["features"] if f["layer"] == "kirie1852"]
+    page = open_page(browser, "?town=ryogoku")
+    n = "[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '#B79BE0')"
+    check("K1 紫の点線の区画が 15 出て、印の見方の最初に「切絵図の屋敷と蔵（嘉永 5 年・目安）」がある", page.evaluate(n + ".length") == 15 and page.evaluate(n + ".every(p => p.getAttribute('stroke-dasharray'))") and "切絵図の屋敷と蔵（嘉永 5 年・目安）" in page.locator("#legend button").first.text_content())
+    page.evaluate("__townApi.open('k_tsugaru1')")
+    check("K2 区画を選ぶと、名前・年・「目安」の札・国立国会図書館の出どころが出て、線が赤くなる", page.text_content("#d-name") == "津軽越中守の上屋敷（嘉永 5 年・目安）" and page.locator("#d-approx").is_visible() and "dl.ndl.go.jp/pid/1286679" in page.get_attribute("#d-src", "href") and "緑町公園" in page.text_content("#d-text")
+          and page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('stroke') === '#B8001F').length") == 1)
+    box = page.evaluate("ids => ids.map(i => __townApi.ringPx(i))", [f["id"] for f in kz])
+    size = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
+    small = [f["name"] for f, r in zip(kz, box) if max(p[0] for p in r) - min(p[0] for p in r) < 12 or max(p[1] for p in r) - min(p[1] for p in r) < 12]
+    out = [f["name"] for f, r in zip(kz, box) if not all(0 <= p[0] <= size[0] and 0 <= p[1] <= size[1] for p in r)]
+    check("K3 開いたとき、どの区画も地図の中にあり、押せる大きさ（12px 以上）", not small and not out, f"小 {small} 外 {out}")
+    page.evaluate("__townApi.toggle('kirie1852')")
+    page.wait_for_timeout(400)
+    check("K4 層を消すと区画が消え、橋・寺・屋敷のあとの印は残る", page.evaluate(n + ".length") == 0 and page.locator("#map .tm").count() == 12)
+    check("K5 「この図について」に、絵図を重ねていないこと・測量図でないこと・小さな屋敷は読んでいないことがある", all(w in page.text_content("#about") for w in ("絵図そのものは重ねていません", "測量した図ではありません", "読み取っていません")))
+    check("K6 国立国会図書館の画像を読み込んでいない（絵図の絵は出さない）", not any("ndl.go.jp" in u for u in page.evaluate("[...document.images].map(i => i.src).concat(performance.getEntriesByType('resource').map(r => r.name))")))
+    page.context.close()
+    page = open_page(browser, "?town=ryogoku", viewport=(390, 844))
+    page.evaluate("__townApi.open('k_hoki')")
+    check("K7 スマホ：区画を選べて、横にはみ出さない", page.text_content("#d-name").startswith("松平伯耆守の下屋敷") and page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and not page.errors)
     page.context.close()
 
 
@@ -641,6 +690,12 @@ def shots(browser):
         page = open_page(browser, "?town=" + t["id"], real_tiles=True)
         shot(page, ("21_" if t in CLOSEUPS else "20_") + t["id"])
         page.context.close()
+    page = open_page(browser, "?town=ryogoku", real_tiles=True)
+    page.evaluate("__townApi.setZoom(16)")
+    page.evaluate("__townApi.open('k_tsugaru1')")
+    page.wait_for_timeout(1500)
+    shot(page, "22_ryogoku_kirie")
+    page.context.close()
     page = open_page(browser, "?town=edo", real_tiles=True, viewport=(390, 844))
     shot(page, "15_edo_mobile")
     page.context.close()
@@ -662,6 +717,7 @@ def main():
         edo_checks(browser)
         castle_checks(browser)
         closeup_checks(browser)
+        kirie_checks(browser)
         abnormal_checks(browser)
         mobile_checks(browser)
         shots(browser)

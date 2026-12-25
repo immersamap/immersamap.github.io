@@ -125,3 +125,9 @@ flowchart LR
 | ![](../test_results/20261225_history_town_21_nihonbashi.jpg) | ![](../test_results/20261225_history_town_21_ryogoku.jpg) |
 
 通しで見て直したこと：榮太樓と黒江屋の印が日本橋の印に半分かぶっていた → 榮太樓を左へずらした。両国の「橋と町の場所」の見本が線だった（線は無い）→ 印の見本にした。
+
+## 切絵図の屋敷（両国。2026-12-25）
+
+![](../test_results/20261225_history_town_22_ryogoku_kirie.jpg)
+
+紫の点線が、切絵図から読んだ区画。押すと名前・年・「目安」の札・出どころ（国立国会図書館）が出る。
