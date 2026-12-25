@@ -367,3 +367,22 @@ classDiagram
   Town <|-- iwane
   Town <|-- iwane_kanda
 ```
+
+## 16. 範囲（areas）の作り（2026-12-25。15 章の町 `iwane_kanda` は取りやめ、`iwane` に戻した。14 町・438 個）
+
+- データ：町に `areas: [{id, name, view}]`（無くてもよい）。最初の 1 つが開いたときの範囲。道具は id の重なり・view の形を見て、座標の見張りは範囲を合わせた広さで行う
+- 画面：`#areas`（説明の下）にボタン。`goArea(id)` が `fitTo(view)`（開いたときと同じ余白・`animate: false`）で合わせ、説明の箱を閉じ、ボタンの `aria-pressed` を替える
+- アドレス：`area` を読む。`town=iwane_kanda` は `town=iwane`・`area=kanda` に読み替える
+- 異常系：無い `area` は最初の範囲。`areas` の無い町は `#areas` を隠したまま
+- テスト用：`__townApi.area()`・`goArea(id)`
+
+```mermaid
+sequenceDiagram
+  participant U as 人
+  participant P as town.js
+  participant M as Leaflet
+  U->>P: ボタン「神田・駿河台」
+  P->>P: hide()（説明の箱を閉じる）
+  P->>M: fitBounds(areas.kanda.view, animate false)
+  P->>U: ボタンの選びを替える
+```

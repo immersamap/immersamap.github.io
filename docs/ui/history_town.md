@@ -170,3 +170,9 @@ flowchart LR
 ```
 
 ![磐音の神田](../test_results/20261225_history_town_32_iwane_kanda.jpg)
+
+## 追加：範囲のボタン（2026-12-25。上の「磐音の神田」を別の図にする案は取り消し）
+
+説明の下に「場所へ動かす」のボタンが並ぶ（範囲のある図だけ）。選んでいる範囲は色が反転する。
+
+![範囲のボタン](../test_results/20261225_history_town_32_iwane_kanda.jpg)
