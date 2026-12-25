@@ -10,6 +10,7 @@ OpenStreetMap の点・面（碑・寺社・通り）、測量された古い地
 名前か説明に「目安」と書く（検査で見る）。
 通りの名前は label（left・right・top・bottom）で線のどちら側に出すかを決める。
 すぐ隣の印と重なる印は shift（[横, 縦] px）で少しずらす。
+広い町（江戸など）は、名前を出しはじめる縮尺を label_zoom（通り）・point_zoom（印）で町ごとに決められる。
 """
 import json
 import sys
@@ -18,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools" / "history_towns.json"
 OUT = ROOT / "history" / "town" / "towns.js"
-MARKS = set("門櫓堀殿丸武札鐘寺社")
+MARKS = set("門櫓堀殿丸武札鐘寺社天橋市所")
 TEXT_MAX = 200
 
 
@@ -55,6 +56,9 @@ def check(data):
         box = t.get("view")
         if not (isinstance(box, list) and len(box) == 2 and box[0][0] < box[1][0] and box[0][1] < box[1][1]):
             fail(f"{tid}: view は [[南, 西], [北, 東]]")
+        for k in ("label_zoom", "point_zoom"):
+            if t.get(k) is not None and not (isinstance(t[k], int) and 12 <= t[k] <= 19):
+                fail(f"{tid}: {k} は 12〜19 の整数")
         if not t.get("about") or not all(isinstance(a, str) and a for a in t["about"]):
             fail(f"{tid}: about（この図について）が無い")
         if not t.get("sources"):

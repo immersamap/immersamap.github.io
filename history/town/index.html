@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- 城下町の図（試作）。オーナーが画面で確かめるまで、どこからもリンクせず検索にも出さない（noindex。仕様 docs/spec/history_town.md） -->
-<title>城下町の図（試作）｜川越の城と町を今の地図の上で見る</title>
+<title>城下町の図（試作）｜江戸時代の城と町を今の地図の上で見る</title>
 <meta name="description" content="江戸時代の城下町を、今の地図の上に描き直した図。城の範囲・門や櫓のあと・町人の町・寺社を、資料の出どころつきで見られます。">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" sizes="192x192" href="../../favicon.png">
@@ -35,6 +35,7 @@
     <ul id="legend"></ul>
   </section>
   <aside id="card" aria-label="この町の説明">
+    <nav id="towns" aria-label="町を選ぶ" hidden></nav>
     <p id="era"></p>
     <h2 id="title"></h2>
     <p id="intro"></p>
