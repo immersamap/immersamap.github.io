@@ -22,6 +22,8 @@
     // 面の層。城の範囲（破線の青）と分けるため、線は実線にして色も変える
     // 一帯（広い面）は点線。名前は地図に出したままにする
     buke1694: { area: { color: '#1E5E3A', weight: 3, dashArray: '2 7', fillColor: '#6BBF8A', fillOpacity: 0.22 }, on: { weight: 5, color: '#B8001F', dashArray: '2 7' }, zone: true, sw: '<span class="sw-zone"></span>' },
+    // 切絵図から読んだ区画。測量図でないので点線（目安）。色は紫で、ほかの面と分ける
+    kirie1852: { area: { color: '#5B3A8C', weight: 2, dashArray: '5 4', fillColor: '#B79BE0', fillOpacity: 0.38 }, sw: '<span class="sw-kirie"></span>' },
     moat: { area: { color: '#1F6FA8', weight: 1.5, fillColor: '#4FA3D9', fillOpacity: 0.6 }, sw: '<span class="sw-moat"></span>' },
     lot1873: { area: { color: '#8A4B00', weight: 1.5, fillColor: '#F2A93B', fillOpacity: 0.5 }, sw: '<span class="sw-lot"></span>' },
     samurai1694: { area: { color: '#1E5E3A', weight: 1.5, fillColor: '#4FA873', fillOpacity: 0.45 }, sw: '<span class="sw-lot sw-sam"></span>' },
