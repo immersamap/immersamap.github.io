@@ -176,3 +176,10 @@ flowchart LR
 説明の下に「場所へ動かす」のボタンが並ぶ（範囲のある図だけ）。選んでいる範囲は色が反転する。
 
 ![範囲のボタン](../test_results/20261225_history_town_32_iwane_kanda.jpg)
+
+## 追加：日本橋・江戸城の範囲（2026-12-26）
+
+範囲のボタンが 3 つになった（両国・深川／神田・駿河台／日本橋・江戸城）。堀は水色の面、門と本丸は橙の印、若狭屋は桃色の印。
+
+![日本橋・江戸城](../test_results/20261225_history_town_34_iwane_shiro.jpg)
+![若狭屋を選んだところ](../test_results/20261225_history_town_35_iwane_shiro_open.jpg)

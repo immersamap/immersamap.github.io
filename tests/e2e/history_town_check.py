@@ -247,7 +247,7 @@ def data_checks():
     check("D67 切絵図の区画の出どころを http にすると止まる", kirie_broken(lambda f: f.update(src={"url": "http://dl.ndl.go.jp/pid/1286679", "name": "x"})))
     print("== D 小説の舞台（磐音の江戸）")
     fic = [f for f in IWANE["features"] if f["layer"] == "iwane"]
-    check("D69 小説：小説の中の場所は 12（両国 9・神田 3）、どれも目安の印つきで、名前に「小説の中の場所・目安」、説明に「架空の場所」", len(fic) == 12 and sum(in_area(f, "ryogoku") for f in fic) == 9 and sum(in_area(f, "kanda") for f in fic) == 3 and all(f.get("approx") and "（小説の中の場所・目安）" in f["name"] and "架空の場所で、印は目安です。" in f["text"] and f["mark"] == "磐" for f in fic), str(len(fic)))
+    check("D69 小説：小説の中の場所は 14（両国 9・神田 4・日本橋 1）、どれも目安の印つきで、名前に「小説の中の場所・目安」、説明に「架空の場所」", len(fic) == 14 and sum(in_area(f, "ryogoku") for f in fic) == 9 and sum(in_area(f, "kanda") for f in fic) == 4 and sum(in_area(f, "shiro") for f in fic) == 1 and all(f.get("approx") and "（小説の中の場所・目安）" in f["name"] and "架空の場所で、印は目安です。" in f["text"] and f["mark"] == "磐" for f in fic), str(len(fic)))
     check("D70 小説：どの場所の説明にも設定の出どころ（付録の地図・関連の地図・神保小路）が書いてあり、出どころに地図と Wikipedia", all((("付録の地図" in f["text"] and "付録" in f["src"]["name"]) or (("関連の地図" in f["text"] or "神保小路" in f["text"]) and "小説の関連の江戸の地図" in f["src"]["name"])) and "Wikipedia" in f["src"]["name"] for f in fic))
     check("D71 小説：実在の場所の層（橋・寺・切絵図・堀）に、小説の中の場所が混ざっていない", not any("小説の中の場所" in f["name"] for f in IWANE["features"] if f["layer"] != "iwane") and not any(f["mark"] == "磐" for t in SRC["towns"] for f in t["features"] if f["type"] == "point" and f["layer"] != "iwane"))
     cn, cs = (next(f for f in IWANE["features"] if f["id"] == i)["path"] for i in ("c_rokken_n", "c_rokken_s"))
@@ -639,7 +639,7 @@ def iwane_checks(browser):
     page = open_page(browser, "?town=iwane")
     check("W1 開ける：題・町の切り替えに「磐音の江戸」・印の見方の最初が小説の層", page.text_content("#title") == t["title"] and page.get_attribute('#towns a[aria-current="page"]', "href").startswith("?town=iwane") and "小説『居眠り磐音』の中の場所（架空・目安）" in page.locator("#legend button").first.text_content() and not page.errors)
     st = page.evaluate("(() => { const a = getComputedStyle(document.querySelector('#map .tm-iwane')), others = [...document.querySelectorAll('#map .tm:not(.tm-iwane)')].map(e => getComputedStyle(e).backgroundColor); return [document.querySelectorAll('#map .tm-iwane').length, others.length > 0 && others.every(c => c !== a.backgroundColor), a.borderTopLeftRadius !== a.borderTopRightRadius, document.querySelectorAll('#map .tm').length]; })()")
-    check("W2 小説の印は 12、実在の場所の印と色も形も違う。印は全部で " + str(len(allp)), st == [12, True, True, len(allp)], str(st))
+    check("W2 小説の印は 14、実在の場所の印と色も形も違う。印は全部で " + str(len(allp)), st == [14, True, True, len(allp)], str(st))
     px = page.evaluate("ids => ids.map(i => __townApi.px(i))", [f["id"] for f in pts])
     box = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
     out = [f["name"] for f, q in zip(pts, px) if not (0 <= q[0] <= box[0] and 0 <= q[1] <= box[1])]
@@ -652,12 +652,12 @@ def iwane_checks(browser):
     check("W4b 説明の箱を開いても、小説の印はどれも箱の下に隠れない", not hide, str(hide))
     check("W4 小説の場所を選ぶと、「小説の中の場所・目安」の名前、目安の札、架空と書いた説明、出どころが出る", page.text_content("#d-name") == "金兵衛長屋（小説の中の場所・目安）" and page.locator("#d-approx").is_visible() and "架空の場所で、印は目安です。" in page.text_content("#d-text") and "付録" in page.text_content("#d-src"))
     canal = page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('stroke') === '#2F7FB8' && p.getAttribute('stroke-dasharray')).length")
-    check("W5 六間堀が水色の破線 2 本（北・南）で出て、名前の札が出る", canal == 2 and page.locator("#map .tl-canal").count() == 2 and page.locator("#map .tl-canal").first.text_content() == "六間堀")
+    check("W5 埋められた堀が水色の破線 3 本（六間堀の北・南、浜町川）で出て、名前の札が出る", canal == 3 and page.locator("#map .tl-canal").count() == 3 and page.locator("#map .tl-canal").first.text_content() == "六間堀")
     tips = page.evaluate("""ids => { const m = document.getElementById('map').getBoundingClientRect(); const ts = [...document.querySelectorAll('#map .tl-canal')].map(e => e.getBoundingClientRect()); return ids.filter(i => { const p = __townApi.px(i); return ts.some(r => p[0] + m.left > r.left - 10 && p[0] + m.left < r.right + 10 && p[1] + m.top > r.top - 10 && p[1] + m.top < r.bottom + 10); }); }""", [f["id"] for f in pts])
     check("W5b 六間堀の名前の札が、印にかぶらない", not tips, str(tips))
     page.evaluate("__townApi.toggle('iwane')")
     page.wait_for_timeout(400)
-    check("W6 小説の層を消すと、小説の印だけ消える（橋・寺・堀・切絵図は残る）", page.locator("#map .tm-iwane").count() == 0 and page.locator("#map .tm").count() == len(allp) - 12 and page.locator("#map .tl-canal").count() == 2)
+    check("W6 小説の層を消すと、小説の印だけ消える（橋・寺・堀・切絵図は残る）", page.locator("#map .tm-iwane").count() == 0 and page.locator("#map .tm").count() == len(allp) - 14 and page.locator("#map .tl-canal").count() == 3)
     check("W7 「この図について」に、架空であること・付録の地図の絵を写していないこと・まだ載せていない場所がある", all(w in page.text_content("#about") for w in ("実在したものではありません", "付録の地図の絵は写していません", "まだ載せていない場所")))
     page.context.close()
     page = open_page(browser, "?town=ryogoku")
@@ -699,16 +699,68 @@ def zone_checks(browser):
         page.context.close()
 
 
+def shiro_checks(browser):
+    print("== S 磐音の江戸：範囲（日本橋・江戸城）へ動かす")
+    t = IWANE
+    pts = [f for f in t["features"] if f["type"] == "point" and in_area(f, "shiro")]
+    moats = [f for f in t["features"] if f["layer"] == "moat"]
+    check("S0 データ：堀は今も水のあるものだけで、出どころは OpenStreetMap。表神保小路は目安つきで、出どころに切絵図", len(moats) == 11 and all(f["src"]["url"].startswith("https://www.openstreetmap.org/") for f in moats) and next(f for f in t["features"] if f["id"] == "t_jinbo").get("approx") and "目安" in next(f for f in t["features"] if f["id"] == "t_jinbo")["name"] and "dl.ndl.go.jp/pid/1286659" in next(f for f in t["features"] if f["id"] == "t_jinbo")["src"]["url"])
+    page = open_page(browser, "?town=iwane")
+    page.click('#areas button[data-area="shiro"]')
+    c1 = page.evaluate("[__townApi.center(), __townApi.zoom(), __townApi.area()]")
+    check("S1 ボタンを押すと日本橋・江戸城へ動く。印は 15（小説は若狭屋の 1）", page.get_attribute('#areas button[data-area="shiro"]', "aria-pressed") == "true" and page.get_attribute('#areas button[data-area="ryogoku"]', "aria-pressed") == "false" and c1[2] == "shiro" and AREA["shiro"][0][1] < c1[0][1] < AREA["shiro"][1][1] and len(pts) == 15 and [f["id"] for f in pts if f["layer"] == "iwane"] == ["i_wakasaya"], f"{c1} {len(pts)}")
+    px = page.evaluate("ids => ids.map(i => __townApi.px(i))", [f["id"] for f in pts])
+    box = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
+    out = [f["name"] for f, q in zip(pts, px) if not (0 <= q[0] <= box[0] and 0 <= q[1] <= box[1])]
+    near = [(a["name"], b["name"]) for i, (a, pa) in enumerate(zip(pts, px)) for b, pb in list(zip(pts, px))[i + 1:] if abs(pa[0] - pb[0]) < 16 and abs(pa[1] - pb[1]) < 16]
+    lg = page.evaluate("(() => { const r = document.getElementById('legendbox').getBoundingClientRect(), b = document.getElementById('bg').getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect(); return [r.left - m.left, r.bottom - m.top, b.right - m.left, b.bottom - m.top]; })()")
+    hid = [f["name"] for f, (x, y) in zip(pts, px) if (x > lg[0] - 12 and y < lg[1] + 12) or (x < lg[2] + 12 and y < lg[3] + 12)]
+    check("S2 その範囲の印が全部地図の中にあり、重ならず、部品に隠れない", not out and not near and not hid, f"外 {out} 重なり {near} 隠れ {hid}")
+    shown = page.evaluate("__townApi.labelsShown()")
+    check("S3 その範囲の印の名前が全部出ている", all(f["id"] in shown for f in pts), str([f["id"] for f in pts if f["id"] not in shown]))
+    m = page.evaluate("(() => { const r = document.getElementById('map').getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })()")
+    tips = [x for x in page.evaluate("[...document.querySelectorAll('#map .leaflet-tooltip.tl')].map(e => { const r = e.getBoundingClientRect(); return [e.textContent, r.left, r.top, r.right, r.bottom]; })") if x[3] > m[0] and x[1] < m[2] and x[4] > m[1] and x[2] < m[3]]
+    hit = [(a[0], b[0]) for i, a in enumerate(tips) for b in tips[i + 1:] if a[1] < b[3] - 2 and b[1] < a[3] - 2 and a[2] < b[4] - 2 and b[2] < a[4] - 2]
+    pxs = {f["name"].replace("（小説の中の場所・目安）", ""): q for f, q in zip(pts, px)}
+    cover = [(t2[0], n) for t2 in tips for n, q in pxs.items() if n != t2[0] and t2[1] + 2 < q[0] + m[0] < t2[3] - 2 and t2[2] + 2 < q[1] + m[1] < t2[4] - 2]
+    # 地図の右上には隣の範囲（両国）が入る。印の見方の下を見るのは、この範囲の印の札だけ（両国の札は両国の範囲のテストで見る）
+    under = [t2[0] for t2 in tips if t2[0] in pxs and t2[3] > lg[0] + m[0] and t2[2] < lg[1] + m[1]]
+    check("S4 名前の札どうしが重ならず、ほかの印を隠さず、この範囲の札が印の見方の下に入らない", not hit and not cover and not under, f"{hit} {cover} {under}")
+    n_moat = "[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '#4FA3D9').length"
+    n0 = page.evaluate(n_moat)
+    row = page.locator('#legend button[data-layer="moat"]')
+    check("S5 今も水のある堀が 11 面出て、印の見方に「今も水のある堀」の行がある", n0 == 11 and row.count() == 1 and "今も水のある堀" in row.text_content(), str(n0))
+    page.evaluate("__townApi.toggle('moat')")
+    page.wait_for_timeout(400)
+    check("S6 堀の層を消すと堀だけ消え、門や小説の印は残る", page.evaluate(n_moat) == 0 and page.locator("#map .tm-iwane").count() == 14 and page.locator("#map .tm").count() == len([f for f in t["features"] if f["type"] == "point"]))
+    page.evaluate("__townApi.toggle('moat')")
+    page.evaluate("__townApi.open('i_wakasaya')")
+    hide = page.evaluate("""ids => { const m = document.getElementById('map').getBoundingClientRect(), d = document.getElementById('detail').getBoundingClientRect(); return ids.filter(i => { const p = __townApi.px(i); return p[0] + m.left > d.left - 10 && p[0] + m.left < d.right + 10 && p[1] + m.top > d.top - 10; }); }""", ["i_wakasaya"])
+    check("S7 若狭屋を選ぶと、名前に「小説の中の場所・目安」、説明に魚河岸と架空。印は説明の箱に隠れない", page.text_content("#d-name") == "若狭屋（小説の中の場所・目安）" and "魚河岸" in page.text_content("#d-text") and "架空の場所で、印は目安です。" in page.text_content("#d-text") and not hide and not page.errors, str(hide))
+    page.close()
+    page = open_page(browser, "?town=iwane&area=shiro")
+    c2 = page.evaluate("[__townApi.center(), __townApi.zoom(), __townApi.area()]")
+    check("S8 アドレスに area=shiro を付けると、日本橋・江戸城から開く（ボタンと同じ場所）", c2[2] == "shiro" and abs(c2[0][0] - c1[0][0]) < 0.0006 and abs(c2[0][1] - c1[0][1]) < 0.0006 and c2[1] == c1[1], str(c2))
+    page.close()
+    page = open_page(browser, "?town=iwane&area=kanda")
+    lab = page.evaluate("[...document.querySelectorAll('#map .leaflet-tooltip')].map(e => e.textContent)")
+    check("S9 神田の範囲に、表神保小路の線の名前が出る", "表神保小路（目安）" in lab, str(lab)[:200])
+    page.close()
+    page = open_page(browser, "?town=iwane&area=shiro", viewport=(390, 844))
+    check("S10 スマホ：範囲のボタンが 3 つ並んでも横にはみ出さない", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and page.locator("#areas button").count() == 3 and not page.errors)
+    page.context.close()
+
+
 def kanda_checks(browser):
     print("== G 磐音の江戸：範囲（神田・駿河台）へ動かす")
     t = IWANE
     pts = [f for f in t["features"] if f["type"] == "point" and in_area(f, "kanda")]
     page = open_page(browser, "?town=iwane")
     btn = page.evaluate("[...document.querySelectorAll('#areas button')].map(b => [b.dataset.area, b.textContent, b.getAttribute('aria-pressed'), b.getBoundingClientRect().height])")
-    check("G1 図は 1 つ。説明の下に範囲のボタン（両国・深川／神田・駿河台）が出て、開いたときは両国・深川が選ばれている", [x[:3] for x in btn] == [["ryogoku", "両国・深川", "true"], ["kanda", "神田・駿河台", "false"]] and all(x[3] >= 36 for x in btn) and page.locator("#towns a").count() == 14 and page.evaluate("__townApi.area()") == "ryogoku", str(btn))
+    check("G1 図は 1 つ。説明の下に範囲のボタン（両国・深川／神田・駿河台／日本橋・江戸城）が出て、開いたときは両国・深川が選ばれている", [x[:3] for x in btn] == [["ryogoku", "両国・深川", "true"], ["kanda", "神田・駿河台", "false"], ["shiro", "日本橋・江戸城", "false"]] and all(x[3] >= 36 for x in btn) and page.locator("#towns a").count() == 14 and page.evaluate("__townApi.area()") == "ryogoku", str(btn))
     page.click('#areas button[data-area="kanda"]')
     c1 = page.evaluate("[__townApi.center(), __townApi.zoom(), __townApi.area()]")
-    check("G2 ボタンを押すと神田へ動き、ボタンの選びが替わる。神田の印は 9（小説 3）", page.get_attribute('#areas button[data-area="kanda"]', "aria-pressed") == "true" and page.get_attribute('#areas button[data-area="ryogoku"]', "aria-pressed") == "false" and c1[2] == "kanda" and AREA["kanda"][0][1] < c1[0][1] < AREA["kanda"][1][1] and len(pts) == 9 and sum(f["layer"] == "iwane" for f in pts) == 3, str(c1))
+    check("G2 ボタンを押すと神田へ動き、ボタンの選びが替わる。神田の印は 10（小説 4）", page.get_attribute('#areas button[data-area="kanda"]', "aria-pressed") == "true" and page.get_attribute('#areas button[data-area="ryogoku"]', "aria-pressed") == "false" and c1[2] == "kanda" and AREA["kanda"][0][1] < c1[0][1] < AREA["kanda"][1][1] and len(pts) == 10 and sum(f["layer"] == "iwane" for f in pts) == 4, str(c1))
     px = page.evaluate("ids => ids.map(i => __townApi.px(i))", [f["id"] for f in pts])
     box = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
     out = [f["name"] for f, q in zip(pts, px) if not (0 <= q[0] <= box[0] and 0 <= q[1] <= box[1])]
@@ -982,6 +1034,12 @@ def shots(browser):
     page.wait_for_timeout(800)
     shot(page, "33_iwane_kanda_open")
     page.context.close()
+    page = open_page(browser, "?town=iwane&area=shiro", real_tiles=True)
+    shot(page, "34_iwane_shiro")
+    page.evaluate("__townApi.open('i_wakasaya')")
+    page.wait_for_timeout(800)
+    shot(page, "35_iwane_shiro_open")
+    page.context.close()
     page = open_page(browser, "?town=ryogoku", real_tiles=True)
     page.evaluate("__townApi.setZoom(16)")
     page.evaluate("__townApi.open('k_tsugaru1')")
@@ -1012,6 +1070,7 @@ def main():
         kirie_checks(browser)
         iwane_checks(browser)
         kanda_checks(browser)
+        shiro_checks(browser)
         overlay_checks(browser)
         zone_checks(browser)
         name_checks(browser)
