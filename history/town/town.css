@@ -28,6 +28,7 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 .sw-line { width: 30px; height: 0; border-top: 6px solid; border-radius: 3px; }
 .sw-lot { width: 28px; height: 18px; border: 1.5px solid #8A4B00; background: linear-gradient(90deg, rgba(242,169,59,.75) 0 31%, #8A4B00 31% 35%, rgba(242,169,59,.75) 35% 65%, #8A4B00 65% 69%, rgba(242,169,59,.75) 69%); }
 .sw-lot.sw-sam { border-color: #1E5E3A; background: linear-gradient(180deg, rgba(79,168,115,.7) 0 46%, #1E5E3A 46% 54%, rgba(79,168,115,.7) 54%); }
+.sw-zone { width: 28px; height: 18px; border: 3px dotted #1E5E3A; background: rgba(79,168,115,.25); }
 .sw-area { width: 28px; height: 18px; border: 2px dashed #2F5D8C; background: rgba(47,93,140,.18); }
 #card { grid-area: card; overflow-y: auto; padding: 16px 16px 24px; background: #fffdf8; border-right: 1px solid #ddd5c5; }
 #era { margin: 0; font-size: 12px; color: #7a6a55; }
@@ -57,6 +58,7 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 .leaflet-tooltip.tl { background: rgba(255,255,255,.92); border: 0; box-shadow: 0 0 3px rgba(0,0,0,.4); padding: 1px 6px; font-size: 12.5px; font-weight: 700; color: #22262b; }
 .leaflet-tooltip.tl::before { display: none; }
 .leaflet-tooltip.tl-street { color: #7a3d00; }
+.leaflet-tooltip.tl-zone { color: #1E5E3A; background: rgba(240,250,243,.9); }
 .leaflet-tooltip.tl-monzen { color: #4d2c86; }
 @media (max-width: 760px) {
   body { height: auto; min-height: 100%; }

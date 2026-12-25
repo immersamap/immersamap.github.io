@@ -36,6 +36,7 @@ KAWAGOE = SRC["towns"][0]
 POINTS = [f for f in KAWAGOE["features"] if f["type"] == "point"]
 LOTS = [f for f in KAWAGOE["features"] if f["layer"] == "lot1873"]
 BUKE = [f for f in KAWAGOE["features"] if f["layer"] == "samurai1694"]
+ZONES = [f for f in KAWAGOE["features"] if f["layer"] == "buke1694"]
 NLAYERS = len(KAWAGOE["layers"])
 
 results = []
@@ -77,6 +78,15 @@ def area_m2(ring):
     for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]):
         s += (b * 90200) * (c * 111000) - (d * 90200) * (a * 111000)
     return abs(s) / 2
+
+
+def inside(pt, ring):
+    """点が面の中にあるか（線を横切る回数）"""
+    n = False
+    for (a, b), (c, d) in zip(ring, ring[1:] + ring[:1]):
+        if (b > pt[1]) != (d > pt[1]) and pt[0] < a + (c - a) * (pt[1] - b) / (d - b):
+            n = not n
+    return n
 
 
 def broken(change):
@@ -148,6 +158,19 @@ def data_checks():
     check("D32 武家屋敷の並びは 14 区画（西 7・東 7）で、どれも元禄 7 年・目安と書いてある", len(BUKE) == 14 and all("元禄 7 年（1694年" in f["text"] and f.get("approx") for f in BUKE))
     check("D33 読めなかった区画は「読めず」と書いてある（名前を作っていない）", sum(1 for f in BUKE if "読めず" in f["name"]) == 5)
     check("D34 出どころは図書館のデジタルアーカイブ（図の名前つき）", all("川越市立図書館デジタルアーカイブ" in f["src"]["name"] for f in LOTS + BUKE))
+    print("== D 武家屋敷の一帯")
+    z = {f["id"]: f for f in ZONES}
+    check("D35 武家屋敷の一帯は 3 か所で、どれも名前に（目安）、説明に元禄 7 年と書いてある", len(ZONES) == 3 and all(f.get("approx") and "（目安）" in f["name"] and "元禄 7 年（1694年）" in f["text"] and "目安" in f["text"] for f in ZONES))
+    check("D36 今も残る武家屋敷（永島家住宅）が、南大手門の南の一帯の中にある", inside(next(f for f in fs if f["id"] == "nagashima")["at"], z["zone_s"]["ring"]))
+    mid = lambda f: [sum(p[0] for p in f["ring"]) / len(f["ring"]), sum(p[1] for p in f["ring"]) / len(f["ring"])]
+    check("D37 名前を読んだ 14 区画が、蓮馨寺の南の一帯の中にある", all(inside(mid(f), z["zone_r"]["ring"]) for f in BUKE))
+    out = next(f for f in fs if f["id"] == "outline")["ring"]
+    check("D38 一帯は城の範囲と重ならない（角が城の中に入らない）", not any(inside(p, out) for f in ZONES for p in f["ring"]))
+    streets = [p for f in fs if f["layer"] == "town" and f["type"] == "line" for p in f["path"]]
+    hit = [f["name"] for f in ZONES if any(inside(p, f["ring"]) for p in streets)]
+    check("D39 一帯は町人の町の通りにかからない", not hit, str(hit))
+    check("D40 一帯が 2 点だけ", broken(lambda by: by["zone_n"].update(ring=by["zone_n"]["ring"][:2])))
+    check("D41 一帯の名前から（目安）を消すと止まる", broken(lambda by: by["zone_s"].update(name="武家屋敷の一帯", text="元禄の図。")))
     check("D21 町が 1 つも無い", broken(lambda t: None) is None and _empty())
 
 
@@ -164,7 +187,7 @@ def page_checks(browser):
     page = open_page(browser)
     check("P1 開ける・題と時代が出る", page.text_content("#title") == KAWAGOE["title"] and page.text_content("#era") == KAWAGOE["era"])
     check("P2 検索に出さない印（noindex）がある", page.get_attribute('meta[name="robots"]', "content") == "noindex")
-    check("P3 印の見方が層の数（9 行）ある", page.locator("#legend button").count() == NLAYERS == 9)
+    check("P3 印の見方が層の数（10 行）ある", page.locator("#legend button").count() == NLAYERS == 10)
     vis = page.evaluate("__townApi.visible()")
     check("P4 はじめは全部の層が出ている", all(vis.values()) and len(vis) == NLAYERS, str(vis))
     n = page.locator("#map .tm").count()
@@ -287,6 +310,29 @@ def lot_checks(browser):
           and "柳沢侯時代川越図" in page.text_content("#d-src"))
     page.evaluate("__townApi.open('bk_e3')")
     check("L11 読めなかった区画は「読めず」と出る", page.text_content("#d-name") == "読めず" and "読めない" in page.text_content("#d-text"))
+    zf = "[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '#6BBF8A').length"
+    check("L13 武家屋敷の一帯が 3 つ、点線で描かれる", page.evaluate(zf) == 3 and page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '#6BBF8A' && p.getAttribute('stroke-dasharray')).length") == 3)
+    page.evaluate("void __townApi.focus('nagashima', 16)")
+    page.wait_for_timeout(500)
+    check("L14 一帯の名前が地図に出ている（縮尺 16）", page.locator("#map .leaflet-tooltip.tl-zone").count() == 3 and page.locator("#map .leaflet-tooltip.tl-zone").first.text_content() == "武家屋敷の一帯")
+    ov = page.evaluate("""(() => { const r = [...document.querySelectorAll('#map .leaflet-tooltip.tl')].map(e => [e.textContent, e.getBoundingClientRect()]);
+      const out = []; r.forEach(([n, a], i) => r.slice(i + 1).forEach(([m, b]) => { if ((n === '武家屋敷の一帯') !== (m === '武家屋敷の一帯') && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(n + '×' + m); })); return out; })()""")
+    check("L14b 一帯の名前が、通りの名前と重ならない（縮尺 16）", not ov, str(ov))
+    page.locator("#map .leaflet-tooltip.tl-zone").nth(1).click()
+    check("L15 一帯の名前を押すと、説明と「目安」の札が出て、枠が赤くなる", page.text_content("#d-name") == "武家屋敷の一帯：南大手門の南（目安）" and page.locator("#d-approx").is_visible() and page.evaluate(red) == 1
+          and "柳沢侯時代川越図" in page.text_content("#d-src"))
+    page.locator('#map .leaflet-marker-icon[title^="永島家住宅"]').click()
+    check("L16 一帯の中の印（永島家住宅）は、今までどおり押せる", page.evaluate("__townApi.selected()") == "nagashima" and page.evaluate(red) == 0)
+    page.evaluate("void __townApi.focus('bk_e5', 19)")
+    page.wait_for_timeout(500)
+    r2 = page.evaluate("id => __townApi.ringPx(id)", "bk_e6")
+    page.mouse.click(box[0] + sum(p[0] for p in r2) / 4, box[1] + sum(p[1] for p in r2) / 4)
+    check("L17 一帯の中の区画を押すと、一帯でなく区画の説明が出る", page.evaluate("__townApi.selected()") == "bk_e6" and page.text_content("#d-name") == "名倉新兵衛")
+    page.click('#legend button[data-layer="buke1694"]')
+    page.wait_for_timeout(400)   # Leaflet は名前の札を 0.2 秒かけて消す
+    check("L18 一帯の層を消すと面も名前も消え、区画は残る", page.evaluate(zf) == 0 and page.locator("#map .leaflet-tooltip.tl-zone").count() == 0 and page.evaluate(fill % "#4FA873") == 14)
+    page.click('#legend button[data-layer="buke1694"]')
+    check("L19 戻すと 3 つ戻る", page.evaluate(zf) == 3 and page.locator("#map .leaflet-tooltip.tl-zone").count() == 3)
     check("L12 画面の誤りが出ていない", not page.errors, "; ".join(page.errors[:3]))
     page.context.close()
 
@@ -411,6 +457,15 @@ def shots(browser):
     page.wait_for_timeout(4000)
     page.evaluate("__townApi.open('bk_e7')")
     shot(page, "08_samurai1694")
+    page.click("#d-close")
+    page.evaluate("void __townApi.focus('zone_s', 16)")
+    page.wait_for_timeout(4000)
+    page.evaluate("__townApi.open('zone_s')")
+    shot(page, "10_buke_zone")
+    page.evaluate("void __townApi.focus('zone_n', 17)")
+    page.wait_for_timeout(4000)
+    page.evaluate("__townApi.open('zone_n')")
+    shot(page, "11_buke_zone_north")
     page.context.close()
     page = open_page(browser, real_tiles=True, viewport=(390, 844))
     page.evaluate("void __townApi.focus('lot_e06', 18)")
