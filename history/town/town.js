@@ -19,6 +19,9 @@
   // 層ごとの見た目。種類は「形・色・字」の 2 つ以上で分ける
   const STYLE = {
     castle: { sw: '<span class="sw-area"></span>' },
+    // 面の層。城の範囲（破線の青）と分けるため、線は実線にして色も変える
+    lot1873: { area: { color: '#8A4B00', weight: 1.5, fillColor: '#F2A93B', fillOpacity: 0.5 }, sw: '<span class="sw-lot"></span>' },
+    samurai1694: { area: { color: '#1E5E3A', weight: 1.5, fillColor: '#4FA873', fillOpacity: 0.45 }, sw: '<span class="sw-lot sw-sam"></span>' },
     bank: { color: '#8B5A2B', weight: 5, opacity: 0.9 },
     town: { color: '#E07B00', weight: 9, opacity: 0.72, label: 'tl-street' },
     monzen: { color: '#7A4FB5', weight: 7, opacity: 0.75, label: 'tl-monzen', dash: '2 11' },
@@ -27,7 +30,7 @@
   const LABEL_ZOOM = 15;   // 通りの名前を出す縮尺
   const POINT_ZOOM = 17;   // 印の名前を出す縮尺
 
-  const state = { town: null, bg: 'now', off: {}, groups: {}, labels: [], marks: {}, sel: null, tile: null };
+  const state = { town: null, bg: 'now', off: {}, groups: {}, labels: [], marks: {}, lots: {}, sel: null, tile: null };
   let map = null;
 
   function pick() {
@@ -53,10 +56,16 @@
       html: '<div class="tm ' + iconClass(f) + (on ? ' on' : '') + '" style="width:24px;height:24px"><span>' + esc(f.mark) + '</span></div>' });
   }
 
+  // 選んだ印・区画を目立たせる（on=false で元に戻す）
+  function mark(f, on) {
+    if (!f) return;
+    if (state.marks[f.id]) state.marks[f.id].setIcon(icon(f, on));
+    if (state.lots[f.id]) state.lots[f.id].setStyle(on ? { weight: 4, color: '#B8001F', fillOpacity: 0.75 } : STYLE[f.layer].area);
+  }
   function show(f) {
-    if (state.sel && state.marks[state.sel.id]) state.marks[state.sel.id].setIcon(icon(state.sel, false));
+    mark(state.sel, false);
     state.sel = f;
-    if (state.marks[f.id]) state.marks[f.id].setIcon(icon(f, true));
+    mark(f, true);
     $('d-name').textContent = f.name;
     $('d-approx').hidden = !f.approx;
     $('d-text').textContent = f.text;
@@ -66,7 +75,7 @@
     $('hint').hidden = true;
   }
   function hide() {
-    if (state.sel && state.marks[state.sel.id]) state.marks[state.sel.id].setIcon(icon(state.sel, false));
+    mark(state.sel, false);
     state.sel = null;
     $('detail').hidden = true;
     $('hint').hidden = false;
@@ -79,7 +88,13 @@
       let layer;
       const tip = esc(f.name);
       if (f.type === 'area') {
-        layer = L.polygon(f.ring, { color: '#2F5D8C', weight: 2.5, dashArray: '7 6', fillColor: '#2F5D8C', fillOpacity: 0.13 });
+        const a = (STYLE[f.layer] || {}).area;
+        layer = L.polygon(f.ring, a || { color: '#2F5D8C', weight: 2.5, dashArray: '7 6', fillColor: '#2F5D8C', fillOpacity: 0.13 });
+        if (a) {
+          // 区画は小さいので名前を出したままにしない。指を合わせたとき・選んだときに分かるようにする
+          layer.bindTooltip(tip, { sticky: true, className: 'tl' });
+          state.lots[f.id] = layer;
+        }
       } else if (f.type === 'line') {
         const s = STYLE[f.layer] || STYLE.bank;
         layer = L.polyline(f.path, { color: s.color, weight: s.weight, opacity: s.opacity, lineCap: 'round', dashArray: s.dash || null });
@@ -206,6 +221,7 @@
       setZoom: (z) => { map.setZoom(z, { animate: false }); },
       center: () => { const c = map.getCenter(); return [c.lat, c.lng]; },
       px: (id) => { const f = t.features.find((x) => x.id === id); const p = map.latLngToContainerPoint(f.at || (f.path || f.ring)[0]); const s = f.shift || [0, 0]; return [p.x + s[0], p.y + s[1]]; },
+      ringPx: (id) => t.features.find((x) => x.id === id).ring.map((p) => { const c = map.latLngToContainerPoint(p); return [c.x, c.y]; }),
       focus: (id, z) => { const f = t.features.find((x) => x.id === id); map.setView(f.at || (f.path || f.ring)[0], z, { animate: false }); },
       labelsShown: () => state.labels.filter((x) => map.hasLayer(x.layer.getTooltip())).map((x) => x.f.id),
     };

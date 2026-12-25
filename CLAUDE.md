@@ -12,7 +12,7 @@
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`・`washington-dc/`（`tools/build_state_pages.py` で作る。手で直さない） |
 | 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
-| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（今は川越だけ。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
+| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（今は川越だけ。明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
 | 神社の地図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-24） | `/shrines/`（データは `tools/build_shrines.py`（Wikidata・OpenStreetMap）＋手書きの `tools/shrine_deities.tsv`・`tools/shrine_benefits.tsv` → `shrines/main.js`・`minor.js`・`deities.js`。手で直さない。仕様 `docs/spec/shrines.md`） |
 
 - 公開URL: https://immersamap.github.io/
@@ -91,6 +91,8 @@
 - 迅速測図は図幅の継ぎ目でずれる（川越城は 2 枚にまたがり、東の図幅が約 20m ずれて土塁の線が川を越えた）。なぞる前に、図の中の寺社などと今の場所を比べて合わせる。明治の地図の曲輪の名前の字（「二丸」「三丸」）は今の通説と合わないことがあるので、線に名前を付けない（2026-12-25）
 - 迅速測図の絵そのものは画面に出さない（配信元の利用条件を確かめられていない。確かめるまで、なぞる資料としてだけ使う。2026-12-25）
 - 地図の印は、開いたときの縮尺で、隣の印・操作の部品（背景の切り替え・印の見方）と重ならないかをテストで見る。近い印はデータの `shift` でずらし、通りの名前は `label` で線のどちら側に出すかを決める（城下町の図で富士見櫓跡と田曲輪門跡が重なり、片方が押せなかった。2026-12-25）
+- 城下町の図に絵図の中身（屋敷の名前・地所の持ち主）を足すときは、字を読み取って自分で描き直す。川越市立図書館デジタルアーカイブの画像は載せない・リポジトリに置かない（掲載は申請が要る）。年の違うものは層を分け、名前と説明の最初に年を書く。読めない字は推し量らず「読めず」。読んだ表は `docs/design/history_town.md` の 6 章に残し、図の合計（間口・人数）と合うかを確かめる（東側が 3 間 5 尺合わなかった。2026-12-25）
+- テストでデータをこわすときは、並びの番号（`features[10]`）でなく id で選ぶ。データを足したら、別の種類のものをこわして意味の違うテストになった（城下町の図 D11〜D19。2026-12-25）
 - 「API で取れる」と「使ってよい」は別。文化遺産オンラインの解説文はジャパンサーチの API で取れるが、サイトは無断の転用を禁じている。同じ文でも、条件は配っているサイトごとに読む（国指定文化財等データベースは「出典を記載の上、自由に」。2026-12-24）
 - Wikidata の所在地（P131）には昔の国・郡（山城国・愛宕郡）も入っている。「市・区・町・村」で終わる名前を先に選ぶ。同じ神社が 2 つ登録されていることもある（神社の地図、2026-12-24）
 - Playwright の `page.evaluate` で Leaflet の地図そのもの（`map.setView(...)` の戻り値）を受け取らない。`void` を付ける。点が多い画面で、巨大なものを写そうとしてブラウザが落ちた（`TargetClosedError`。2026-12-24）
