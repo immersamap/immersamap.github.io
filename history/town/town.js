@@ -20,6 +20,8 @@
   const STYLE = {
     castle: { sw: '<span class="sw-area"></span>' },
     // 面の層。城の範囲（破線の青）と分けるため、線は実線にして色も変える
+    // 一帯（広い面）は点線。名前は地図に出したままにする
+    buke1694: { area: { color: '#1E5E3A', weight: 3, dashArray: '2 7', fillColor: '#6BBF8A', fillOpacity: 0.22 }, on: { weight: 5, color: '#B8001F', dashArray: '2 7' }, zone: true, sw: '<span class="sw-zone"></span>' },
     lot1873: { area: { color: '#8A4B00', weight: 1.5, fillColor: '#F2A93B', fillOpacity: 0.5 }, sw: '<span class="sw-lot"></span>' },
     samurai1694: { area: { color: '#1E5E3A', weight: 1.5, fillColor: '#4FA873', fillOpacity: 0.45 }, sw: '<span class="sw-lot sw-sam"></span>' },
     bank: { color: '#8B5A2B', weight: 5, opacity: 0.9 },
@@ -60,7 +62,7 @@
   function mark(f, on) {
     if (!f) return;
     if (state.marks[f.id]) state.marks[f.id].setIcon(icon(f, on));
-    if (state.lots[f.id]) state.lots[f.id].setStyle(on ? { weight: 4, color: '#B8001F', fillOpacity: 0.75 } : STYLE[f.layer].area);
+    if (state.lots[f.id]) state.lots[f.id].setStyle(on ? (STYLE[f.layer].on || { weight: 4, color: '#B8001F', fillOpacity: 0.75 }) : STYLE[f.layer].area);
   }
   function show(f) {
     mark(state.sel, false);
@@ -92,7 +94,12 @@
         layer = L.polygon(f.ring, a || { color: '#2F5D8C', weight: 2.5, dashArray: '7 6', fillColor: '#2F5D8C', fillOpacity: 0.13 });
         if (a) {
           // 区画は小さいので名前を出したままにしない。指を合わせたとき・選んだときに分かるようにする
-          layer.bindTooltip(tip, { sticky: true, className: 'tl' });
+          if (STYLE[f.layer].zone) {
+            layer.bindTooltip(esc(f.name.split('：')[0]), { permanent: true, direction: 'center', offset: f.shift || [0, 0], className: 'tl tl-zone', interactive: true });
+            state.labels.push({ layer: layer, zoom: LABEL_ZOOM, f: f });
+          } else {
+            layer.bindTooltip(tip, { sticky: true, className: 'tl' });
+          }
           state.lots[f.id] = layer;
         }
       } else if (f.type === 'line') {
