@@ -98,10 +98,17 @@ def check(data):
                 for p in f["path"]:
                     check_pos(p, box, w)
             elif kind == "area":
-                if not isinstance(f.get("ring"), list) or len(f["ring"]) < 3:
-                    fail(f"{w}: 面（ring）は 3 点以上")
-                for p in f["ring"]:
-                    check_pos(p, box, w)
+                # 面は 1 つの輪（ring）か、いくつもの輪（rings。離れた区画の集まり・中の抜けた形）
+                if ("ring" in f) == ("rings" in f):
+                    fail(f"{w}: 面は ring か rings のどちらか 1 つ")
+                rings = f["rings"] if "rings" in f else [f["ring"]]
+                if not isinstance(rings, list) or not rings:
+                    fail(f"{w}: 面（rings）が空")
+                for ring in rings:
+                    if not isinstance(ring, list) or len(ring) < 3:
+                        fail(f"{w}: 面（ring）は 3 点以上")
+                    for p in ring:
+                        check_pos(p, box, w)
             else:
                 fail(f"{w}: type は point・line・area のどれか")
             if f.get("label") not in (None, "left", "right", "top", "bottom"):

@@ -145,3 +145,11 @@ flowchart LR
 | 今の写真の上に、濃さ 50% | 昔の図を消したところ |
 |---|---|
 | ![](../test_results/20261225_history_town_25_overlay_50.jpg) | ![](../test_results/20261225_history_town_26_overlay_off.jpg) |
+
+## 町家と武家地の広がり（2026-12-25）
+
+| 両国 | 拡大（縮尺 17） | 磐音の両国 |
+|---|---|---|
+| ![](../test_results/20261225_history_town_27_zones_ryogoku.jpg) | ![](../test_results/20261225_history_town_28_zones_zoom17.jpg) | ![](../test_results/20261225_history_town_29_zones_iwane.jpg) |
+
+橙＝町家、緑＝武家地、紫の点線＝名前を読んだ屋敷と蔵。
