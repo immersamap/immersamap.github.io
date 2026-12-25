@@ -34,6 +34,7 @@ BLANK_TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAD
 SRC = json.loads((ROOT / "tools" / "history_towns.json").read_text(encoding="utf-8"))
 KAWAGOE = SRC["towns"][0]
 EDO = next(t for t in SRC["towns"] if t["id"] == "edo")
+CASTLES = [t for t in SRC["towns"] if t["id"] not in ("kawagoe", "edo")]
 EPTS = [f for f in EDO["features"] if f["type"] == "point"]
 POINTS = [f for f in KAWAGOE["features"] if f["type"] == "point"]
 LOTS = [f for f in KAWAGOE["features"] if f["layer"] == "lot1873"]
@@ -105,7 +106,7 @@ def broken(change):
 def data_checks():
     print("== D データと道具")
     towns = bt.check(copy.deepcopy(SRC))
-    check("D1 もとのデータが検査を通る（川越・江戸）", [t["id"] for t in towns] == ["kawagoe", "edo"])
+    check("D1 もとのデータが検査を通る（川越・江戸と 9 つの城）", [t["id"] for t in towns] == ["kawagoe", "edo", "osaka", "nagoya", "kanazawa", "himeji", "matsumoto", "hikone", "matsue", "kumamoto", "aizu"])
     js = (ROOT / "history" / "town" / "towns.js").read_text(encoding="utf-8")
     body = json.loads(js[js.index("window.HISTORY_TOWNS = ") + len("window.HISTORY_TOWNS = "):].rstrip().rstrip(";"))
     check("D2 towns.js がもとのデータと同じ（作り直し忘れがない）", body == towns)
@@ -185,6 +186,13 @@ def data_checks():
     check("D45 江戸：東海道は日本橋から南へ、中山道は日本橋から北へのびる", tk[-1] == nb and nk[0] == nb and tk[0][0] < nb[0] < nk[-1][0] and all(a[0] < b[0] for a, b in zip(tk, tk[1:])) and all(a[0] < b[0] for a, b in zip(nk, nk[1:])))
     check("D46 江戸：目安のものは無い（今ある物の場所だけ）", not any(f.get("approx") for f in ef))
     check("D47 町ごとの縮尺が 12〜19 の外だと止まる", broken(lambda t: t.update(label_zoom=30)))
+    print("== D 9 つの城")
+    osm = re.compile(r"https://www\.openstreetmap\.org/(node|way|relation)/\d+$")
+    check("D48 城：どの印・面も、出どころが OpenStreetMap の点・面そのもの", all(osm.match(f["src"]["url"]) for t in CASTLES for f in t["features"]))
+    check("D49 城：どの町にも堀と城の建物があり、出典に Wikipedia の城の記事がある", all({"moat", "gate"} <= {l["id"] for l in t["layers"]} and any("ja.wikipedia.org/wiki/" in x["url"] for x in t["sources"]) for t in CASTLES))
+    check("D50 城：天守（か天守台）の印がある町は 8（金沢は無い）", sorted(t["id"] for t in CASTLES if not any(f.get("mark") == "天" for f in t["features"])) == ["kanazawa"])
+    check("D51 城：堀の面は広さが 0 でなく、町の範囲から 2km 以内", all(area_m2(f["ring"]) > 200 for t in CASTLES for f in t["features"] if f["layer"] == "moat"))
+    check("D52 城：建物かあとかを説明で言い分けている（跡は「今は建物が無く」）", all(("今は建物が無く" in f["text"]) == ("跡" in f["name"] or "あと" in f["name"]) for t in CASTLES for f in t["features"] if f["layer"] == "gate"))
     check("D21 町が 1 つも無い", broken(lambda t: None) is None and _empty())
 
 
@@ -355,7 +363,7 @@ def edo_checks(browser):
     print("== T 町の切り替えと江戸")
     page = open_page(browser)
     links = page.evaluate("[...document.querySelectorAll('#towns a')].map(a => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])")
-    check("T1 川越の画面に町の切り替え（川越・江戸）があり、川越が選ばれている", page.locator("#towns").is_visible() and links == [["川越", "?town=kawagoe", "page"], ["江戸", "?town=edo", None]], str(links))
+    check("T1 川越の画面に町の切り替え（川越・江戸）があり、川越が選ばれている", page.locator("#towns").is_visible() and links[:2] == [["川越", "?town=kawagoe", "page"], ["江戸", "?town=edo", None]] and [x[0] for x in links] == [t["name"] for t in SRC["towns"]], str(links))
     page.click('#towns a[href="?town=edo"]')
     page.wait_for_timeout(1200)
     check("T2 江戸を押すと江戸の図が開く", page.evaluate("__townApi.town()") == "edo" and page.text_content("#title") == EDO["title"] and page.get_attribute('#towns a[aria-current="page"]', "href") == "?town=edo"
@@ -389,12 +397,12 @@ def edo_checks(browser):
     check("T13 堀の層を消すと 18 が消え、説明も閉じる", page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '#4FA3D9').length") == 0 and page.locator("#detail").is_hidden())
     page.click('#bg button[data-bg="1960"]')
     page.wait_for_timeout(300)
-    check("T14 背景を替えると、町の切り替えの行き先にも背景が引き継がれる", page.evaluate("__townApi.bg()") == "1960" and page.get_attribute('#towns a:not([aria-current])', "href") == "?town=kawagoe&bg=1960")
+    check("T14 背景を替えると、町の切り替えの行き先にも背景が引き継がれる", page.evaluate("__townApi.bg()") == "1960" and page.get_attribute('#towns a[href^="?town=kawagoe"]', "href") == "?town=kawagoe&bg=1960")
     check("T15 画面の誤りが出ていない", not page.errors, "; ".join(page.errors[:3]))
     page.context.close()
 
     page = open_page(browser, "?town=edo&bg=1970")
-    check("T16 アドレスで江戸と背景を一度に選べる", page.evaluate("__townApi.town()") == "edo" and page.evaluate("__townApi.bg()") == "1970" and page.get_attribute('#towns a:not([aria-current])', "href") == "?town=kawagoe&bg=1970")
+    check("T16 アドレスで江戸と背景を一度に選べる", page.evaluate("__townApi.town()") == "edo" and page.evaluate("__townApi.bg()") == "1970" and page.get_attribute('#towns a[href^="?town=kawagoe"]', "href") == "?town=kawagoe&bg=1970")
     page.context.close()
 
     page = open_page(browser, "?town=edo", viewport=(390, 844))
@@ -409,6 +417,33 @@ def edo_checks(browser):
 
     page = open_page(browser, init="(() => { let v; Object.defineProperty(window, 'HISTORY_TOWNS', { get() { return v; }, set(x) { v = x.slice(0, 1); } }); })();")
     check("T18 町が 1 つだけのときは、町の切り替えを出さない", page.locator("#towns").is_hidden() and page.evaluate("__townApi.town()") == "kawagoe")
+    page.context.close()
+
+
+def castle_checks(browser):
+    print("== C 9 つの城")
+    for t in CASTLES:
+        page = open_page(browser, "?town=" + t["id"])
+        pts = [f for f in t["features"] if f["type"] == "point"]
+        moats = [f for f in t["features"] if f["layer"] == "moat"]
+        ok = (page.evaluate("__townApi.town()") == t["id"] and page.text_content("#title") == t["title"] and page.locator("#legend button").count() == len(t["layers"]) and page.locator("#map .tm").count() == len(pts)
+              and page.evaluate("[...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => p.getAttribute('fill') === '#4FA3D9').length") == len(moats) and page.locator("#mapmsg").is_hidden()
+              and page.get_attribute('#towns a[aria-current="page"]', "href").startswith("?town=" + t["id"]) and not page.errors)
+        check(f"C {t['name']}：開ける・題・印の見方・印と堀の数が合い、誤りが出ない", ok, f"印 {len(pts)}・堀 {len(moats)} {page.errors[:1]}")
+        px = page.evaluate("ids => ids.map(i => __townApi.px(i))", [f["id"] for f in pts])
+        box = page.evaluate("(() => { const b = document.getElementById('map').getBoundingClientRect(); return [b.width, b.height]; })()")
+        vis = [(f, q) for f, q in zip(pts, px) if 0 <= q[0] <= box[0] and 0 <= q[1] <= box[1]]
+        near = [(a["name"], b["name"]) for i, (a, pa) in enumerate(vis) for b, pb in vis[i + 1:] if abs(pa[0] - pb[0]) < 14 and abs(pa[1] - pb[1]) < 14]
+        lg = page.evaluate("(() => { const r = document.getElementById('legendbox').getBoundingClientRect(), b = document.getElementById('bg').getBoundingClientRect(), m = document.getElementById('map').getBoundingClientRect(); return [r.left - m.left, r.bottom - m.top, b.right - m.left, b.bottom - m.top]; })()")
+        hid = [f["name"] for f, (x, y) in vis if (x > lg[0] - 12 and y < lg[1] + 12) or (x < lg[2] + 12 and y < lg[3] + 12)]
+        gate = [f for f, q in vis if f["layer"] == "gate"]
+        check(f"C {t['name']}：縮尺 16 か 17 で開き、城の印が 4 つ以上見え、印が重ならず、部品に隠れない", page.evaluate("__townApi.zoom()") in (16, 17) and len(gate) >= 4 and not near and not hid, f"見える印 {len(vis)} 重なり {near} 隠れ {hid}")
+        f = pts[0]
+        page.evaluate("id => __townApi.open(id)", f["id"])
+        check(f"C {t['name']}：印を選ぶと説明と出どころ（OpenStreetMap）が出る", page.text_content("#d-name") == f["name"] and "openstreetmap.org" in page.get_attribute("#d-src", "href") and page.locator("#d-approx").is_hidden())
+        page.context.close()
+    page = open_page(browser, "?town=himeji", viewport=(390, 844))
+    check("C スマホ（姫路）：横にはみ出さず、町の切り替えが折り返して収まる", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and page.locator("#towns a").count() == len(SRC["towns"]) and not page.errors)
     page.context.close()
 
 
@@ -554,6 +589,10 @@ def shots(browser):
     page.evaluate("__townApi.open('t_nihonbashi')")
     shot(page, "14_edo_nihonbashi")
     page.context.close()
+    for t in CASTLES:
+        page = open_page(browser, "?town=" + t["id"], real_tiles=True)
+        shot(page, "20_" + t["id"])
+        page.context.close()
     page = open_page(browser, "?town=edo", real_tiles=True, viewport=(390, 844))
     shot(page, "15_edo_mobile")
     page.context.close()
@@ -573,6 +612,7 @@ def main():
         browser = p.chromium.launch()
         page_checks(browser)
         edo_checks(browser)
+        castle_checks(browser)
         abnormal_checks(browser)
         mobile_checks(browser)
         shots(browser)

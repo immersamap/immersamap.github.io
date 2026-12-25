@@ -101,3 +101,19 @@ flowchart LR
 | 屋敷のあと | ひし形 | 緑 | 武 |
 
 通しで見て：開いた画面で、堀が城を囲む形と、日本橋を通る街道が一目で分かる。拡大すると門の名前が出る。
+
+## 9 つの城下町（2026-12-25）
+
+| 町 | 堀 | 城の印 | 屋敷の印 | 開いたところ |
+|---|---|---|---|---|
+| 大坂 | 5 | 19 | 5 | ![](../test_results/20261225_history_town_20_osaka.jpg) |
+| 名古屋 | 1 | 10 | 1 | ![](../test_results/20261225_history_town_20_nagoya.jpg) |
+| 金沢 | 3 | 14 | 3 | ![](../test_results/20261225_history_town_20_kanazawa.jpg) |
+| 姫路 | 8 | 23 | 2 | ![](../test_results/20261225_history_town_20_himeji.jpg) |
+| 松本 | 4 | 4 | 1 | ![](../test_results/20261225_history_town_20_matsumoto.jpg) |
+| 彦根 | 4 | 10 | 6 | ![](../test_results/20261225_history_town_20_hikone.jpg) |
+| 松江 | 4 | 10 | 1 | ![](../test_results/20261225_history_town_20_matsue.jpg) |
+| 熊本 | 1 | 15 | 1 | ![](../test_results/20261225_history_town_20_kumamoto.jpg) |
+| 会津若松 | 1 | 13 | 5 | ![](../test_results/20261225_history_town_20_aizu.jpg) |
+
+通しで見て：どの町も、堀が城を囲む形と、門・櫓の並びが開いた画面で分かる。熊本は水のある堀がほとんど無く（備前堀だけ）、印だけの図になる。
