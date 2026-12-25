@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools" / "history_towns.json"
 OUT = ROOT / "history" / "town" / "towns.js"
-MARKS = set("門櫓堀殿丸武札鐘寺社天橋市所店")
+MARKS = set("門櫓堀殿丸武札鐘寺社天橋市所店磐")
 TEXT_MAX = 200
 
 
