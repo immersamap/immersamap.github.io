@@ -73,6 +73,7 @@
 - 歴史地図の人物（「坂本龍馬」で関わる場所をまとめて出す）は、表の `people` 列と `tools/build_history_points.py` の `PEOPLE`（名前→別名）で決める。人物を選んだとき・Enter のときだけ地図を合わせる（2026-12-19）
 - 歴史地図の説明は点の上の吹き出し（欄の #detail を popup に入れる）。閉じると Leaflet が DOM から外すので、部品は `document.getElementById` だけで引かない（2026-12-19）
 - Leaflet の地図の高さを変えたら `invalidateSize({ pan: false })`。既定は中心を保つので、中身がずれて「勝手に動いた」ように見える（吹き出しの × で約 110px。2026-12-19）
+- よそから来る写真は、決まった高さに切って収めない（`object-fit: cover` で縦長の人物の写真の顔が切れた）。縦横の比のまま縮める。テストの見本の画像は本物と同じ大きさで返す。Wikipedia の代表画像は、svg のほか場所の印のための白地図・地形図（webp・png）も外す（78 か所で出ていた。2026-12-26）
 - 歴史地図の説明の画像は Wikipedia・コモンズの API から読む。テストでは差し替えるが、**返事の形は本物を1回見てから差し替える**（縮小画像が `thumb.wikimedia.org` に変わっていて本物で出なかった。2026-12-19）
 - 今はない場所のデータ `map/lost_places.js` は手で直さない。`tools/build_lost_places.py` で作り直す（仕様 `docs/spec/lost_places.md`）。海外版 `overseas/lost_places/*.js` は `tools/build_lost_places_overseas.py`（日本の `jp.js` は `map/lost_places.js` から作るので、/map/ のデータを作り直したら `--only jp` も流す）（/overseas/・/en/overseas/ で使う。2026-12-08 本番へ。仕様 `docs/spec/overseas_lost_places.md`）
   - Wikidata のできた年（P571）は空や会社の設立年が多い。Wikipedia の年を先に使い、抜けは `tools/lost_places_extra.tsv` に出典つきで足す（大江戸温泉物語に1930年代の写真が出た。2026-12-07）

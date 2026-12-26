@@ -829,9 +829,11 @@
     try { image = await fetchImage(page && page.pageimage); } catch (e) { image = null; }  // 画像だけ失敗しても書き出しは出す
     return { extract, image };
   }
+  const LOCATOR_MAP = /(topographic|relief|location)[ _]+(location[ _]+)?map|^Topographic|^Location[ _]map|^Map[ _]of[ _]|g[eé]olocalisation/i;
   async function fetchImage(name) {
     const q = (base, o) => base + '?' + new URLSearchParams(Object.assign({ format: 'json', formatversion: '2', origin: '*' }, o));
     if (!name || /\.svg$/i.test(name)) return null;  // 地図や紋の図は写真でないので出さない
+    if (LOCATOR_MAP.test(name)) return null;  // 場所の印を載せるための白地図・地形図（記事に写真が無いと、これが代表画像になる。約 80 か所。2026-12-26）
     const b = await getJson(q('https://commons.wikimedia.org/w/api.php', {
       action: 'query', prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '480',
       iiextmetadatafilter: 'Artist|LicenseShortName', titles: 'File:' + name,

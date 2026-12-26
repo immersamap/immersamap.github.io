@@ -152,7 +152,8 @@ button { font: inherit; }
 .trip-arrow { pointer-events: none; }
 .trip-arrow span { display: block; width: 14px; height: 14px; line-height: 14px; text-align: center; font-size: 12px; color: #b23a2f; text-shadow: 0 0 2px #fff, 0 0 2px #fff; }
 #d-fig { margin: 4px 0 10px; }
-#d-fig img { display: block; width: 100%; height: auto; max-height: 240px; object-fit: cover; background: var(--bg2); }
+/* 写真は切らずに全部出す（縦長の人物の写真で顔が切れた。2026-12-26）。幅と高さの上限の中で、縦横の比のまま縮める */
+#d-fig img { display: block; width: auto; height: auto; max-width: 100%; max-height: 240px; margin: 0 auto; object-fit: contain; background: var(--bg2); }
 #d-credit { margin-top: 4px; font-size: .68rem; line-height: 1.5; color: var(--ink-faint); }
 #d-credit a { color: var(--ink-faint); }
 #d-imgload { margin: 4px 0 8px; font-size: .74rem; color: var(--ink-faint); }
