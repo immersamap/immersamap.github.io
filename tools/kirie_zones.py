@@ -15,7 +15,7 @@ import urllib.request
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / ".cache" / "kirie"
@@ -33,6 +33,36 @@ def lerp(x, pts):
 
 
 SHEETS = {
+    # 駿河台小川町絵図（南が上なので回す）。神田川〜日本橋川、外堀〜神田の町家
+    "surugadai": {
+        "pid": 1286659,
+        "grey_max": 158,   # 測った：白い区画 171〜181（しみのある所で 162〜168）、灰色 127〜154
+        "rotate": 180,
+        "region": [658, 913, 4828, 2436],
+        # 基準点：回したあとの半分の大きさの絵の (x, y) → 今の (緯度, 経度)。門・橋は OpenStreetMap
+        "points": [
+            (712, 75, 35.70248, 139.7506),     # 小石川御門
+            (205, 340, 35.7, 139.7439),        # 牛込御門
+            (1309, 60, 35.70209, 139.75539),   # 水道橋
+            (2304, 300, 35.69839, 139.76884),  # 昌平橋
+            (255, 95, 35.70215, 139.7452),     # 船河原橋（今の飯田橋の交差点のそば。目で置いた）
+            (990, 705, 35.6956, 139.7527),     # 俎橋（今の橋の場所は目で置いた）
+            (942, 560, 35.6979, 139.75238),    # 堀留（今の堀留橋）
+            (680, 860, 35.69415, 139.74934),   # 田安御門
+            (1040, 975, 35.69274, 139.75266),  # 清水御門
+            (1249, 990, 35.69291, 139.75667),  # 雉子橋御門
+            (1509, 1090, 35.69144, 139.75871), # 一ツ橋御門
+            (1304, 1165, 35.69032, 139.75577), # 竹橋御門
+            (2034, 1180, 35.68955, 139.76408), # 神田橋御門
+            (1437, 716, 35.69531, 139.75824),  # 表神保小路と一ツ橋通の角（さくら通りと白山通り）
+        ],
+        "inside": [(270, 80), (230, 200), (235, 320), (240, 380), (380, 515), (470, 650), (450, 770), (650, 800), (700, 830), (850, 880),
+                   (1000, 950), (1060, 995), (1249, 985), (1300, 1000), (1330, 960), (1900, 960), (1900, 1110), (2034, 1160), (2254, 1190), (2385, 1190),
+                   (2385, 330), (2304, 290), (2054, 225), (1854, 170), (1634, 65), (1304, 60), (712, 60)],
+        # 字の細かい白い区画が、小さな灰色のかたまりに化ける。この広さ（ます）より小さい町家は武家地に戻す
+        "machi_min_cells": 60,
+        "outside": [(2245, 810, 2414, 1170)],
+    },
     # 深川絵図（北が上）。竪川〜小名木川、川沿いの道〜大横川
     "fukagawa": {
         "pid": 1286680,
@@ -75,7 +105,9 @@ def fetch(sheet):
                 err = e
         else:
             sys.exit(f"絵を取れませんでした: {err}")
-    return Image.open(f).convert("RGB")
+    im = Image.open(f).convert("RGB")
+    # 南を上に描いた図は、手元で回す（配信元は 180 度回しを受け付けない）
+    return im.rotate(sheet["rotate"]) if sheet.get("rotate") else im
 
 
 def classify(im, grey_max=GREY_MAX):
@@ -200,7 +232,34 @@ def simplify(ring, tol):
     return a[:-1] + b[:-1]
 
 
+def tps(points):
+    """基準点（絵の x, y → 緯度, 経度）をなめらかにつなぐ式（薄板スプライン）。
+    絵図は測量図でなく、場所ごとに縮み方が違うので、1 本の式でなく基準点ごとに引っぱる"""
+    src = np.array([(p[0], p[1]) for p in points], float)
+    dst = np.array([(p[2], p[3]) for p in points], float)
+    n = len(src)
+
+    def U(d):
+        return np.where(d == 0, 0, d * d * np.log(np.maximum(d, 1e-9)))
+    K = U(np.hypot(src[:, None, 0] - src[None, :, 0], src[:, None, 1] - src[None, :, 1]))
+    P = np.hstack([np.ones((n, 1)), src])
+    A = np.zeros((n + 3, n + 3))
+    A[:n, :n], A[:n, n:], A[n:, :n] = K, P, P.T
+    w = np.linalg.solve(A, np.vstack([dst, np.zeros((3, 2))]))
+
+    def f(x, y):
+        u = U(np.hypot(src[:, 0] - x, src[:, 1] - y))
+        v = u @ w[:n] + w[n] + w[n + 1] * x + w[n + 2] * y
+        return round(float(v[0]), 5), round(float(v[1]), 5)
+    return f
+
+
 def georef(sheet):
+    if "points" in sheet:
+        # 基準点は、取ってきた絵（半分の大きさ・回したあと）の x, y。もとの絵の座標から戻して使う
+        g = tps(sheet["points"])
+        x0, y0 = sheet["region"][:2]
+        return lambda x, y: g((x - x0) / 2, (y - y0) / 2)
     lat_pts = sheet["lat"]
 
     def f(x, y):
@@ -223,7 +282,21 @@ def main():
         sys.exit("使い方: python3 tools/kirie_zones.py " + "|".join(SHEETS) + " [--debug 出力.png]")
     sheet = SHEETS[name]
     im = fetch(sheet)
-    grid = clean(cells(classify(im, sheet.get("grey_max", GREY_MAX))))
+    grid = cells(classify(im, sheet.get("grey_max", GREY_MAX)))
+    if "inside" in sheet:
+        # 図の外（題・凡例・余白・城の中）を除く。inside は地図の中だけを囲む線、outside は中にある箱
+        m = Image.new("L", (grid.shape[1], grid.shape[0]), 0)
+        dr = ImageDraw.Draw(m)
+        dr.polygon([(x / CELL, y / CELL) for x, y in sheet["inside"]], fill=1)
+        for x, y, x1, y1 in sheet.get("outside", []):
+            dr.rectangle([x / CELL, y / CELL, x1 / CELL, y1 / CELL], fill=0)
+        grid = grid * np.asarray(m)
+    if sheet.get("machi_min_cells"):
+        for comp in components(grid == 1):
+            if len(comp) < sheet["machi_min_cells"]:
+                for y, x in comp:
+                    grid[y, x] = 2
+    grid = clean(grid)
     if "--debug" in sys.argv:
         col = np.array([[60, 60, 60], [242, 154, 46], [124, 199, 150]], np.uint8)[grid]
         Image.fromarray(col).resize((grid.shape[1] * 3, grid.shape[0] * 3), Image.NEAREST).save(sys.argv[sys.argv.index("--debug") + 1])
