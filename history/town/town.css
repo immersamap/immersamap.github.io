@@ -37,6 +37,7 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 .sw-zone { width: 28px; height: 18px; border: 3px dotted #1E5E3A; background: rgba(79,168,115,.25); }
 .sw-machi { width: 28px; height: 18px; border: 1px solid #A65A00; background: rgba(242,154,46,.6); }
 .sw-buke { width: 28px; height: 18px; border: 1px solid #2E7D4F; background: rgba(124,199,150,.45); }
+.sw-ashi { width: 28px; height: 18px; border: 1px dashed #2F5C9E; background: rgba(143,179,232,.55); }
 .sw-kirie { width: 28px; height: 18px; border: 2px dashed #5B3A8C; background: rgba(183,155,224,.5); }
 .sw-moat { width: 28px; height: 14px; border: 1.5px solid #1F6FA8; border-radius: 7px; background: rgba(79,163,217,.7); }
 .sw-area { width: 28px; height: 18px; border: 2px dashed #2F5D8C; background: rgba(47,93,140,.18); }
@@ -78,6 +79,7 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 .fl-kirie { color: #3E2470; }
 .fl-machi { color: #7A3F00; }
 .fl-buke { color: #1E5E3A; }
+.fl-ashi { color: #1F4479; }
 .leaflet-tooltip.tl-street { color: #7a3d00; }
 .leaflet-tooltip.tl-zone { color: #1E5E3A; background: rgba(240,250,243,.9); }
 .leaflet-tooltip.tl-canal { color: #1F5F8A; }

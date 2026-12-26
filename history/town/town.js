@@ -23,6 +23,9 @@
     // 切絵図から読んだ区画。測量図でないので点線（目安）。色は紫で、ほかの面と分ける
     machi1852: { name: { cls: 'fl-machi', max: 8, text: () => '町家' }, area: { color: '#A65A00', weight: 1, fillColor: '#F29A2E', fillOpacity: 0.5 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-machi"></span>' },
     buke1852: { name: { cls: 'fl-buke', max: 8, text: () => '武家地' }, area: { color: '#2E7D4F', weight: 1, fillColor: '#7CC796', fillOpacity: 0.32 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-buke"></span>' },
+    machi_ezu: { name: { cls: 'fl-machi', max: 8, text: () => '町家' }, area: { color: '#A65A00', weight: 1, fillColor: '#F29A2E', fillOpacity: 0.5 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-machi"></span>' },
+    buke_ezu: { name: { cls: 'fl-buke', max: 8, text: () => '武家地' }, area: { color: '#2E7D4F', weight: 1, fillColor: '#7CC796', fillOpacity: 0.32 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-buke"></span>' },
+    ashi_ezu: { name: { cls: 'fl-ashi', max: 8, text: () => '足軽町' }, area: { color: '#2F5C9E', weight: 1, dashArray: '2 3', fillColor: '#8FB3E8', fillOpacity: 0.42 }, on: { weight: 2.5, color: '#B8001F' }, under: true, sw: '<span class="sw-ashi"></span>' },
     kirie1852: { name: { cls: 'fl-kirie', text: (f) => f.name.split('（')[0].replace(/の(上|中|下)?屋敷$/, '') }, area: { color: '#5B3A8C', weight: 2, dashArray: '5 4', fillColor: '#B79BE0', fillOpacity: 0.38 }, sw: '<span class="sw-kirie"></span>' },
     moat: { area: { color: '#1F6FA8', weight: 1.5, fillColor: '#4FA3D9', fillOpacity: 0.6 }, sw: '<span class="sw-moat"></span>' },
     lot1873: { area: { color: '#8A4B00', weight: 1.5, fillColor: '#F2A93B', fillOpacity: 0.5 }, sw: '<span class="sw-lot"></span>' },
