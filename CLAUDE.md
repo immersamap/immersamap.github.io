@@ -12,7 +12,7 @@
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`・`washington-dc/`（`tools/build_state_pages.py` で作る。手で直さない） |
 | 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
-| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（川越・江戸・日本橋（店）・両国・磐音の江戸（小説の舞台。`?town=iwane`。範囲のボタンで両国・深川、神田・駿河台、日本橋・江戸城を行き来）と、大坂・名古屋・金沢・姫路・松本・彦根・松江（正保の絵図から描き直した町家・武家地・足軽町の面つき）・熊本・会津若松。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
+| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（川越・江戸・日本橋（店）・両国・磐音の江戸（小説の舞台。`?town=iwane`。範囲のボタンで両国・深川、神田・駿河台、日本橋・江戸城を行き来）と、大坂・名古屋・金沢・姫路・松本・彦根・松江（正保の絵図から描き直した町家・武家地・足軽町の面つき）・熊本・会津若松（絵図から描き直した武家地の面つき）。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
 | 神社の地図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-24） | `/shrines/`（データは `tools/build_shrines.py`（Wikidata・OpenStreetMap）＋手書きの `tools/shrine_deities.tsv`・`tools/shrine_benefits.tsv` → `shrines/main.js`・`minor.js`・`deities.js`。手で直さない。仕様 `docs/spec/shrines.md`） |
 
 - 公開URL: https://immersamap.github.io/
@@ -111,8 +111,9 @@
 - 切絵図から広がりを取り出すのは `tools/kirie_zones.py`（図ごとの基準は中の `SHEETS`）。紙の色は図ごとに違うので、明るさの境（`grey_max`）は白い区画と灰色の区画を測って決める（深川絵図で、本所の値のままだとほぼ全部が町家になった）。取り出したら、色分けの絵を元の図と見比べ、今もある寺社で場所のずれを測る（2026-12-25）
 - 切絵図は図ごとに年が違い、叢書の年（嘉永 2 年〜文久 2 年）しか分からない図もある。年を読めていない図に、別の図の年を付けない。ゆがみの大きい図（駿河台小川町絵図）は、門と橋を基準点にして合わせ（`points`）、1 つ抜きの誤差を測って図に書く。題・凡例・城の中の白い所は `inside` で除く（2026-12-26）
 - 切絵図の広がりの輪は手で直さない。`python3 tools/kirie_zones.py <図>` → `python3 tools/kirie_zones_apply.py` → `python3 tools/build_history_towns.py`。紙が黄ばんだ図は明るさを `tone: "max"` で測り直す。隣の図と重なる所は `skip_where` で片方を除く。取り出したら縮尺 16 の画面写真で、今も線の分かる堀（浜町川）や川を区画がまたいでいないかを見て、またいでいたらその線の上に基準点を足す（2026-12-26）
-- 城の町の町家・武家地の面は、自由に使える条件の絵図（松江は国立公文書館の正保城絵図）から `tools/ezu_zones.py` で取り出す。区画の形は色から機械で、種類は区画の字（町屋・侍町・足軽町）を読んで `labels` の点で決める。輪は手で直さない：`python3 tools/ezu_zones.py <図>` → `python3 tools/kirie_zones_apply.py` → `python3 tools/build_history_towns.py`。使える絵図が無い町（名古屋・姫路）には描かない（2026-12-26）
+- 城の町の町家・武家地の面は、自由に使える条件の絵図（松江は国立公文書館の正保城絵図）から `tools/ezu_zones.py` で取り出す。区画の形は色から機械で、種類は区画の字（町屋・侍町・足軽町）を読んで `labels` の点で決める。輪は手で直さない：`python3 tools/ezu_zones.py <図>` → `python3 tools/kirie_zones_apply.py` → `python3 tools/build_history_towns.py`。図の中の凡例で種類が決まる図（会津若松：「侍屋舗 黄色」）は `"all"` で種類を決める。図に描かれていない種類（会津若松の町家）は作らない。使える絵図が無い町（名古屋・姫路）には描かない（2026-12-26）
 - 絵図の基準点は、拡大した切り抜きで橋そのものを見て取る（道の角を橋と読み違えて 50px ずれ、区画が堀にかかった）。城の中（天守）は絵が大きく描かれるので基準にしない。合わせたら、今の水・橋の線に重ねた絵で、区画が堀をまたいでいないか・橋が区画になっていないかを見る（2026-12-26）
+- 絵図の基準点に今の道の交差点を使うときは、道の本数と間の割合が絵図と合うかを数えて確かめる（会津若松：5 本・約 117m ごと）。基準点を足したら 1 つ抜きの誤差を見て、跳ねた点（162m）は当て違いなので外す（2026-12-27）
 - 面の説明の地名は、OpenStreetMap にある川・橋の名前と、面の中の点で引いた今の町名だけを使う。覚えの地名・用語の説明を書かない（松江で「末次」「米子川」・足軽の説明を消した。2026-12-26）
 - テストでアドレスの一部を置き換えるときは、`town=nihonbashi` のように名前つきで。`file://` のアドレスにはフォルダの名前も入り、worktree の名前に町の id があると別の場所を開く（2026-12-26）
 - 広い面（広がり）は、名前のある区画の下に敷く。層を出し直すと上に来るので、足されるたびに下へ送り、区画が押せることをテストする。印の見方の行を足したら、どの町でも印が隠れないかを流して見る（磐音の図で法恩寺橋が隠れた。2026-12-25）
