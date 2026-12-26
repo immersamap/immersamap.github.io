@@ -47,6 +47,8 @@ def in_area(f, aid):
 
 CASTLES = [t for t in SRC["towns"] if t["id"] not in ("kawagoe", "edo", "nihonbashi", "ryogoku", "iwane")]
 EPTS = [f for f in EDO["features"] if f["type"] == "point"]
+EZU_LAYERS = ("machi_ezu", "buke_ezu", "ashi_ezu")      # 城下町の絵図の区画の字から描き直した広がり
+MATSUE = next(t for t in SRC["towns"] if t["id"] == "matsue")
 POINTS = [f for f in KAWAGOE["features"] if f["type"] == "point"]
 LOTS = [f for f in KAWAGOE["features"] if f["layer"] == "lot1873"]
 BUKE = [f for f in KAWAGOE["features"] if f["layer"] == "samurai1694"]
@@ -199,7 +201,8 @@ def data_checks():
     check("D47 町ごとの縮尺が 12〜19 の外だと止まる", broken(lambda t: t.update(label_zoom=30)))
     print("== D 9 つの城")
     osm = re.compile(r"https://www\.openstreetmap\.org/(node|way|relation)/\d+$")
-    check("D48 城：どの印・面も、出どころが OpenStreetMap の点・面そのもの", all(osm.match(f["src"]["url"]) for t in CASTLES for f in t["features"]))
+    # 絵図から描き直した広がり（松江）は、出どころが絵図の所蔵先（D100 で見る）
+    check("D48 城：どの印・面も、出どころが OpenStreetMap の点・面そのもの（絵図から描き直した広がりを除く）", all(osm.match(f["src"]["url"]) for t in CASTLES for f in t["features"] if f["layer"] not in EZU_LAYERS))
     check("D49 城：どの町にも堀と城の建物があり、出典に Wikipedia の城の記事がある", all({"moat", "gate"} <= {l["id"] for l in t["layers"]} and any("ja.wikipedia.org/wiki/" in x["url"] for x in t["sources"]) for t in CASTLES))
     check("D50 城：天守（か天守台）の印がある町は 8（金沢は無い）", sorted(t["id"] for t in CASTLES if not any(f.get("mark") == "天" for f in t["features"])) == ["kanazawa"])
     check("D51 城：堀の面は広さが 0 でなく、町の範囲から 2km 以内", all(area_m2(f["ring"]) > 200 for t in CASTLES for f in t["features"] if f["layer"] == "moat"))
@@ -296,7 +299,7 @@ def data_checks():
     check("D97 図の重なり：日本橋北の図の西の端（三河町のあたり）は、先に載せた駿河台小川町絵図と重ならないよう除いてある（東経 139.768 より西に輪が無い）。駿河台の面は前のまま内神田（三河町）が町家",
           all(p[1] >= 139.768 for i in ("z_machi_n", "z_buke_n") for r in nz5[i]["rings"] for p in r) and inzf([35.6915, 139.7668], sz["z_machi_s"]))
     ap = subprocess.run([sys.executable, str(ROOT / "tools" / "kirie_zones_apply.py"), "--check"], capture_output=True, text=True, timeout=60)
-    check("D98 面の輪は、道具が切絵図から取り出した結果（tools/kirie_zones_*.json）と同じ（手で直していない）", ap.returncode == 0, (ap.stdout + ap.stderr).strip()[:200])
+    check("D98 面の輪は、道具が切絵図・城下町の絵図から取り出した結果（tools/kirie_zones_*.json・ezu_zones_*.json）と同じ（手で直していない）。磐音 9・松江 3 の 12 面", ap.returncode == 0 and "12 つの面" in ap.stdout, (ap.stdout + ap.stderr).strip()[:200])
     with tempfile.TemporaryDirectory() as td:
         # 異常：面の輪を 1 点だけ手で動かしたデータ／面を 1 つ消したデータ
         raw = (ROOT / "tools" / "history_towns.json").read_text(encoding="utf-8")
@@ -309,6 +312,47 @@ def data_checks():
         r2 = subprocess.run([sys.executable, str(ROOT / "tools" / "kirie_zones_apply.py"), "--check", "--src", str(gone)], capture_output=True, text=True, timeout=60)
     check("D99 異常：輪を 1 点だけ手で動かすと、確かめがその面の名前を挙げて止まる。面が無いデータも、無い面の名前を挙げて止まる",
           r1.returncode != 0 and "z_buke_d" in r1.stderr and r2.returncode != 0 and "z_machi_m" in r2.stderr, (r1.stderr + " / " + r2.stderr).strip()[:200])
+    # 松江：正保の絵図の区画の字（町屋・侍町・足軽町）から描き直した広がり
+    mz = {f["id"]: f for f in MATSUE["features"] if f["layer"] in EZU_LAYERS}
+    check("D100 松江の広がり：町家・武家地・足軽町の面が 1 つずつあり、名前に正保年間・目安、説明に絵図の字（町屋・侍町・足軽町）と目安、出どころは国立公文書館の絵図",
+          sorted(mz) == ["z_ashi_e", "z_buke_e", "z_machi_e"] and all(f["approx"] and "（正保年間・目安）" in f["name"] and "目安" in f["text"] and "1644〜1648年" in f["text"]
+                                                                  and f["src"]["url"] == "https://www.digital.archives.go.jp/item/697863" for f in mz.values())
+          and all(w in mz[i]["text"] for i, w in (("z_machi_e", "「町屋」"), ("z_buke_e", "「侍町」"), ("z_ashi_e", "「足軽町」")))
+          and [mz[i]["layer"] for i in ("z_machi_e", "z_buke_e", "z_ashi_e")] == list(EZU_LAYERS))
+    ma = {i: sum(area_m2(r) for r in f["rings"]) for i, f in mz.items()}
+    check("D101 松江の広がり：輪の数と広さがそれらしい（町家 30〜70 個・15〜35 万㎡、武家地 30〜70 個・60〜110 万㎡、足軽町 15〜40 個・8〜20 万㎡。武家地がいちばん広い）",
+          all(lo <= len(mz[i]["rings"]) <= hi and a0 < ma[i] < a1 for i, lo, hi, a0, a1 in (("z_machi_e", 30, 70, 1.5e5, 3.5e5), ("z_buke_e", 30, 70, 6e5, 1.1e6), ("z_ashi_e", 15, 40, 8e4, 2e5))), str({i: (len(mz[i]["rings"]), round(ma[i])) for i in mz}))
+
+    def only(pt, fid):
+        return [i for i, f in mz.items() if inzf(pt, f)] == [fid]
+    check("D102 松江の広がり：今の町名で確かめる。片原町・和多見町は町家、母衣町・外中原町・殿町は武家地、雑賀町は足軽町（どれも 1 つの面だけ）",
+          only([35.46975, 133.05005], "z_machi_e") and only([35.46595, 133.05736], "z_machi_e") and only([35.4709, 133.0563], "z_buke_e") and only([35.47041, 133.04448], "z_buke_e")
+          and only([35.4720, 133.0545], "z_buke_e") and only([35.45718, 133.05939], "z_ashi_e"))
+    mpts = [f for f in MATSUE["features"] if f["type"] == "point" and f["layer"] == "gate"]
+    check("D103 松江の広がり：城の中（天守・櫓・門の印）と宍道湖・大橋川の中は、どの面でもない", len(mpts) >= 8 and not any(inzf(f["at"], z) for f in mpts for z in mz.values())
+          and not any(inzf(p, z) for p in ([35.465, 133.045], [35.4673, 133.0560]) for z in mz.values()))
+    moat_pts = [p for f in MATSUE["features"] if f["layer"] == "moat" for p in (f.get("ring") or [q for r in f["rings"] for q in r])]
+    over = sum(any(inzf(p, z) for z in mz.values()) for p in moat_pts)
+    check("D104 松江の広がり：今も水のある堀の線の点のうち、面にかかるのは 5% 未満（区画が堀をまたいでいない）", len(moat_pts) > 100 and over / len(moat_pts) < 0.05, f"{over}/{len(moat_pts)}")
+    mall = [p for f in mz.values() for r in f["rings"] for p in r]
+    check("D105 松江の広がり：北田川の南（35.480）から雑賀町の南（35.454）、四十間堀の西の侍町（133.042）から東の沼の岸（133.068。光の橋のあたり）の間に収まる", all(35.454 <= p[0] <= 35.480 and 133.042 <= p[1] <= 133.068 for p in mall), str([min(p[0] for p in mall), max(p[0] for p in mall), min(p[1] for p in mall), max(p[1] for p in mall)]))
+    check("D106 松江：範囲のボタンは 2 つ（城のまわり・白潟と雑賀町）。足軽町の面はあとの範囲に入る。「この図について」に絵図の年・字を読んだこと・ずれの大きさ・載せていないことがある",
+          [a["id"] for a in MATSUE["areas"]] == ["shiro", "shirakata"] and all(MATSUE["areas"][1]["view"][0][0] <= p[0] <= MATSUE["areas"][1]["view"][1][0] for r in mz["z_ashi_e"]["rings"] for p in r)
+          and all(w in "".join(MATSUE["about"]) for w in ("1644〜1648年", "字を 1 つずつ読んで", "中ほどで 35m", "120m", "絵そのものは載せていません", "目安")))
+    check("D107 絵図の広がりは、絵図を読んだ町（松江）だけにある", sorted({t["id"] for t in SRC["towns"] for l in t["layers"] if l["id"] in EZU_LAYERS}) == ["matsue"])
+
+    def mz_broken(change):
+        d = copy.deepcopy(SRC)
+        change(next(f for f in next(t for t in d["towns"] if t["id"] == "matsue")["features"] if f["id"] == "z_ashi_e"))
+        try:
+            bt.check(d)
+        except SystemExit as e:
+            return str(e)
+        return None
+    check("D108 異常（松江）：広がりから「目安」の字を消す・輪を空にする・輪を図の範囲の外へ動かすと止まる",
+          mz_broken(lambda f: f.update(name="足軽町の広がり", text="足軽の町。")) and mz_broken(lambda f: f.update(rings=[])) and mz_broken(lambda f: f["rings"].__setitem__(0, [[36.0, 133.0], [36.0, 133.1], [36.1, 133.1]])))
+    ez = subprocess.run(["python3", str(ROOT / "tools" / "ezu_zones.py"), "nosuch"], capture_output=True, text=True, timeout=60)
+    check("D109 異常：絵図の道具は、知らない図の名前を渡すと、使える図の名前を挙げて止まる（何も書かない）", ez.returncode != 0 and "matsue" in (ez.stdout + ez.stderr) and not (ROOT / "tools" / "ezu_zones_nosuch.json").exists(), (ez.stdout + ez.stderr).strip()[:200])
     def inz(pt, f):
         return sum(inside(pt, r) for r in f["rings"]) % 2 == 1
     ryz = {f["id"]: f for f in CLOSEUPS[1]["features"]}
@@ -736,8 +780,44 @@ def zone_checks(browser):
     page.context.close()
     for tid in ("kawagoe", "edo", "osaka"):
         page = open_page(browser, "?town=" + tid)
-        check(f"Z8 {tid}：切絵図を読んでいない町には、広がりの面も層も出ない", page.evaluate(cnt + "('#F29A2E')") == 0 and page.locator('#legend button[data-layer="machi1852"], #legend button[data-layer="buke1852"]').count() == 0)
+        check(f"Z8 {tid}：切絵図も城下町の絵図も読んでいない町には、広がりの面も層も出ない", page.evaluate(cnt + "('#F29A2E')") == 0 and page.evaluate(cnt + "('#8FB3E8')") == 0
+              and page.locator('#legend button[data-layer="machi1852"], #legend button[data-layer="buke1852"], #legend button[data-layer="machi_ezu"], #legend button[data-layer="buke_ezu"], #legend button[data-layer="ashi_ezu"]').count() == 0)
         page.context.close()
+    # 松江：正保の絵図の区画の字から描き直した広がり（町家・武家地・足軽町）
+    page = open_page(browser, "?town=matsue")
+    check("Z9 松江：橙（町家）・緑（武家地）・青の点線（足軽町）の面が 1 つずつ出て、印の見方に色の見本つきで並ぶ", page.evaluate(cnt + "('#F29A2E')") == 1 and page.evaluate(cnt + "('#7CC796')") == 1 and page.evaluate(cnt + "('#8FB3E8')") == 1
+          and [page.text_content(f'#legend button[data-layer="{i}"]').strip() for i in EZU_LAYERS] == ["町家（正保の絵図・目安）", "武家地（正保の絵図・目安）", "足軽町（正保の絵図・目安）"]
+          and all(page.locator(f'#legend button[data-layer="{i}"] .{c}').count() == 1 for i, c in zip(EZU_LAYERS, ("sw-machi", "sw-buke", "sw-ashi"))))
+    check("Z10 松江：見本は 3 つとも見分けられる（足軽町の見本は点線の枠で、色も武家地と違う）", page.evaluate("""(() => { const g = c => getComputedStyle(document.querySelector('#legend .' + c));
+        return g('sw-ashi').borderTopStyle === 'dashed' && g('sw-buke').borderTopStyle === 'solid' && new Set(['sw-machi', 'sw-buke', 'sw-ashi'].map(c => g(c).backgroundColor)).size === 3; })()"""))
+    hit = """pt => { const m = document.getElementById('map').getBoundingClientRect(); const c = __townApi.llPx(pt); const e = document.elementFromPoint(c[0] + m.left, c[1] + m.top); return e && e.getAttribute('fill'); }"""
+    check("Z11 松江：開いたときの範囲で、母衣町は緑・片原町は橙の面の上。城の印は面の上にあって押せる", page.evaluate(hit, [35.4709, 133.0563]) == "#7CC796" and page.evaluate(hit, [35.46975, 133.05005]) == "#F29A2E"
+          and page.evaluate("""(() => { const p = __townApi.px('g_n4167479766'), m = document.getElementById('map').getBoundingClientRect(); const e = document.elementFromPoint(p[0] + m.left, p[1] + m.top); return !!(e && e.closest('.tm')); })()"""))
+    page.evaluate("__townApi.open('z_buke_e')")
+    check("Z12 松江：武家地の面を選ぶと、絵図の字（侍町）・年・目安・出どころ（国立公文書館）が出る", "武家地" in page.text_content("#d-name") and all(w in page.text_content("#d-text") for w in ("「侍町」", "1644〜1648年", "目安")) and page.locator("#d-approx").is_visible()
+          and page.get_attribute("#d-src", "href") == "https://www.digital.archives.go.jp/item/697863")
+    page.evaluate("__townApi.toggle('buke_ezu')"); page.wait_for_timeout(300)
+    check("Z13 松江：武家地の層を消すと緑の面と説明が消え、町家・足軽町・堀・城の印は残る", page.evaluate(cnt + "('#7CC796')") == 0 and page.locator("#detail").is_hidden() and page.evaluate(cnt + "('#F29A2E')") == 1 and page.evaluate(cnt + "('#8FB3E8')") == 1
+          and page.evaluate(cnt + "('#4FA3D9')") == sum(f["layer"] == "moat" for f in MATSUE["features"]) and page.locator("#map .tm").count() == sum(f["type"] == "point" for f in MATSUE["features"]))
+    page.evaluate("__townApi.toggle('buke_ezu')"); page.wait_for_timeout(300)
+    page.evaluate("document.getElementById('ovl-on').click()")
+    page.wait_for_timeout(300)
+    off = page.evaluate("""(() => [...document.querySelectorAll('#map path.leaflet-interactive')].filter(p => ['#F29A2E', '#7CC796', '#8FB3E8'].includes(p.getAttribute('fill')) && p.getBoundingClientRect().width > 0 && getComputedStyle(p.closest('.leaflet-pane')).display !== 'none' && getComputedStyle(p.closest('.leaflet-pane')).visibility !== 'hidden' && getComputedStyle(p.closest('.leaflet-pane')).opacity !== '0').length)()""")
+    check("Z14 松江：「昔の図を出す」を外すと、広がりの面も一緒に消える", off == 0, f"残り {off}")
+    page.context.close()
+    page = open_page(browser, "?town=matsue")
+    z0 = page.evaluate("__townApi.zoom()")
+    page.click('#areas button[data-area="shirakata"]'); page.wait_for_timeout(600)
+    check("Z15 松江：「白潟・雑賀町」を押すと地図が動き、雑賀町は青い面（足軽町）・和多見町は橙の面の上。面の名前の札（足軽町）が出る", page.get_attribute('#areas button[data-area="shirakata"]', "aria-pressed") == "true"
+          and page.evaluate(hit, [35.45718, 133.05939]) == "#8FB3E8" and page.evaluate(hit, [35.46595, 133.05736]) == "#F29A2E" and page.locator("#map .fl-ashi").count() >= 1 and not page.errors, f"縮尺 {z0}→{page.evaluate('__townApi.zoom()')} {page.errors[:1]}")
+    page.click("#about summary")
+    check("Z16 松江：「この図について」に、絵図の年・字を読んで決めたこと・ずれの大きさ・絵を載せていないことがある", all(w in page.text_content("#about") for w in ("1644〜1648年", "字を 1 つずつ読んで", "中ほどで 35m", "絵そのものは載せていません"))
+          and "digital.archives.go.jp/item/697863" in page.inner_html("#sources"))
+    page.context.close()
+    page = open_page(browser, "?town=matsue", viewport=(390, 844))
+    check("Z17 スマホ（松江）：印の見方に 3 つの広がりが並び、範囲のボタンが出て、横にはみ出さない", page.locator("#legend .sw-machi, #legend .sw-buke, #legend .sw-ashi").count() == 3 and page.locator("#areas button").count() == 2
+          and page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and not page.errors)
+    page.context.close()
 
 
 def shiro_checks(browser):
@@ -1088,6 +1168,18 @@ def shots(browser):
         page.wait_for_timeout(4000)
         shot(page, name)
         page.context.close()
+    for area, name in (("shiro", "39_matsue_zones"), ("shirakata", "40_matsue_zones_shirakata")):
+        # 松江：絵図から描き直した区画が、今の道・堀とどのくらい合うかを見る
+        page = open_page(browser, "?town=matsue", real_tiles=True)
+        page.click(f'#areas button[data-area="{area}"]')
+        page.wait_for_timeout(4000)
+        shot(page, name)
+        page.context.close()
+    page = open_page(browser, "?town=matsue", real_tiles=True)
+    page.evaluate("__townApi.open('z_ashi_e')")
+    page.wait_for_timeout(2500)
+    shot(page, "41_matsue_zone_open")
+    page.context.close()
     page = open_page(browser, "?town=ryogoku", real_tiles=True)
     page.evaluate("__townApi.setZoom(16)")
     page.evaluate("__townApi.open('k_tsugaru1')")
