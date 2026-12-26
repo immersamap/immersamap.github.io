@@ -276,6 +276,39 @@ def data_checks():
     spts = [p for f in sz.values() for r in f["rings"] for p in r]
     check("D90 駿河台の広がり：面が神田川と日本橋川の間に収まる（異常：式が飛んだ座標を見つける）", all(35.6880 <= p[0] <= 35.7030 and 139.7435 <= p[1] <= 139.7705 for p in spts), str([p for p in spts if not (35.6880 <= p[0] <= 35.7030 and 139.7435 <= p[1] <= 139.7705)][:3]))
     check("D91 駿河台の広がり：今も場所の分かる所で確かめる。小栗上野介の屋敷跡（駿河台）は武家地、内神田（三河町）と九段下（飯田町）は町家、城の中（一橋家の屋敷跡）はどちらでもない", inzf([35.69773, 139.76256], sz["z_buke_s"]) and inzf([35.6915, 139.7668], sz["z_machi_s"]) and inzf([35.6965, 139.7510], sz["z_machi_s"]) and not inzf([35.69054, 139.75907], sz["z_buke_s"]) and not inzf([35.69054, 139.75907], sz["z_machi_s"]))
+    nz5 = {f["id"]: f for f in IWANE["features"] if f["id"] in ("z_machi_n", "z_buke_n", "z_buke_d", "z_machi_m", "z_buke_m")}
+    pid = {"z_machi_n": "1286645", "z_buke_n": "1286645", "z_buke_d": "1286656", "z_machi_m": "1286660", "z_buke_m": "1286660"}
+    yr = {"z_machi_n": "嘉永 3 年", "z_buke_n": "嘉永 3 年", "z_buke_d": "嘉永 2 年", "z_machi_m": "嘉永 2 年", "z_buke_m": "嘉永 2 年"}
+    check("D92 日本橋・大名小路の広がり：面が 5 つ。名前に図の年と目安、説明に「ずれることがあります」「目安」、出どころは図ごとの国立国会図書館のページ。別の図の年（嘉永 5 年）を付けていない",
+          len(nz5) == 5 and all(f["approx"] and f"（{yr[i]}・目安）" in f["name"] and "ずれることがあります" in f["text"] and "目安" in f["text"] and yr[i] in f["text"] and "嘉永 5 年" not in f["name"] + f["text"]
+                                and f["src"]["url"] == "https://dl.ndl.go.jp/pid/" + pid[i] and f["layer"] == ("machi1852" if "machi" in i else "buke1852") for i, f in nz5.items()))
+    npts = [p for f in nz5.values() for r in f["rings"] for p in r]
+    box = lambda p: 35.6700 <= p[0] <= 35.6990 and 139.7540 <= p[1] <= 139.7910   # noqa: E731
+    check("D93 日本橋・大名小路の広がり：面が、桜田門〜隅田川・神田川〜霊岸島の間に収まる（異常：式が飛んだ座標を見つける）", all(box(p) for p in npts), str([p for p in npts if not box(p)][:3]))
+    check("D94 日本橋北の広がり：今も場所の分かる所で確かめる。福徳神社・お玉ヶ池跡・末廣神社（元吉原）は町家、牢屋敷のあと（十思公園）・久松警察署・水天宮（浜町と蛎殻町）は武家地、日本橋の橋の上はどちらでもない",
+          all(inzf(p, nz5["z_machi_n"]) and not inzf(p, nz5["z_buke_n"]) for p in ([35.68722, 139.77442], [35.69393, 139.77597], [35.68686, 139.78405]))
+          and all(inzf(p, nz5["z_buke_n"]) and not inzf(p, nz5["z_machi_n"]) for p in ([35.69112, 139.77763], [35.68835, 139.78475], [35.6838, 139.7851]))
+          and not any(inzf([35.68407, 139.7745], f) for f in nz5.values()))
+    check("D95 大名小路の広がり：将門塚（大手町）・東京駅の丸の内の駅舎・三菱一号館は武家地、皇居の本丸はどの面でもない。この図に町家の面は無い",
+          all(inzf(p, nz5["z_buke_d"]) for p in ([35.68722, 139.76278], [35.6812, 139.7660], [35.6783, 139.7632])) and not any(inzf([35.6869, 139.7565], f) for f in nz5.values()) and "z_machi_d" not in {f["id"] for f in IWANE["features"]})
+    check("D96 日本橋南の広がり：日本橋髙島屋（通二丁目）は町家、越前堀児童公園（霊岸島の松平越前守の屋敷）は武家地",
+          inzf([35.6809, 139.7733], nz5["z_machi_m"]) and not inzf([35.6809, 139.7733], nz5["z_buke_m"]) and inzf([35.6762, 139.7822], nz5["z_buke_m"]) and not inzf([35.6762, 139.7822], nz5["z_machi_m"]))
+    check("D97 図の重なり：日本橋北の図の西の端（三河町のあたり）は、先に載せた駿河台小川町絵図と重ならないよう除いてある（東経 139.768 より西に輪が無い）。駿河台の面は前のまま内神田（三河町）が町家",
+          all(p[1] >= 139.768 for i in ("z_machi_n", "z_buke_n") for r in nz5[i]["rings"] for p in r) and inzf([35.6915, 139.7668], sz["z_machi_s"]))
+    ap = subprocess.run([sys.executable, str(ROOT / "tools" / "kirie_zones_apply.py"), "--check"], capture_output=True, text=True, timeout=60)
+    check("D98 面の輪は、道具が切絵図から取り出した結果（tools/kirie_zones_*.json）と同じ（手で直していない）", ap.returncode == 0, (ap.stdout + ap.stderr).strip()[:200])
+    with tempfile.TemporaryDirectory() as td:
+        # 異常：面の輪を 1 点だけ手で動かしたデータ／面を 1 つ消したデータ
+        raw = (ROOT / "tools" / "history_towns.json").read_text(encoding="utf-8")
+        first = json.dumps(nz5["z_buke_d"]["rings"][0][0])
+        moved = Path(td) / "moved.json"
+        moved.write_text(raw.replace("[" + first + ",", "[[35.0, 139.0],", 1), encoding="utf-8")
+        r1 = subprocess.run([sys.executable, str(ROOT / "tools" / "kirie_zones_apply.py"), "--check", "--src", str(moved)], capture_output=True, text=True, timeout=60)
+        gone = Path(td) / "gone.json"
+        gone.write_text(raw.replace('"id": "z_machi_m"', '"id": "z_machi_x"', 1), encoding="utf-8")
+        r2 = subprocess.run([sys.executable, str(ROOT / "tools" / "kirie_zones_apply.py"), "--check", "--src", str(gone)], capture_output=True, text=True, timeout=60)
+    check("D99 異常：輪を 1 点だけ手で動かすと、確かめがその面の名前を挙げて止まる。面が無いデータも、無い面の名前を挙げて止まる",
+          r1.returncode != 0 and "z_buke_d" in r1.stderr and r2.returncode != 0 and "z_machi_m" in r2.stderr, (r1.stderr + " / " + r2.stderr).strip()[:200])
     def inz(pt, f):
         return sum(inside(pt, r) for r in f["rings"]) % 2 == 1
     ryz = {f["id"]: f for f in CLOSEUPS[1]["features"]}
@@ -588,7 +621,7 @@ def closeup_checks(browser):
     check("N 店の印は 11、町の印と色が違い、上だけ丸い形で、印の見方にも出る", shop == [11, True, True, 1], str(shop))
     sw = page.evaluate("[...document.querySelectorAll('#legend button')].map(b => [b.querySelectorAll('.sw-line').length, b.querySelectorAll('.tm').length])")
     check("N 印の見方：線と印の両方がある層（街道と町の場所）は、線と印の両方を出す", sw[0] == [1, 1] and sw[1] == [0, 1], str(sw))
-    page.goto(page.url.replace("nihonbashi", "ryogoku"))
+    page.goto(page.url.replace("town=nihonbashi", "town=ryogoku"))
     page.wait_for_function("window.__townApi && __townApi.town() === 'ryogoku'")
     sw = page.evaluate("(() => { const b = document.querySelector('#legend button[data-layer=\"town\"]'); return [b.querySelectorAll('.sw-line').length, b.querySelectorAll('.tm').length]; })()")
     check("N 印の見方：線の無い層（両国の橋と町の場所）に、線の見本を出さない", sw == [0, 1], str(sw))
@@ -681,20 +714,21 @@ def zone_checks(browser):
       const m = document.getElementById('map').getBoundingClientRect(); const c = __townApi.llPx([la, lo]); const e = document.elementFromPoint(c[0] + m.left, c[1] + m.top); return e && e.getAttribute('fill'); }"""
     for tid in ("ryogoku", "iwane"):
         page = open_page(browser, "?town=" + tid)
-        # 面の数は町ごと（磐音の図は本所絵図・深川絵図・駿河台小川町絵図の 3 枚ぶん。両国は本所絵図だけ）
-        nz = 3 if tid == "iwane" else 1
+        # 面の数は町ごと。磐音の図は切絵図 6 枚ぶん（本所・深川・駿河台小川町・日本橋北・大名小路・日本橋南）で、
+        # 大名小路の図には町家が無いので、町家 5・武家地 6。両国は本所絵図だけ
+        nm, nb = (5, 6) if tid == "iwane" else (1, 1)
         # 磐音の図は年の違う図が混ざるので、層の名前は「幕末の図」。年は面ごとの名前と説明に書く
         era = "幕末の図" if tid == "iwane" else "嘉永 5 年"
-        check(f"Z1 {tid}：橙の面（町家）と緑の面（武家地）が同じ数（{nz}）ずつ出て、印の見方に色の見本つきで並ぶ", page.evaluate(cnt + "('#F29A2E')") == nz and page.evaluate(cnt + "('#7CC796')") == nz
+        check(f"Z1 {tid}：橙の面（町家 {nm}）と緑の面（武家地 {nb}）が出て、印の見方に色の見本つきで並ぶ", page.evaluate(cnt + "('#F29A2E')") == nm and page.evaluate(cnt + "('#7CC796')") == nb
               and page.locator('#legend button[data-layer="machi1852"] .sw-machi').count() == 1 and page.locator('#legend button[data-layer="buke1852"] .sw-buke').count() == 1
               and page.text_content('#legend button[data-layer="machi1852"]').strip() == f"町家（{era}・目安）" and page.text_content('#legend button[data-layer="buke1852"]').strip() == f"武家地（{era}・目安）")
         check(f"Z2 {tid}：名前を読んだ区画（紫）は広がりの上にあり、押すと区画が選ばれる", page.evaluate(top, "k_tsugaru1") == "#B79BE0")
         page.evaluate("__townApi.toggle('buke1852')"); page.evaluate("__townApi.toggle('buke1852')"); page.wait_for_timeout(300)
-        check(f"Z3 {tid}：広がりを消して出し直しても、区画の上にかぶさらない", page.evaluate(top, "k_tsugaru1") == "#B79BE0" and page.evaluate(cnt + "('#7CC796')") == nz)
+        check(f"Z3 {tid}：広がりを消して出し直しても、区画の上にかぶさらない", page.evaluate(top, "k_tsugaru1") == "#B79BE0" and page.evaluate(cnt + "('#7CC796')") == nb)
         page.evaluate("__townApi.open('z_machi')")
         check(f"Z4 {tid}：町家の面を選ぶと、凡例の色から取り出したこと・目安・出どころが出る", "町家" in page.text_content("#d-name") and "凡例" in page.text_content("#d-text") and "目安" in page.text_content("#d-text") and page.locator("#d-approx").is_visible() and "dl.ndl.go.jp/pid/1286679" in page.get_attribute("#d-src", "href"))
         page.evaluate("__townApi.toggle('machi1852')"); page.wait_for_timeout(300)
-        check(f"Z5 {tid}：町家の層を消すと橙の面と説明が消え、武家地と区画は残る", page.evaluate(cnt + "('#F29A2E')") == 0 and page.locator("#detail").is_hidden() and page.evaluate(cnt + "('#7CC796')") == nz and page.evaluate(cnt + "('#B79BE0')") == 25)
+        check(f"Z5 {tid}：町家の層を消すと橙の面と説明が消え、武家地と区画は残る", page.evaluate(cnt + "('#F29A2E')") == 0 and page.locator("#detail").is_hidden() and page.evaluate(cnt + "('#7CC796')") == nb and page.evaluate(cnt + "('#B79BE0')") == 25)
         check(f"Z6 {tid}：「この図について」に、色分けから機械で取り出したこと・目安・取り出していないものがある", all(w in page.text_content("#about") for w in ("凡例：灰色＝町家", "機械で見分け", "目安", "取り出していません")) and not page.errors, str(page.errors[:1]))
         page.context.close()
     page = open_page(browser, "?town=ryogoku", viewport=(390, 844))
@@ -1047,6 +1081,13 @@ def shots(browser):
     page.wait_for_timeout(800)
     shot(page, "35_iwane_shiro_open")
     page.context.close()
+    for fid, name in (("b_nihonbashi", "36_iwane_zones_nihonbashi"), ("i_imazuya", "37_iwane_zones_hamacho"), ("p_kitamachi", "38_iwane_zones_daimyo")):
+        # 足した面を拡大して、道で区切られた区画が今の道・堀とどのくらい合うかを見る
+        page = open_page(browser, "?town=iwane&area=shiro", real_tiles=True)
+        page.evaluate(f"void __townApi.focus('{fid}', 16)")
+        page.wait_for_timeout(4000)
+        shot(page, name)
+        page.context.close()
     page = open_page(browser, "?town=ryogoku", real_tiles=True)
     page.evaluate("__townApi.setZoom(16)")
     page.evaluate("__townApi.open('k_tsugaru1')")
