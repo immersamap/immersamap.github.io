@@ -336,7 +336,8 @@ sequenceDiagram
 
 - どちらも `origin=*`（ログインなしの CORS）。1 回 8 秒で打ち切る（AbortController）
 - 記事ごとに結果を覚える（「画像なし」も）。通信の失敗は覚えない
-- 出さないもの：代表画像が無い・svg（地図や紋の図）・コモンズに無い（`missing`）・縮小画像が `upload.`／`thumb.wikimedia.org` の外
+- 出さないもの：代表画像が無い・svg（地図や紋の図）・場所の印を載せるための白地図や地形図（名前が `…_topographic_map`・`…_relief_location_map`・`Map_of_…`・`Location_map_…` など。`LOCATOR_MAP`。記事に写真が無いとこれが代表画像になり、78 か所で何も写っていない地形図が出ていた。2026-12-26）・コモンズに無い（`missing`）・縮小画像が `upload.`／`thumb.wikimedia.org` の外
+- 画像は切らない（2026-12-26）。幅は吹き出しの幅まで、高さは PC 170px・スマホ 120px までで、縦横の比のまま縮めてまん中に置く（`object-fit: cover` で上下を切っていて、縦長の人物の写真は顔が切れて胴だけになった）
 - 作者欄は HTML なので DOMParser で字だけにする（スクリプトは動かない）。同じ字が2度続くものは1つに、「Unknown author」は「作者不明」
 - 待つあいだに別の場所が選ばれたら、古い返事は捨てる
 

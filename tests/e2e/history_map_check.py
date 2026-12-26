@@ -1069,18 +1069,25 @@ with sync_playwright() as p:
         if "ja.wikipedia" in u:
             calls["wiki"] += 1
             name = ("Map.svg" if "%E5%AF%BA%E7%94%B0%E5%B1%8B" in u  # 寺田屋事件は図（svg）
+                    else "Japan_Keihan_topographic_map.webp" if "%E6%B1%A0%E7%94%B0%E5%B1%8B" in u  # 池田屋事件は場所の印のための地形図
+                    else "Hijikata.jpg" if "%E5%9C%9F%E6%96%B9" in u  # 土方歳三は縦長の人物の写真
                     else "Seki.jpg" if "%E9%96%A2%E3%83%B6%E5%8E%9F" in u else "Honnoji.jpg")  # 関ヶ原は作者不明の写真
             route.fulfill(status=200, content_type="application/json",
                           body=json.dumps({"query": {"pages": [{"title": "x", "pageimage": name, "extract": EXTRACT}]}}))
         else:
             calls["commons"] += 1
             route.fulfill(status=200, content_type="application/json", body=json.dumps({"query": {"pages": [{"title": "File:Honnoji.jpg", "imageinfo": [{
-                "thumburl": "https://thumb.wikimedia.org/test/honnoji.jpg?utm_source=x", "thumbwidth": 480, "thumbheight": 320,
+                "thumburl": "https://thumb.wikimedia.org/test/" + ("hijikata" if "Hijikata" in route.request.url else "honnoji") + ".jpg?utm_source=x", "thumbwidth": 480,
+                "thumbheight": 640 if "Hijikata" in route.request.url else 320,
                 "descriptionurl": "https://commons.wikimedia.org/wiki/File:Honnoji.jpg",
                 "extmetadata": {"Artist": {"value": '<a href="https://example.com/">山田 太郎</a><img src=x onerror="window.__xss=1">' if "Seki" not in route.request.url else "Unknown authorUnknown author"},
                                 "LicenseShortName": {"value": "CC BY-SA 4.0"}}}]}]}}))
+    def thumb(route):  # 本物と同じ大きさの絵を返す（1×1 の点だと、切れていないかを確かめられない）
+        h = 640 if "hijikata" in route.request.url else 320
+        route.fulfill(status=200, content_type="image/svg+xml",
+                      body=f'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="{h}"><rect width="480" height="{h}" fill="#888"/><circle cx="240" cy="60" r="40" fill="#fff"/></svg>')
     page = open_page(browser, route=[(WIKI_API, wiki_ok),
-                                     ("https://thumb.wikimedia.org/**", lambda r: r.fulfill(status=200, body=PNG, content_type="image/png"))])
+                                     ("https://thumb.wikimedia.org/**", thumb)])
     search_pick(page, "本能寺の変", "honnoji")
     page.wait_for_timeout(800)
     check("I1 選ぶと説明に画像が出る", page.locator("#d-fig").is_visible()
@@ -1109,6 +1116,33 @@ with sync_playwright() as p:
     page.wait_for_timeout(800)
     check("I8 作者欄が2度重なって来ても1つにし、「Unknown author」は作者不明と書く",
           page.inner_text("#d-credit") == "画像: 作者不明／CC BY-SA 4.0（ウィキメディア・コモンズ）", page.inner_text("#d-credit"))
+    n1 = calls["commons"]
+    search_pick(page, "池田屋事件", "ikedaya")
+    page.wait_for_timeout(800)
+    check("I11 場所の印のための地形図・白地図（svg でないもの）しか無い記事は画像を出さない（書き出しは出す。コモンズにも聞かない）",
+          page.locator("#d-fig").is_hidden() and page.locator("#d-wp").is_visible() and calls["commons"] == n1, str(calls))
+    names = json.loads((ROOT / "tests/e2e/data/history_locator_names.json").read_text(encoding="utf-8"))
+    js = (ROOT / "history/map/history.js").read_text(encoding="utf-8")
+    pat = re.search(r"const LOCATOR_MAP = /(.+)/i;", js).group(1)
+    got = page.evaluate("([pat, names]) => { const r = new RegExp(pat, 'i'); return names.map(n => r.test(n)); }", [pat, names["maps"] + names["photos"]])
+    check("I11 本物の名前で：白地図・地形図は全部はじき、写真・絵・合戦の図は 1 つもはじかない",
+          all(got[:len(names["maps"])]) and not any(got[len(names["maps"]):]) and len(names["maps"]) >= 15 and len(names["photos"]) >= 15,
+          str([n for n, g in zip(names["maps"] + names["photos"], got) if g != (n in names["maps"])]))
+    for vp, cap in (((1280, 800), 170), ((390, 780), 120)):
+        page.set_viewport_size({"width": vp[0], "height": vp[1]})
+        search_pick(page, "土方歳三最期の地", "hijikata_end")
+        page.wait_for_timeout(800)
+        box = page.evaluate("""() => { const i = document.getElementById('d-img'), r = i.getBoundingClientRect(), f = document.getElementById('d-fig').getBoundingClientRect();
+          return { w: r.width, h: r.height, fit: getComputedStyle(i).objectFit, fw: f.width, mid: Math.abs((r.left + r.right) / 2 - (f.left + f.right) / 2) }; }""")
+        check(f"I12 縦長の写真（480×640）は切らずに全部出す（幅 {vp[0]}px。縦横の比のまま・高さ {cap}px まで・まん中）",
+              page.locator(".hist-pop #d-fig").is_visible() and abs(box["w"] / box["h"] - 0.75) < 0.02 and box["h"] <= cap + 0.5 and box["h"] > cap - 2
+              and box["fit"] == "contain" and box["mid"] < 1.5, str(box))
+        shot(page, f"image_portrait_{vp[0]}")
+        search_pick(page, "本能寺の変", "honnoji")
+        page.wait_for_timeout(600)
+        box = page.evaluate("() => { const r = document.getElementById('d-img').getBoundingClientRect(); return { w: r.width, h: r.height }; }")
+        check(f"I12 横長の写真（480×320）も切らない（幅 {vp[0]}px）", abs(box["w"] / box["h"] - 1.5) < 0.03 and box["h"] <= cap + 0.5, str(box))
+    page.set_viewport_size({"width": 1280, "height": 800})
     check("I ページのエラーが無い", not page.errors, str(page.errors))
     page.close()
     page = open_page(browser, route=[(WIKI_API, lambda r: r.fulfill(status=500, body="err"))])
