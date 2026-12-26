@@ -271,6 +271,11 @@ def data_checks():
     byi = {f["id"]: f for f in IWANE["features"]}
     check("D87 深川の広がり：六間湯・唐傘長屋（六間堀の東の町）は町家の面の中。六間堀の線の上（北之橋）は、どちらの面でもない", inzf(byi["i_rokkenyu"]["at"], fz["z_machi_f"]) and inzf(byi["i_karakasa"]["at"], fz["z_machi_f"]) and not inzf(byi["b_kitano"]["at"], fz["z_machi_f"]) and not inzf(byi["b_kitano"]["at"], fz["z_buke_f"]))
     check("D88 深川の広がり：町家は武家地より狭く、六間堀のまわり（東経 139.795〜139.799）に町家の輪が 5 つ以上ある", sum(area_m2(r) for r in fz["z_machi_f"]["rings"]) < sum(area_m2(r) for r in fz["z_buke_f"]["rings"]) and sum(1 for r in fz["z_machi_f"]["rings"] if 139.795 < sum(p[1] for p in r) / len(r) < 139.799) >= 5)
+    sz = {f["id"]: f for f in IWANE["features"] if f["id"] in ("z_machi_s", "z_buke_s")}
+    check("D89 駿河台の広がり：面が 2 つ。名前に江戸末期・目安、説明に「100m ほどずれる」、出どころは駿河台小川町絵図。年を決めつけていない", len(sz) == 2 and all(f["approx"] and "（江戸末期・目安）" in f["name"] and "100m ほどずれる" in f["text"] and "嘉永 5 年" not in f["name"] + f["text"] and f["src"]["url"] == "https://dl.ndl.go.jp/pid/1286659" for f in sz.values()))
+    spts = [p for f in sz.values() for r in f["rings"] for p in r]
+    check("D90 駿河台の広がり：面が神田川と日本橋川の間に収まる（異常：式が飛んだ座標を見つける）", all(35.6880 <= p[0] <= 35.7030 and 139.7435 <= p[1] <= 139.7705 for p in spts), str([p for p in spts if not (35.6880 <= p[0] <= 35.7030 and 139.7435 <= p[1] <= 139.7705)][:3]))
+    check("D91 駿河台の広がり：今も場所の分かる所で確かめる。小栗上野介の屋敷跡（駿河台）は武家地、内神田（三河町）と九段下（飯田町）は町家、城の中（一橋家の屋敷跡）はどちらでもない", inzf([35.69773, 139.76256], sz["z_buke_s"]) and inzf([35.6915, 139.7668], sz["z_machi_s"]) and inzf([35.6965, 139.7510], sz["z_machi_s"]) and not inzf([35.69054, 139.75907], sz["z_buke_s"]) and not inzf([35.69054, 139.75907], sz["z_machi_s"]))
     def inz(pt, f):
         return sum(inside(pt, r) for r in f["rings"]) % 2 == 1
     ryz = {f["id"]: f for f in CLOSEUPS[1]["features"]}
@@ -676,11 +681,13 @@ def zone_checks(browser):
       const m = document.getElementById('map').getBoundingClientRect(); const c = __townApi.llPx([la, lo]); const e = document.elementFromPoint(c[0] + m.left, c[1] + m.top); return e && e.getAttribute('fill'); }"""
     for tid in ("ryogoku", "iwane"):
         page = open_page(browser, "?town=" + tid)
-        # 面の数は町ごと（磐音の図は本所絵図と深川絵図の 2 枚ぶん。両国は本所絵図だけ）
-        nz = 2 if tid == "iwane" else 1
+        # 面の数は町ごと（磐音の図は本所絵図・深川絵図・駿河台小川町絵図の 3 枚ぶん。両国は本所絵図だけ）
+        nz = 3 if tid == "iwane" else 1
+        # 磐音の図は年の違う図が混ざるので、層の名前は「幕末の図」。年は面ごとの名前と説明に書く
+        era = "幕末の図" if tid == "iwane" else "嘉永 5 年"
         check(f"Z1 {tid}：橙の面（町家）と緑の面（武家地）が同じ数（{nz}）ずつ出て、印の見方に色の見本つきで並ぶ", page.evaluate(cnt + "('#F29A2E')") == nz and page.evaluate(cnt + "('#7CC796')") == nz
               and page.locator('#legend button[data-layer="machi1852"] .sw-machi').count() == 1 and page.locator('#legend button[data-layer="buke1852"] .sw-buke').count() == 1
-              and page.text_content('#legend button[data-layer="machi1852"]').strip() == "町家（嘉永 5 年・目安）" and page.text_content('#legend button[data-layer="buke1852"]').strip() == "武家地（嘉永 5 年・目安）")
+              and page.text_content('#legend button[data-layer="machi1852"]').strip() == f"町家（{era}・目安）" and page.text_content('#legend button[data-layer="buke1852"]').strip() == f"武家地（{era}・目安）")
         check(f"Z2 {tid}：名前を読んだ区画（紫）は広がりの上にあり、押すと区画が選ばれる", page.evaluate(top, "k_tsugaru1") == "#B79BE0")
         page.evaluate("__townApi.toggle('buke1852')"); page.evaluate("__townApi.toggle('buke1852')"); page.wait_for_timeout(300)
         check(f"Z3 {tid}：広がりを消して出し直しても、区画の上にかぶさらない", page.evaluate(top, "k_tsugaru1") == "#B79BE0" and page.evaluate(cnt + "('#7CC796')") == nz)
