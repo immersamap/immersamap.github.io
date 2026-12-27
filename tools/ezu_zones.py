@@ -158,6 +158,50 @@ SHEETS["aizu"] = {
 }
 
 
+def barrier_hikone(a):
+    """江州彦根図：黄色に塗った所（濃い黄色と薄い黄色）だけを区画にする。紙は r−b が 40〜55、薄い黄色は 80 より上"""
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    yellow = ((r - b) > 75) & ((g - b) > 45) & (r > 165)
+    return ~yellow
+
+
+SHEETS["hikone"] = {
+    # 国立国会図書館デジタルコレクション「江州彦根図」（日本古城絵図。権利の表示は PDM）。北西（湖）が上
+    "url": "https://dl.ndl.go.jp/api/iiif/1286380/R0000001/full/3000,/0/default.jpg",
+    "size": (3000, 2000),
+    "barrier": barrier_hikone,
+    "cell": 3,
+    "min_cells": 60,
+    "max_cells": 40000,
+    "fill_holes": True,
+    # 「屋敷」の細い列と、その下の「町屋」の区画が、道なしでつながっている所に置く柵
+    "fences": [((1190, 1198), (1236, 1198))],
+    # 区画の字を読んだ点。「町屋」＝町家、「屋敷」「屋布」「家中」＝武家地。字の無い区画・読めない区画は取り出さない
+    "labels": {
+        "machi": [
+            (1288, 673), (1333, 655), (1372, 676), (1261, 835), (1297, 874), (1348, 844), (1303, 961), (1252, 1006),
+            (1303, 1063), (1342, 1090), (1261, 1117), (1252, 1261), (1309, 1258), (1363, 1282), (1402, 1588), (1225, 1594),
+        ],
+        "buke": [
+            (1213, 1120), (1108, 1087), (1120, 1384), (1507, 1294), (1495, 1360),
+            # 中堀の内側の区画は取り出さない（城の中は絵が大きく描かれ、今の地図に置くと堀にかかる）。枠だけで描かれて囲みの閉じていない区画も取り出さない
+        ],
+    },
+    # 基準点：絵の (x, y) → 今の (緯度, 経度)。今の場所は OpenStreetMap の橋・堀・碑。模式図なので、点の間は大きくずれる
+    "points": [
+        (1490, 1025, 35.27245, 136.25262),   # 京橋
+        (1495, 1225, 35.27149, 136.25447),   # 中堀の南の角
+        (1785, 1245, 35.27403, 136.25695),   # 中堀の東の角
+        (1400, 555, 35.27582, 136.24721),    # 中堀の西の角
+        (1320, 505, 35.27579, 136.24286),    # 外堀の北西の端（今の道と水路の曲がり目。目安）
+        (1305, 1535, 35.2679, 136.2527),     # 外堀の南の角の門。「旧土橋町」の案内板の場所とみて置いた（目安）
+        (1550, 1490, 35.27044, 136.25662),   # 油懸口御門跡（碑）
+        (1065, 1515, 35.26643, 136.25085),   # 芹川の岸（外堀の南の角の横。目安）
+        (1065, 560, 35.27281, 136.23922),    # 芹川の岸（外堀の北西の端の横。目安）
+    ],
+}
+
+
 def fetch(name, sheet):
     CACHE.mkdir(parents=True, exist_ok=True)
     f = CACHE / f"{name}.jpg"
@@ -204,8 +248,30 @@ def blocks(im, sheet):
         ys, xs = [p[0] for p in comp], [p[1] for p in comp]
         if min(ys) == 0 or min(xs) == 0 or max(ys) == H - 1 or max(xs) == W - 1:
             continue                    # 絵の端に届くのは外の余白
+        if sheet.get("fill_holes"):     # 黄色の枠だけで描かれた区画（中が白）は、枠の中も区画にする
+            comp = filled(comp)
         out.append(comp)
     return out, (H, W)
+
+
+def filled(comp):
+    """ますの集まりに囲まれた穴を埋めて返す"""
+    ys, xs = [p[0] for p in comp], [p[1] for p in comp]
+    y0, x0 = min(ys) - 1, min(xs) - 1
+    h, w = max(ys) - y0 + 2, max(xs) - x0 + 2
+    wall = np.zeros((h, w), bool)
+    for y, x in comp:
+        wall[y - y0, x - x0] = True
+    seen = np.zeros((h, w), bool)
+    seen[0, 0] = True
+    todo = [(0, 0)]
+    while todo:                         # 外側から届く所に印を付ける
+        y, x = todo.pop()
+        for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+            if 0 <= ny < h and 0 <= nx < w and not seen[ny, nx] and not wall[ny, nx]:
+                seen[ny, nx] = True
+                todo.append((ny, nx))
+    return [(y + y0, x + x0) for y in range(h) for x in range(w) if not seen[y, x]]
 
 
 def main():

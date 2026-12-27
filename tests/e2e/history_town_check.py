@@ -50,6 +50,7 @@ EPTS = [f for f in EDO["features"] if f["type"] == "point"]
 EZU_LAYERS = ("machi_ezu", "buke_ezu", "ashi_ezu")      # 城下町の絵図の区画の字から描き直した広がり
 MATSUE = next(t for t in SRC["towns"] if t["id"] == "matsue")
 AIZU = next(t for t in SRC["towns"] if t["id"] == "aizu")
+HIKONE = next(t for t in SRC["towns"] if t["id"] == "hikone")
 POINTS = [f for f in KAWAGOE["features"] if f["type"] == "point"]
 LOTS = [f for f in KAWAGOE["features"] if f["layer"] == "lot1873"]
 BUKE = [f for f in KAWAGOE["features"] if f["layer"] == "samurai1694"]
@@ -300,7 +301,7 @@ def data_checks():
     check("D97 図の重なり：日本橋北の図の西の端（三河町のあたり）は、先に載せた駿河台小川町絵図と重ならないよう除いてある（東経 139.768 より西に輪が無い）。駿河台の面は前のまま内神田（三河町）が町家",
           all(p[1] >= 139.768 for i in ("z_machi_n", "z_buke_n") for r in nz5[i]["rings"] for p in r) and inzf([35.6915, 139.7668], sz["z_machi_s"]))
     ap = subprocess.run([sys.executable, str(ROOT / "tools" / "kirie_zones_apply.py"), "--check"], capture_output=True, text=True, timeout=60)
-    check("D98 面の輪は、道具が切絵図・城下町の絵図から取り出した結果（tools/kirie_zones_*.json・ezu_zones_*.json）と同じ（手で直していない）。磐音 9・松江 3・会津若松 1 の 13 面", ap.returncode == 0 and "13 つの面" in ap.stdout, (ap.stdout + ap.stderr).strip()[:200])
+    check("D98 面の輪は、道具が切絵図・城下町の絵図から取り出した結果（tools/kirie_zones_*.json・ezu_zones_*.json）と同じ（手で直していない）。磐音 9・松江 3・会津若松 1・彦根 2 の 15 面", ap.returncode == 0 and "15 つの面" in ap.stdout, (ap.stdout + ap.stderr).strip()[:200])
     with tempfile.TemporaryDirectory() as td:
         # 異常：面の輪を 1 点だけ手で動かしたデータ／面を 1 つ消したデータ
         raw = (ROOT / "tools" / "history_towns.json").read_text(encoding="utf-8")
@@ -340,7 +341,7 @@ def data_checks():
     check("D106 松江：範囲のボタンは 2 つ（城のまわり・白潟と雑賀町）。足軽町の面はあとの範囲に入る。「この図について」に絵図の年・字を読んだこと・ずれの大きさ・載せていないことがある",
           [a["id"] for a in MATSUE["areas"]] == ["shiro", "shirakata"] and all(MATSUE["areas"][1]["view"][0][0] <= p[0] <= MATSUE["areas"][1]["view"][1][0] for r in mz["z_ashi_e"]["rings"] for p in r)
           and all(w in "".join(MATSUE["about"]) for w in ("1644〜1648年", "字を 1 つずつ読んで", "中ほどで 35m", "120m", "絵そのものは載せていません", "目安")))
-    check("D107 絵図の広がりは、絵図を読んだ町（松江・会津若松）だけにある。会津若松は武家地だけ（図に町家が無い）", sorted({t["id"] for t in SRC["towns"] for l in t["layers"] if l["id"] in EZU_LAYERS}) == ["aizu", "matsue"]
+    check("D107 絵図の広がりは、絵図を読んだ町（松江・会津若松・彦根）だけにある。会津若松は武家地だけ（図に町家が無い）", sorted({t["id"] for t in SRC["towns"] for l in t["layers"] if l["id"] in EZU_LAYERS}) == ["aizu", "hikone", "matsue"]
           and [l["id"] for l in AIZU["layers"] if l["id"] in EZU_LAYERS] == ["buke_ezu"])
     # 会津若松：図の中の凡例（侍屋舗 黄色・小路 白色）から描き直した武家地
     az = next(f for f in AIZU["features"] if f["id"] == "z_buke_e")
@@ -361,6 +362,29 @@ def data_checks():
     check("D114 会津若松：範囲のボタンは 2 つ（城のまわり・外堀の中の全体）で、面はあとの範囲に全部入る。「この図について」に、凡例の字・基準の数・ずれ・載せていないことがある",
           [a["id"] for a in AIZU["areas"]] == ["shiro", "kaku"] and all(AIZU["areas"][1]["view"][0][0] <= p[0] <= AIZU["areas"][1]["view"][1][0] and AIZU["areas"][1]["view"][0][1] <= p[1] <= AIZU["areas"][1]["view"][1][1] for p in apts)
           and all(w in "".join(AIZU["about"]) for w in ("侍屋舗 黄色・小路 白色", "26 か所", "中ほどで 15m", "73m", "絵そのものは載せていません", "町家は描かれていません")))
+    # 彦根：模式図（江州彦根図）から描き直した町家・武家地。ずれが大きいことを書いて出す（オーナー指示）
+    hz = {f["id"]: f for f in HIKONE["features"] if f["layer"] in EZU_LAYERS}
+    hp = {f["id"]: f["at"] for f in HIKONE["features"] if f["type"] == "point"}
+    check("D115 彦根の広がり：町家と武家地の面が 1 つずつ（足軽町の層は無い）。名前に「大まかな目安」、説明に模式図であること・年が書かれていないこと・100m 以上ずれること、出どころは国立国会図書館の図",
+          sorted(hz) == ["z_buke_e", "z_machi_e"] and [l["id"] for l in HIKONE["layers"] if l["id"] in EZU_LAYERS] == ["machi_ezu", "buke_ezu"]
+          and all(f["approx"] and "大まかな目安）" in f["name"] and all(w in f["text"] for w in ("「江州彦根図」", "年は書かれていません", "模式図", "100m 以上ずれることがあります", "大まかな目安")) and f["src"]["url"] == "https://dl.ndl.go.jp/pid/1286380" for f in hz.values())
+          and "「町屋」" in hz["z_machi_e"]["text"] and "「屋敷」「屋布」「家中」" in hz["z_buke_e"]["text"])
+    hm, hb = hz["z_machi_e"]["rings"], hz["z_buke_e"]["rings"]
+    hpts = [p for r in hm + hb for p in r]
+    check("D116 彦根の広がり：町家の輪 16 個・10〜20 万㎡、武家地の輪 5 個・3〜6 万㎡。芹川と中堀の間（北緯 35.265〜35.2765、東経 136.242〜136.257）に収まる",
+          len(hm) == 16 and 1e5 < sum(area_m2(r) for r in hm) < 2e5 and len(hb) == 5 and 3e4 < sum(area_m2(r) for r in hb) < 6e4
+          and all(35.265 <= p[0] <= 35.2765 and 136.242 <= p[1] <= 136.257 for p in hpts), f"{len(hm)} {sum(area_m2(r) for r in hm):.0f} {len(hb)} {sum(area_m2(r) for r in hb):.0f}")
+    hmo = [p for f in HIKONE["features"] if f["layer"] == "moat" for p in (f.get("ring") or [q for r in f["rings"] for q in r])]
+    check("D117 彦根の広がり：今も水のある堀の線の点は、どの面にもかからない。城の建物・門の印もどの面の外。足軽組屋敷（善利組）の印は武家地の面の中で、町家の面の外",
+          len(hmo) >= 100 and not any(inzf(p, f) for p in hmo for f in hz.values())
+          and not any(inzf(f["at"], z) for f in HIKONE["features"] if f["type"] == "point" and f["layer"] == "gate" for z in hz.values())
+          and inzf(hp["y_n13410180776"], hz["z_buke_e"]) and not inzf(hp["y_n13410180776"], hz["z_machi_e"]))
+    check("D118 彦根：範囲のボタンは 2 つ（城のまわり・本町・芹橋のあたり）で、面はあとの範囲に全部入る。開いてすぐ見える紹介文に 100m 以上ずれること、「この図について」に、100m 以上ずれること・模式図・基準の数・1 つ抜きのずれ・載せていない区画がある",
+          [a["id"] for a in HIKONE["areas"]] == ["shiro", "machi"] and all(HIKONE["areas"][1]["view"][0][0] <= p[0] <= HIKONE["areas"][1]["view"][1][0] and HIKONE["areas"][1]["view"][0][1] <= p[1] <= HIKONE["areas"][1]["view"][1][1] for p in hpts)
+          and all(w in "".join(HIKONE["about"]) for w in ("100m 以上ずれることがあります", "模式図", "測量された地図ではありません", "9 か所", "中ほどで 168m", "247m", "絵そのものは載せていません", "中堀の内側の区画は", "大まかな目安"))
+          and "場所は 100m 以上ずれることがあります" in HIKONE["intro"])
+    hs = subprocess.run(["python3", str(ROOT / "tools" / "ezu_zones.py"), "hikone"], capture_output=True, text=True, cwd=ROOT, timeout=300) if (ROOT / "tools" / ".cache" / "ezu" / "hikone.jpg").exists() else None
+    check("D119 彦根：道具を流し直すと、「この図について」に書いたずれ（中ほど 168・いちばん大きい 247）と同じ数が出る（絵の控えがある所だけ）", hs is None or (hs.returncode == 0 and "中ほど 168 いちばん大きい 247" in hs.stdout), "" if hs is None else (hs.stdout + hs.stderr)[-200:])
 
     def mz_broken(change):
         d = copy.deepcopy(SRC)
@@ -850,6 +874,26 @@ def zone_checks(browser):
     check("Z21 会津若松：「外堀の中の全体」を押すと地図が引き、西の端（日新館の天文台跡）も東の端（田中玄宰屋敷跡の東）も緑の面の上に見える", page.evaluate("__townApi.zoom()") < z0
           and page.evaluate(hit, [37.48942, 139.92425]) == "#7CC796" and page.evaluate(hit, [37.4899, 139.9375]) == "#7CC796" and not page.errors, f"{z0}→{page.evaluate('__townApi.zoom()')} {page.errors[:1]}")
     page.context.close()
+    # 彦根：町家と武家地。ずれが大きいことを画面でも言う
+    page = open_page(browser, "?town=hikone")
+    check("Z22 彦根：橙（町家）と緑（武家地）の面が 1 つずつ出て、青は無い。印の見方に「町家（江戸時代の絵図・大まかな目安）」「武家地（江戸時代の絵図・大まかな目安）」が色の見本つきで並ぶ", page.evaluate(cnt + "('#F29A2E')") == 1 and page.evaluate(cnt + "('#7CC796')") == 1 and page.evaluate(cnt + "('#8FB3E8')") == 0
+          and page.text_content('#legend button[data-layer="machi_ezu"]').strip() == "町家（江戸時代の絵図・大まかな目安）" and page.text_content('#legend button[data-layer="buke_ezu"]').strip() == "武家地（江戸時代の絵図・大まかな目安）"
+          and page.locator('#legend button[data-layer="machi_ezu"] .sw-machi').count() == 1 and page.locator('#legend button[data-layer="buke_ezu"] .sw-buke').count() == 1 and page.locator('#legend button[data-layer="ashi_ezu"]').count() == 0)
+    page.evaluate("__townApi.open('z_machi_e')")
+    check("Z23 彦根：町家の面を選ぶと、模式図であること・100m 以上ずれること・目安・出どころ（国立国会図書館）が出る", "町家" in page.text_content("#d-name") and "模式図" in page.text_content("#d-text") and "100m 以上ずれることがあります" in page.text_content("#d-text")
+          and page.locator("#d-approx").is_visible() and page.get_attribute("#d-src", "href") == "https://dl.ndl.go.jp/pid/1286380")
+    page.evaluate("__townApi.close && __townApi.close()")
+    c0 = page.evaluate("__townApi.center()")
+    page.click('#areas button[data-area="machi"]'); page.wait_for_timeout(600)
+    c1 = page.evaluate("__townApi.center()")
+    check("Z24 彦根：「本町・芹橋のあたり」を押すと地図が南西へ動き、足軽組屋敷（善利組）の印が緑の面の上で押せる。エラーなし", c1[0] < c0[0] - 0.002 and c1[1] < c0[1] - 0.001
+          and page.evaluate(hit, [35.2690, 136.2478]) == "#7CC796"
+          and page.evaluate("""(() => { const p = __townApi.px('y_n13410180776'), m = document.getElementById('map').getBoundingClientRect(); const e = document.elementFromPoint(p[0] + m.left, p[1] + m.top); return !!(e && e.closest('.tm')); })()""") and not page.errors, f"{c0}→{c1} {page.errors[:1]}")
+    page.context.close()
+    page = open_page(browser, "?town=hikone", viewport=(390, 844))
+    check("Z25 スマホ（彦根）：印の見方に 2 つの広がりが並び、範囲のボタンが 2 つ出て、横にはみ出さない", page.locator("#legend .sw-machi, #legend .sw-buke").count() == 2 and page.locator("#areas button").count() == 2
+          and page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and not page.errors)
+    page.context.close()
     page = open_page(browser, "?town=matsue", viewport=(390, 844))
     check("Z17 スマホ（松江）：印の見方に 3 つの広がりが並び、範囲のボタンが出て、横にはみ出さない", page.locator("#legend .sw-machi, #legend .sw-buke, #legend .sw-ashi").count() == 3 and page.locator("#areas button").count() == 2
           and page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and not page.errors)
@@ -1214,6 +1258,13 @@ def shots(browser):
     for area, name in (("shiro", "42_aizu_zones"), ("kaku", "43_aizu_zones_all")):
         # 会津若松：絵図から描き直した区画が、今の道・堀とどのくらい合うかを見る
         page = open_page(browser, "?town=aizu", real_tiles=True)
+        page.click(f'#areas button[data-area="{area}"]')
+        page.wait_for_timeout(4000)
+        shot(page, name)
+        page.context.close()
+    for area, name in (("shiro", "44_hikone_zones"), ("machi", "45_hikone_zones_all")):
+        # 彦根：模式図から描き直した区画が、今の道・堀とどのくらい合うかを見る
+        page = open_page(browser, "?town=hikone", real_tiles=True)
         page.click(f'#areas button[data-area="{area}"]')
         page.wait_for_timeout(4000)
         shot(page, name)
