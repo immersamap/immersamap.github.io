@@ -36,6 +36,10 @@ ZONES = {
     "aizu": {
         "z_buke_e": ("ezu", "aizu", "buke"),
     },
+    "hikone": {
+        "z_machi_e": ("ezu", "hikone", "machi"),
+        "z_buke_e": ("ezu", "hikone", "buke"),
+    },
 }
 
 
