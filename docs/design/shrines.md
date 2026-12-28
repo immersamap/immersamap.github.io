@@ -188,3 +188,9 @@ sequenceDiagram
 
 テスト用に `__shrinesApi.marks(minor)`（いま描いている印の場所・半径・色）を足した。
 
+
+## トップと地図を分ける（2026-12-28）
+
+- `shrines/index.html` がトップ、`shrines/map/index.html` が地図。地図は `../shrines.css`・`../deities.js`・`../main.js`・`../shrines.js` を読む。`minor.js` の場所は `shrines.js` が自分のアドレスから決めるので、そのまま動く
+- トップは `../history/top.css`＋`shrines/top.css`。スクリプトは、前のアドレスの絞り込み（`?b=`・`?g=`・`?s=`）を地図へ送る 1 行だけ
+- トップの数字・ご利益・神様は HTML に書いてある。データを作り直して数が変わると R8・R9 が落ちるので、トップを直す

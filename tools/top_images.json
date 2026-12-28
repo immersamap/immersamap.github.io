@@ -1,0 +1,32 @@
+{
+ "iwane_top": {
+  "id": "e1664c01-57ab-4a37-8e70-6c8773dde0fc",
+  "url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTEyL2FpYzI1NDE3LWltYWdlLmpwZw.jpg",
+  "title": "Twilight Moon Ryogoku Bridge (Ryogoku",
+  "creator": "artinstitutechicago",
+  "license": "cc0 1.0",
+  "source": "rawpixel",
+  "landing": "https://www.rawpixel.com/image/8945709/image-clouds-sunset-border",
+  "width": 3000,
+  "height": 1851,
+  "files": [
+   "iwane/images/ryogoku_moon.jpg"
+  ],
+  "note": "rawpixel の配る大きさは幅 1024px"
+ },
+ "shrines_top": {
+  "id": "064d011d-1172-4e1e-8f48-397b7f99b682",
+  "url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTEyL2FpYzYwNDAyLWltYWdlLmpwZw.jpg",
+  "title": "Precincts Hachiman Shrine Fukagawa (Fukagawa",
+  "creator": "artinstitutechicago",
+  "license": "cc0 1.0",
+  "source": "rawpixel",
+  "landing": "https://www.rawpixel.com/image/8954551/image-person-art-clothing",
+  "width": 3000,
+  "height": 1896,
+  "files": [
+   "shrines/images/hachiman.jpg"
+  ],
+  "note": "rawpixel の配る大きさは幅 1024px"
+ }
+}

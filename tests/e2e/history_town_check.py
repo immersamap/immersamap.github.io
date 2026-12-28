@@ -30,6 +30,10 @@ if SHOTS in args:
 BASE = args[0] if args else ROOT.as_uri() + "/"
 LIVE = BASE.startswith("http")
 URL = BASE + ("history/town/" if LIVE else "history/town/index.html")
+# 磐音の江戸は、城下町の図から外した別のページ（2026-12-28）。同じ部品（town.js）で動く
+IWANE_URL = BASE + ("iwane/map/" if LIVE else "iwane/map/index.html")
+IWANE_TOP = BASE + ("iwane/" if LIVE else "iwane/index.html")
+HISTORY_TOP = BASE + ("history/" if LIVE else "history/index.html")
 TILES = re.compile(r"https://(tile\.openstreetmap\.org|cyberjapandata\.gsi\.go\.jp)/")
 BLANK_TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4eO8aAAU5ApbVcqvQAAAAAElFTkSuQmCC")
 SRC = json.loads((ROOT / "tools" / "history_towns.json").read_text(encoding="utf-8"))
@@ -37,6 +41,7 @@ KAWAGOE = SRC["towns"][0]
 EDO = next(t for t in SRC["towns"] if t["id"] == "edo")
 CLOSEUPS = [t for t in SRC["towns"] if t["id"] in ("nihonbashi", "ryogoku")]
 IWANE = next(t for t in SRC["towns"] if t["id"] == "iwane")
+SHOWN = [t for t in SRC["towns"] if t["id"] != "iwane"]  # 城下町の図の切り替えに出る町
 AREA = {a["id"]: a["view"] for a in IWANE["areas"]}
 
 
@@ -86,7 +91,9 @@ def open_page(browser, query="", viewport=(1280, 800), real_tiles=False, tiles=N
         page.route(pattern, handler)
     if init:
         page.add_init_script(init)
-    page.goto(URL + query, wait_until="load")
+    # 「?town=iwane…」は磐音のページを開く（前のアドレスの転送を見るテストは old=True の名前で開く）
+    m = re.match(r"\?town=iwane(?:&(.*))?$", query)
+    page.goto(IWANE_URL + ("?" + m.group(1) if m.group(1) else "") if m else URL + query.replace("?old_town=", "?town="), wait_until="load")
     page.wait_for_timeout(wait if not real_tiles else 4000)
     return page
 
@@ -124,7 +131,9 @@ def data_checks():
     check("D1 もとのデータが検査を通る（川越・江戸・日本橋・両国・磐音の江戸と 9 つの城）", [t["id"] for t in towns] == ["kawagoe", "edo", "nihonbashi", "ryogoku", "iwane", "osaka", "nagoya", "kanazawa", "himeji", "matsumoto", "hikone", "matsue", "kumamoto", "aizu"])
     js = (ROOT / "history" / "town" / "towns.js").read_text(encoding="utf-8")
     body = json.loads(js[js.index("window.HISTORY_TOWNS = ") + len("window.HISTORY_TOWNS = "):].rstrip().rstrip(";"))
-    check("D2 towns.js がもとのデータと同じ（作り直し忘れがない）", body == towns)
+    ijs = (ROOT / "iwane" / "towns.js").read_text(encoding="utf-8")
+    ibody = json.loads(ijs[ijs.index("window.HISTORY_TOWNS = ") + len("window.HISTORY_TOWNS = "):].rstrip().rstrip(";"))
+    check("D2 towns.js（城下町の図）と iwane/towns.js（磐音の江戸）が、もとのデータと同じ（作り直し忘れがない）", body == [t for t in towns if t["id"] != "iwane"] and ibody == [t for t in towns if t["id"] == "iwane"])
     with tempfile.TemporaryDirectory() as tmp:
         r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_history_towns.py")], capture_output=True, text=True, timeout=60, cwd=tmp)
     check("D3 道具をそのまま流すと終了コード 0", r.returncode == 0, r.stdout.strip() or r.stderr.strip())
@@ -605,7 +614,7 @@ def edo_checks(browser):
     print("== T 町の切り替えと江戸")
     page = open_page(browser)
     links = page.evaluate("[...document.querySelectorAll('#towns a')].map(a => [a.textContent, a.getAttribute('href'), a.getAttribute('aria-current')])")
-    check("T1 川越の画面に町の切り替え（川越・江戸）があり、川越が選ばれている", page.locator("#towns").is_visible() and links[:2] == [["川越", "?town=kawagoe", "page"], ["江戸", "?town=edo", None]] and [x[0] for x in links] == [t["name"] for t in SRC["towns"]], str(links))
+    check("T1 川越の画面に町の切り替え（川越・江戸）があり、川越が選ばれている", page.locator("#towns").is_visible() and links[:2] == [["川越", "?town=kawagoe", "page"], ["江戸", "?town=edo", None]] and [x[0] for x in links] == [t["name"] for t in SHOWN] and "磐音の江戸" not in [x[0] for x in links], str(links))
     page.click('#towns a[href="?town=edo"]')
     page.wait_for_timeout(1200)
     check("T2 江戸を押すと江戸の図が開く", page.evaluate("__townApi.town()") == "edo" and page.text_content("#title") == EDO["title"] and page.get_attribute('#towns a[aria-current="page"]', "href") == "?town=edo"
@@ -685,7 +694,7 @@ def castle_checks(browser):
         check(f"C {t['name']}：印を選ぶと説明と出どころ（OpenStreetMap）が出る", page.text_content("#d-name") == f["name"] and "openstreetmap.org" in page.get_attribute("#d-src", "href") and page.locator("#d-approx").is_hidden())
         page.context.close()
     page = open_page(browser, "?town=himeji", viewport=(390, 844))
-    check("C スマホ（姫路）：横にはみ出さず、町の切り替えが折り返して収まる", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and page.locator("#towns a").count() == len(SRC["towns"]) and not page.errors)
+    check("C スマホ（姫路）：横にはみ出さず、町の切り替えが折り返して収まる", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and page.locator("#towns a").count() == len(SHOWN) and not page.errors)
     page.context.close()
 
 
@@ -764,7 +773,7 @@ def iwane_checks(browser):
     # 開いたときの範囲（両国・深川）の印。図は 1 つで、神田の印は同じ図の西にある
     pts = [f for f in allp if in_area(f, "ryogoku")]
     page = open_page(browser, "?town=iwane")
-    check("W1 開ける：題・町の切り替えに「磐音の江戸」・印の見方の最初が小説の層", page.text_content("#title") == t["title"] and page.get_attribute('#towns a[aria-current="page"]', "href").startswith("?town=iwane") and "小説『居眠り磐音』の中の場所（架空・目安）" in page.locator("#legend button").first.text_content() and not page.errors)
+    check("W1 開ける：題と見出しが磐音の江戸・町の切り替えは出ない・印の見方の最初が小説の層", page.text_content("#title") == t["title"] and page.locator("#towns").is_hidden() and page.text_content("#top .brand").startswith("居眠り磐音の江戸") and page.title().endswith("｜居眠り磐音の江戸（試作）") and "小説『居眠り磐音』の中の場所（架空・目安）" in page.locator("#legend button").first.text_content() and not page.errors)
     st = page.evaluate("(() => { const a = getComputedStyle(document.querySelector('#map .tm-iwane')), others = [...document.querySelectorAll('#map .tm:not(.tm-iwane)')].map(e => getComputedStyle(e).backgroundColor); return [document.querySelectorAll('#map .tm-iwane').length, others.length > 0 && others.every(c => c !== a.backgroundColor), a.borderTopLeftRadius !== a.borderTopRightRadius, document.querySelectorAll('#map .tm').length]; })()")
     check("W2 小説の印は 14、実在の場所の印と色も形も違う。印は全部で " + str(len(allp)), st == [14, True, True, len(allp)], str(st))
     px = page.evaluate("ids => ids.map(i => __townApi.px(i))", [f["id"] for f in pts])
@@ -958,7 +967,7 @@ def kanda_checks(browser):
     pts = [f for f in t["features"] if f["type"] == "point" and in_area(f, "kanda")]
     page = open_page(browser, "?town=iwane")
     btn = page.evaluate("[...document.querySelectorAll('#areas button')].map(b => [b.dataset.area, b.textContent, b.getAttribute('aria-pressed'), b.getBoundingClientRect().height])")
-    check("G1 図は 1 つ。説明の下に範囲のボタン（両国・深川／神田・駿河台／日本橋・江戸城）が出て、開いたときは両国・深川が選ばれている", [x[:3] for x in btn] == [["ryogoku", "両国・深川", "true"], ["kanda", "神田・駿河台", "false"], ["shiro", "日本橋・江戸城", "false"]] and all(x[3] >= 36 for x in btn) and page.locator("#towns a").count() == 14 and page.evaluate("__townApi.area()") == "ryogoku", str(btn))
+    check("G1 図は 1 つ。説明の下に範囲のボタン（両国・深川／神田・駿河台／日本橋・江戸城）が出て、開いたときは両国・深川が選ばれている", [x[:3] for x in btn] == [["ryogoku", "両国・深川", "true"], ["kanda", "神田・駿河台", "false"], ["shiro", "日本橋・江戸城", "false"]] and all(x[3] >= 36 for x in btn) and page.locator("#towns").is_hidden() and page.evaluate("__townApi.area()") == "ryogoku", str(btn))
     page.click('#areas button[data-area="kanda"]')
     c1 = page.evaluate("[__townApi.center(), __townApi.zoom(), __townApi.area()]")
     check("G2 ボタンを押すと神田へ動き、ボタンの選びが替わる。神田の印は 10（小説 4）", page.get_attribute('#areas button[data-area="kanda"]', "aria-pressed") == "true" and page.get_attribute('#areas button[data-area="ryogoku"]', "aria-pressed") == "false" and c1[2] == "kanda" and AREA["kanda"][0][1] < c1[0][1] < AREA["kanda"][1][1] and len(pts) == 10 and sum(f["layer"] == "iwane" for f in pts) == 4, str(c1))
@@ -989,8 +998,8 @@ def kanda_checks(browser):
     c2 = page.evaluate("[__townApi.center(), __townApi.zoom(), __townApi.area()]")
     check("G8 アドレスに area=kanda を付けると、神田から開く（ボタンと同じ場所）", c2[2] == "kanda" and abs(c2[0][0] - c1[0][0]) < 0.0006 and abs(c2[0][1] - c1[0][1]) < 0.0006 and c2[1] == c1[1] and page.get_attribute('#areas button[data-area="kanda"]', "aria-pressed") == "true", str(c2))
     page.close()
-    page = open_page(browser, "?town=iwane_kanda")
-    check("G9 前に分けていたアドレス（town=iwane_kanda）は、同じ図の神田を開く（お知らせは出ない）", page.evaluate("[__townApi.town(), __townApi.area()]") == ["iwane", "kanda"] and not page.locator("#mapmsg").is_visible() and not page.errors)
+    page = open_page(browser, "?old_town=iwane_kanda", wait=2500)
+    check("G9 前に分けていたアドレス（城下町の図の town=iwane_kanda）は、磐音のページの神田へ送られる（お知らせは出ない）", page.evaluate("[__townApi.town(), __townApi.area()]") == ["iwane", "kanda"] and "iwane/map/" in page.url and not page.locator("#mapmsg").is_visible() and not page.errors, page.url)
     page.close()
     page = open_page(browser, "?town=iwane&area=%3Cb%3Enone")
     check("G10 異常系：無い範囲を頼むと、最初の範囲（両国・深川）を開き、誤りで止まらない", page.evaluate("__townApi.area()") == "ryogoku" and page.locator("#map .tm").count() > 0 and not page.errors)
@@ -1161,12 +1170,84 @@ def release_checks():
         t = p.read_text(encoding="utf-8", errors="replace")
         if re.search(r'href="[^"]*history/town|href="(\.\./)*town/', t):
             linked.append(rel)
-    check("R2 ほかのページからリンクしていない", not linked, ", ".join(linked))
+    # 2026-12-28 オーナー：歴史のトップから入れるようにする。磐音のトップからは史実の両国の図へ行ける
+    # 磐音の地図は、城下町の図の部品（town.css・town.js）を読むので名前が挙がる
+    check("R2 リンクしているのは、歴史のトップと磐音のトップだけ（ImmersaMap のトップ・サイトマップには無い）", sorted(linked) == ["history/index.html", "iwane/index.html", "iwane/map/index.html"]
+          and 'href="../../history/town/town.css"' in (ROOT / "iwane" / "map" / "index.html").read_text(encoding="utf-8") and not re.search(r'<a [^>]*href="[^"]*town/', (ROOT / "iwane" / "map" / "index.html").read_text(encoding="utf-8")), ", ".join(linked))
     html = (ROOT / "history" / "town" / "index.html").read_text(encoding="utf-8")
     check("R3 使うファイルがある（towns.js・town.js・town.css・favicon）", all((ROOT / "history" / "town" / n).exists() for n in ("towns.js", "town.js", "town.css")) and (ROOT / "favicon.png").exists()
-          and 'href="../../favicon.png"' in html and 'href="../map/"' in html)
+          and 'href="../../favicon.png"' in html and 'id="tohistory" href="../"' in html and 'name="robots" content="noindex"' in html)
     cfg = (ROOT / "_config.yml").read_text(encoding="utf-8")
     check("R4 配信から外していない（_config.yml の exclude に無い）", "history/town" not in cfg)
+
+
+def split_checks(browser):
+    """磐音の江戸を城下町の図から外して専用のトップを作った・歴史のトップに城下町の入口（2026-12-28）"""
+    print("== X 磐音の江戸のページ分け・歴史のトップの入口")
+    built = (ROOT / "history" / "town" / "towns.js").read_text(encoding="utf-8")
+    iw = (ROOT / "iwane" / "towns.js").read_text(encoding="utf-8")
+    check("X1 城下町の図のデータに磐音の江戸が無く、磐音のデータは磐音の江戸だけ", '"id":"iwane"' not in built and "居眠り磐音" not in built and iw.count('"areas":') == 1 and '"id":"iwane"' in iw and '"id":"kawagoe"' not in iw)
+    sm = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
+    top = (ROOT / "iwane" / "index.html").read_text(encoding="utf-8")
+    mp = (ROOT / "iwane" / "map" / "index.html").read_text(encoding="utf-8")
+    check("X2 磐音のトップと地図は検索に出さない（noindex・サイトマップに無い）。配信からは外していない", all('name="robots" content="noindex"' in h for h in (top, mp)) and "iwane" not in sm and "iwane" not in (ROOT / "_config.yml").read_text(encoding="utf-8"))
+    others = [p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*.html") if not {"docs", "tools", ".venv", "node_modules", "_site", ".claude", "iwane"} & set(p.relative_to(ROOT).parts)
+              and re.search(r'href="[^"]*iwane/', p.read_text(encoding="utf-8", errors="ignore"))]
+    check("X3 磐音のページへは、ほかのページからリンクしていない", not others, str(others))
+    check("X4 磐音のトップに、非公式・架空・絵は写していないの断り書きがある", all(w in top for w in ("作者・出版社とは関係のない", "実在したものではありません", "絵は写していません", "目安")))
+    check("X5 背景の絵の出どころが記録され（CC0）、ファイルがある", all((ROOT / f).exists() and v["license"].startswith("cc0") for v in json.loads((ROOT / "tools" / "top_images.json").read_text(encoding="utf-8")).values() for f in v["files"]))
+
+    def plain(url, viewport=(1280, 800)):
+        ctx = browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, service_workers="block")
+        page = ctx.new_page()
+        page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.route(TILES, lambda r: r.fulfill(status=200, body=BLANK_TILE, content_type="image/png"))
+        page.goto(url, wait_until="load")
+        page.wait_for_timeout(800)
+        return page
+
+    page = plain(IWANE_TOP)
+    cards = page.evaluate("[...document.querySelectorAll('#top-areas a')].map(a => [a.getAttribute('href'), a.querySelector('b').textContent])")
+    fic = [f["name"].split("（")[0] for f in IWANE["features"] if f["layer"] == "iwane"]
+    check("X6 磐音のトップ：範囲のカードがデータの範囲と同じで、小説の場所の名前と数がデータと合う", cards == [["map/?area=" + a["id"], a["name"]] for a in IWANE["areas"]]
+          and page.text_content("#top-fiction") == "・".join(fic) and page.text_content('[data-count="fiction"]') == str(len(fic)) and page.text_content('[data-count="areas"]') == str(len(IWANE["areas"])) and not page.errors, str(cards))
+    page.wait_for_timeout(1200 if SHOTS else 0)
+    shot(page, "46_iwane_top", full_page=True)
+    img = page.evaluate("(() => { const i = document.querySelector('.photo img'); return [i.complete, i.naturalWidth]; })()")
+    check("X7 磐音のトップ：背景の絵が出て、「地図をひらく」が 2 つとも地図へ向く", img[0] and img[1] > 500 and page.get_attribute("#open-map", "href") == "map/" and page.get_attribute("header .cta", "href") == "map/", str(img))
+    if LIVE:
+        page.click('#top-areas a[href="map/?area=kanda"]')
+    else:
+        page.goto(IWANE_URL + "?area=kanda", wait_until="load")  # file:// では map/ がフォルダの一覧になるので、同じ行き先を直に開く
+    page.wait_for_timeout(1500)
+    check("X8 範囲のカードの行き先で、磐音の地図がその範囲で開く", page.evaluate("[__townApi.town(), __townApi.area()]") == ["iwane", "kanda"] and page.get_attribute("#tohistory", "href") == "../" and not page.errors, str(page.errors))
+    page.context.close()
+    page = plain(IWANE_TOP, viewport=(390, 844))
+    check("X9 スマホ：磐音のトップが横にはみ出さず、ボタンが押せる大きさ", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and page.evaluate("document.getElementById('open-map').getBoundingClientRect().height") >= 44 and not page.errors)
+    page.context.close()
+
+    page = open_page(browser, "?old_town=iwane&area=shiro", wait=2500)
+    check("X10 城下町の図の前のアドレス（town=iwane&area=shiro）は、磐音のページの同じ範囲へ送られる", "iwane/map/" in page.url and page.evaluate("[__townApi.town(), __townApi.area()]") == ["iwane", "shiro"] and not page.locator("#mapmsg").is_visible() and not page.errors, page.url)
+    page.context.close()
+    page = open_page(browser, "?town=kawagoe")
+    check("X11 城下町の図：切り替え・印の見方・説明のどこにも磐音が出ない。見出しから歴史のトップへ戻れる", "磐音" not in page.text_content("#card") + page.text_content("#legend") and page.get_attribute("#tohistory", "href") == "../" and page.title().endswith("｜城下町の図（試作）"))
+    page.context.close()
+
+    page = plain(HISTORY_TOP)
+    chips = page.evaluate("[...document.querySelectorAll('#top-towns a')].map(a => [a.getAttribute('href'), a.textContent])")
+    check("X12 歴史のトップ：城下町の図の入口が、図にある町と同じ並びで出る（磐音は無い）", chips == [["town/?town=" + t["id"], t["name"]] for t in SHOWN] and page.locator("#top-towns-box").is_visible() and not page.errors, str(chips[:3]))
+    page.wait_for_timeout(1200 if SHOTS else 0)
+    page.evaluate("document.getElementById('top-towns-box').scrollIntoView({ block: 'center' })")
+    shot(page, "47_history_top_towns")
+    if LIVE:
+        page.click('#top-towns a[href="town/?town=matsue"]')
+        page.wait_for_timeout(2000)
+        check("X13 歴史のトップの町を押すと、その町の図が開く", page.evaluate("__townApi.town()") == "matsue" and not page.errors)
+    page.context.close()
+    page = plain(HISTORY_TOP, viewport=(390, 844))
+    check("X14 スマホ：歴史のトップが横にはみ出さず、町の入口が押せる大きさ", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and page.evaluate("Math.min(...[...document.querySelectorAll('#top-towns a')].map(b => b.getBoundingClientRect().height))") >= 32 and not page.errors)
+    page.context.close()
 
 
 def shots(browser):
@@ -1310,6 +1391,7 @@ def main():
         name_checks(browser)
         abnormal_checks(browser)
         mobile_checks(browser)
+        split_checks(browser)
         shots(browser)
         browser.close()
     bad = [n for n, ok in results if not ok]

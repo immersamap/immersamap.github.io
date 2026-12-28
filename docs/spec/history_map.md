@@ -285,6 +285,7 @@ ImmersaMap 本体は空中写真と古地図が中心で、出来事（いつ・
     - 「歴史の地図バージョンもおうちのサイトにリンクとして作成してください」→ ホームのボタン
     - 「https://immersamap.github.io/history/ も検索エンジンでかかるようにしたいです。Google Search Consoleの対象にもしたいです」→ `noindex` を外し、サイトマップに入れる
   - 英語トップ（`/en/`）には置かない。歴史地図は日本語だけのため
+  - 2026-12-28、オーナーの依頼でトップの「探し方を選ぶ」に「城下町の図」（13 の町）を足した。行き先は `town/?town=…`（`noindex` のまま。`docs/spec/history_town.md` 24 章）
   - サイトマップに入れるのはトップ `/history/` と地図 `/history/map/` の 2 つだけ。`?q=`・`?theme=` などの絞り込みのアドレスは、地図の `canonical` で `/history/map/` にまとめる（同じ中身のページが何千も載らないように）
   - Search Console は、今の URL プレフィックスのプロパティ `https://immersamap.github.io/` がそのまま `/history/` も受け持つ。新しいプロパティは要らない
 - 素の HTML/JS＋Leaflet 1.9.4（CDN）。ビルドも npm も使わない（プロジェクトのやり方）

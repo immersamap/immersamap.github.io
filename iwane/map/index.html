@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 居眠り磐音の江戸（試作）の地図。城下町の図と同じ部品（history/town/town.js・town.css）で、データだけ ../towns.js 。トップは ../ （仕様 docs/spec/history_town.md） -->
+<title>居眠り磐音の江戸（試作）｜小説の舞台を今の地図の上で見る</title>
+<meta name="description" content="佐伯泰英の時代小説『居眠り磐音』に出てくる江戸の場所を、今の地図の上に置いた図。小説の中の場所は架空で、場所は目安です。">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="192x192" href="../../favicon.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<link rel="stylesheet" href="../../history/town/town.css">
+</head>
+<body data-suite="居眠り磐音の江戸（試作）">
+<header id="top">
+  <h1 class="brand">居眠り磐音の江戸<span class="proto">試作</span></h1>
+  <a id="tohistory" href="../">トップへ</a>
+</header>
+<main id="wrap">
+  <div id="mapbox">
+    <div id="map" role="region" aria-label="居眠り磐音の江戸の地図"></div>
+    <p id="mapmsg" role="status" hidden></p>
+    <div id="bg" role="group" aria-label="背景の地図"></div>
+    <section id="detail" hidden aria-live="polite">
+      <button type="button" id="d-close" aria-label="説明を閉じる">×</button>
+      <h3 id="d-name"></h3>
+      <p id="d-approx" hidden>場所は目安です</p>
+      <p id="d-text"></p>
+      <p class="src">出どころ：<a id="d-src" target="_blank" rel="noopener"></a></p>
+    </section>
+  </div>
+  <section id="legendbox" aria-label="印の見方">
+    <h2>印の見方<small>（押すと出し入れ）</small></h2>
+    <ul id="legend"></ul>
+  </section>
+  <aside id="card" aria-label="この町の説明">
+    <nav id="towns" aria-label="町を選ぶ" hidden></nav>
+    <p id="era"></p>
+    <h2 id="title"></h2>
+    <p id="intro"></p>
+    <nav id="areas" aria-label="地図を動かす場所" hidden></nav>
+    <p id="hint">印や線を押すと、説明と出どころが出ます。背景は今の地図と今の写真を選べます。昔の図は、地図の左上でまとめて出し入れでき、濃さも変えられます。</p>
+    <details id="about">
+      <summary>この図について（作り方と限界）</summary>
+      <ul id="aboutlist"></ul>
+      <h3>出典</h3>
+      <ul id="sources"></ul>
+    </details>
+  </aside>
+</main>
+<script src="../towns.js"></script>
+<script src="../../history/town/town.js"></script>
+</body>
+</html>

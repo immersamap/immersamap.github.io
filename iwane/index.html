@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- 居眠り磐音の江戸（試作）のトップ。地図は map/ （2026-12-28 オーナー：城下町の図から外し、専用のトップを作る）。ImmersaMap からはリンクせず、検索にも出さない（noindex。仕様 docs/spec/history_town.md） -->
+<title>居眠り磐音の江戸（試作）｜小説の舞台を今の地図の上で見る</title>
+<meta name="description" content="佐伯泰英の時代小説『居眠り磐音』に出てくる江戸の場所を、今の地図の上に置いた図。両国・深川、神田・駿河台、日本橋・江戸城を行き来できます。">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="192x192" href="../favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../history/top.css">
+<link rel="stylesheet" href="top.css">
+</head>
+<body class="iwane-top">
+<div class="stage">
+  <div class="photo" aria-hidden="true">
+    <img src="images/ryogoku_moon.jpg" alt="">
+  </div>
+
+  <header>
+    <a class="brand" href="./" aria-label="居眠り磐音の江戸 トップ">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#C9A46A" stroke-width="2.6" stroke-linecap="round"><path d="M6 40c8-14 44-14 52 0"/><path d="M14 40v12M26 36v16M38 36v16M50 40v12M6 52h52"/></g><circle cx="32" cy="18" r="5" fill="#E86A9A"/></svg>
+      居眠り磐音の江戸<span class="proto">試作</span>
+    </a>
+    <a class="cta hdr" href="map/">地図をひらく</a>
+  </header>
+
+  <main class="copy">
+    <p class="eyebrow">THE EDO OF “INEMURI IWANE”</p>
+    <h1><span class="ln">磐音が暮らした江戸を、</span><br><span class="ln"><em>今の地図</em>の上で歩く。</span></h1>
+    <p class="lead">佐伯泰英の時代小説『居眠り磐音』に出てくる江戸の場所を、今の地図の上に置きました。金兵衛長屋・今津屋・鰻処 宮戸川などの小説の中の場所は桃色の印で、場所は目安です。橋・寺社・堀・幕末の切絵図の町家と武家地も一緒に見られます。</p>
+    <div class="actions">
+      <a class="cta solid" href="map/" id="open-map">地図をひらく　→</a>
+    </div>
+    <p class="hint">作者・出版社とは関係のない、読者が作った図です。小説の中の店や長屋は実在したものではありません。</p>
+  </main>
+
+  <div class="base">
+    <div class="facts">
+      <div class="fact"><b data-count="fiction">14</b><span>小説の中の場所</span></div>
+      <div class="fact"><b data-count="areas">3</b><span>つの範囲</span></div>
+      <div class="fact"><b>幕末 —</b><span>切絵図の町と屋敷</span></div>
+    </div>
+    <p class="credit">
+      背景：歌川広重「両国之宵月」<a href="https://www.rawpixel.com/image/8945709/image-clouds-sunset-border" target="_blank" rel="noopener">シカゴ美術館蔵</a>・CC0<br>
+      地図：© OpenStreetMap contributors・国土地理院
+    </p>
+  </div>
+</div>
+<section class="entry" aria-labelledby="entry-h">
+  <h2 id="entry-h">場所を選ぶ</h2>
+  <div class="ent">
+    <h3>範囲から開く<span>地図の中のボタンでも行き来できます</span></h3>
+    <div class="cards" id="top-areas">
+      <a class="card" href="map/?area=ryogoku"><small>AREA 1</small><b>両国・深川</b><span>金兵衛長屋・今津屋・鰻処 宮戸川</span></a>
+      <a class="card" href="map/?area=kanda"><small>AREA 2</small><b>神田・駿河台</b><span>佐々木道場・速水左近の屋敷</span></a>
+      <a class="card" href="map/?area=shiro"><small>AREA 3</small><b>日本橋・江戸城</b><span>若狭屋・北町奉行所跡・江戸城の門</span></a>
+    </div>
+  </div>
+  <div class="ent">
+    <h3>小説の中の場所<span>桃色の印（架空・場所は目安）</span></h3>
+    <p class="plain" id="top-fiction">今津屋・金兵衛長屋・鰻処 宮戸川・地蔵蕎麦・竹村家・金的銀的・船宿 川清・六間湯・唐傘長屋・佐々木道場・速水左近の屋敷・豊後関前藩の上屋敷・若狭屋・桂川国瑞の屋敷</p>
+  </div>
+  <div class="ent notes">
+    <h3>この図について</h3>
+    <p>どの町・どの橋のそばかという設定を小説の関連書と Wikipedia から読み、印は自分で置きました。本の付録の地図の絵は写していません。橋・寺社・堀は実在の場所で、町家と武家地の広がりは幕末の切絵図（国立国会図書館）から描き直した目安です。くわしい作り方と出典は、地図の「この図について」にあります。</p>
+    <p class="back"><a href="../history/town/?town=ryogoku">史実の両国・本所の図（城下町の図）</a> ・ <a href="../history/">日本の歴史地図</a></p>
+  </div>
+</section>
+</body>
+</html>

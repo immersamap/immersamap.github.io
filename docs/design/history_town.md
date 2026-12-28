@@ -623,3 +623,25 @@ flowchart TD
 - 取り出さなかった区画：中堀の内側（今の地図に置くと内堀・中堀にかかった）、枠だけで囲みの閉じていない区画、字の無い細い帯、「松原」、寺とみられる区画、色を塗っていない「家中」の区画
 - 別の資料での確かめ：今も水のある堀の線の点 183 個はどの面にもかからない。城の建物・門の印は面の外。足軽組屋敷（善利組）の印（OpenStreetMap の案内板）は武家地の面の中
 - 説明の地名：面の中の点で引いた今の町名（城町・本町・芹橋・京町・中央町）と、OpenStreetMap の川の名前（芹川）
+
+## 22. 磐音の江戸を別のページに分ける・歴史のトップの入口（2026-12-28）
+
+```mermaid
+flowchart TD
+  J["tools/history_towns.json（14 の図。手で書く）"] --> B["tools/build_history_towns.py"]
+  B -->|iwane 以外の 13| T["history/town/towns.js"]
+  B -->|SPLIT の iwane だけ| I["iwane/towns.js"]
+  T --> P1["history/town/index.html"]
+  I --> P2["iwane/map/index.html"]
+  JS["history/town/town.js・town.css（部品は 1 つ）"] --> P1
+  JS --> P2
+```
+
+- 道具：`SPLIT = {"iwane": iwane/towns.js}`。検査は今までどおり 14 の図まとめて。`SPLIT` の id がデータに無ければ止まる
+- `town.js`
+  - 見出しの後ろの言葉は `<body data-suite="…">`（無ければ「城下町の図（試作）」）
+  - `pick()`：`town=iwane`・`iwane_kanda` で、データに iwane が無いときは `../../iwane/map/`（`file://` では `index.html` つき）へ `location.replace`。`area` は引き継ぐ。送っている間は何も描かない（`state.moving`）
+  - 図が 1 つのページでは町の切り替えが出ない（前からの作り）
+- `iwane/map/index.html`：城下町の図のページと同じ中身で、読み込み先と見出しだけ違う。部品を足したら両方に足す
+- トップ 2 つ（`iwane/index.html`・`shrines/index.html`）は、歴史のトップの `history/top.css` を読み、違う所だけ自分の `top.css` に書く。スクリプトは無い（数字や名前は HTML に書き、テストでデータと照らす）
+- 異常のとき：磐音のデータが読めない → 今までと同じお知らせ。前のアドレスで JavaScript が無い → 城下町の図は何も出ない（もともと JavaScript が要るページ）

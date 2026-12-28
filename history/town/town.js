@@ -49,8 +49,14 @@
     const q = new URLSearchParams(location.search);
     let want = q.get('town');
     state.area = q.get('area');
-    // 前に分けていた「磐音の神田」のアドレスは、1 つにまとめた図の神田の範囲を開く
-    if (want === 'iwane_kanda') { want = 'iwane'; state.area = 'kanda'; }
+    // 磐音の江戸は、城下町の図から外して専用のページ（/iwane/map/）へ移した（2026-12-28）。前のアドレスはそちらへ送る
+    const moved = { iwane: state.area, iwane_kanda: 'kanda' };
+    if (Object.prototype.hasOwnProperty.call(moved, want) && !all.some((t) => t.id === 'iwane')) {
+      const a = moved[want];
+      state.moving = true;
+      location.replace('../../iwane/map/' + (location.protocol === 'file:' ? 'index.html' : '') + (a ? '?area=' + encodeURIComponent(a) : ''));
+      return null;
+    }
     const hit = all.find((t) => t.id === want);
     if (want && !hit) state.unknown = true;
     const bg = q.get('bg');
@@ -260,7 +266,7 @@
   }
 
   function panel(t) {
-    document.title = t.title + '｜城下町の図（試作）';
+    document.title = t.title + '｜' + (document.body.dataset.suite || '城下町の図（試作）');
     // 町の切り替え。アドレスの town を替えて開き直す（背景の選びは引き継ぐ）
     townLinks();
     $('era').textContent = t.era;
@@ -308,6 +314,7 @@
 
   function start() {
     const t = pick();
+    if (state.moving) return;
     if (!t) { say('図のデータを読み込めませんでした。少しおいて、もう一度開いてください。'); return; }
     state.town = t;
     panel(t);

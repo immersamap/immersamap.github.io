@@ -12,8 +12,9 @@
 | 英語トップ | `/en/`（`/map/` は日本語のまま案内） |
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`・`washington-dc/`（`tools/build_state_pages.py` で作る。手で直さない） |
 | 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
-| 城下町の図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-25） | `/history/town/`（川越・江戸・日本橋（店）・両国・磐音の江戸（小説の舞台。`?town=iwane`。範囲のボタンで両国・深川、神田・駿河台、日本橋・江戸城を行き来）と、大坂・名古屋・金沢・姫路・松本・彦根（絵図から描き直した町家・武家地の面つき。模式図なので「100m 以上ずれることがあります」と書いてある）・松江（正保の絵図から描き直した町家・武家地・足軽町の面つき）・熊本・会津若松（絵図から描き直した武家地の面つき）。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
-| 神社の地図（試作。`noindex`・サイトマップに載せない・どこからもリンクしない。オーナーが画面を確かめてから決める。2026-12-24） | `/shrines/`（データは `tools/build_shrines.py`（Wikidata・OpenStreetMap）＋手書きの `tools/shrine_deities.tsv`・`tools/shrine_benefits.tsv` → `shrines/main.js`・`minor.js`・`deities.js`。手で直さない。仕様 `docs/spec/shrines.md`） |
+| 城下町の図（試作。`noindex`・サイトマップに載せない。入口は歴史のトップ `/history/` の「城下町の図」だけ。2026-12-28 オーナー） | `/history/town/`（川越・江戸・日本橋（店）・両国と、大坂・名古屋・金沢・姫路・松本・彦根（絵図から描き直した町家・武家地の面つき。模式図なので「100m 以上ずれることがあります」と書いてある）・松江（正保の絵図から描き直した町家・武家地・足軽町の面つき）・熊本・会津若松（絵図から描き直した武家地の面つき）。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
+| 居眠り磐音の江戸（小説の舞台。試作。`noindex`・サイトマップに載せない・ImmersaMap からリンクしない。2026-12-28 に城下町の図から分けた） | トップ `/iwane/`・地図 `/iwane/map/`（範囲のボタンで両国・深川、神田・駿河台、日本橋・江戸城を行き来。画面の部品は城下町の図の `history/town/town.js`・`town.css`、データは同じ `tools/history_towns.json` → `tools/build_history_towns.py` が `iwane/towns.js` に分けて書く。手で直さない。前のアドレス `/history/town/?town=iwane` は自動で送る） |
+| 神社の地図（試作。`noindex`・サイトマップに載せない・ImmersaMap からリンクしない。オーナーが画面を確かめてから決める。2026-12-24） | トップ `/shrines/`・地図 `/shrines/map/`（2026-12-28 に地図を `map/` へ移してトップを作った。部品とデータは `shrines/` のまま。データは `tools/build_shrines.py`（Wikidata・OpenStreetMap）＋手書きの `tools/shrine_deities.tsv`・`tools/shrine_benefits.tsv` → `shrines/main.js`・`minor.js`・`deities.js`。手で直さない。仕様 `docs/spec/shrines.md`） |
 
 - 公開URL: https://immersamap.github.io/
 - リポジトリ: https://github.com/immersamap/immersamap.github.io （Organization `immersamap`／**Public**）
@@ -100,7 +101,7 @@
 - 城下町の図の店は「今の店の場所」。江戸時代の場所と読まれないよう、層の名前に（今の場所）と書き、移ったと記事にある店は説明に書く。公称の創業年は「公称」と書く（伊場仙。2026-12-25）
 - 印の見方の見本は、その町のその層に実際にあるもの（線・印）から作る。両国で、線の無い層に線の見本が出た（2026-12-25）
 - 江戸切絵図は国立国会図書館デジタルコレクションの画像（権利の表示が PDM のもの）を読む。絵は画面にもリポジトリにも置かず、字を読んで描き直す。1 枚を 1 つの式で当てず、今も続く道を基準にその間を割り振り、今も残る場所（公園・庭園）が区画の中に入るかを検査する。名前は絵図の字のまま（官職名）、読みに自信の無い区画は、名前に「？」と「読みは確かでない」を付け、どの字が確かでないかを説明に書いて出す（オーナー指示）。読んだ表は `docs/design/history_town.md` の 10 章（2026-12-25）
-- 小説の舞台の図は、史実の図と分ける（`?town=iwane`）。架空の場所は印の形・色・字を変え、名前に「（小説の中の場所・目安）」、説明に「架空」と書く。本の付録の地図は絵を写さず・置かず、設定（どの町・どの橋のそばか）だけを読んで、別の資料（空中写真・切絵図）から自分で置く。オーナーが見せてくれた写真はリポジトリに入れない。付録と Wikipedia が合わない所は両方書く（2026-12-25）
+- 小説の舞台の図は、史実の図と分ける（2026-12-28 から別のページ `/iwane/`。城下町の図の町の切り替えに入れない）。架空の場所は印の形・色・字を変え、名前に「（小説の中の場所・目安）」、説明に「架空」と書く。本の付録の地図は絵を写さず・置かず、設定（どの町・どの橋のそばか）だけを読んで、別の資料（空中写真・切絵図）から自分で置く。オーナーが見せてくれた写真はリポジトリに入れない。付録と Wikipedia が合わない所は両方書く（2026-12-25）
 - 小説の図は 1 つにまとめる（オーナー指示。範囲は今後も広がる）。場所を足して開いたときの範囲に収まらなくなったら、図を分けず、データの `areas` に範囲を足して、ボタンで地図を合わせる。印の重なり・名前の札のテストは範囲ごとに見る。よその人が載せた地図の画像は、設定を読むだけにして、アドレスを出どころに書かない（2026-12-25）
 - 小説の図に範囲や層を足したら、印の見方（右上）がのびて、前からある範囲の印が下に隠れないかを全部の範囲で流して見る。層はなるべく今ある層にまとめる（日本橋・江戸城を足して法恩寺橋が隠れた。2026-12-26）
 - よその人の地図に「できるだけ近づけたい」と言われても、絵は写さない。同じ場所を OpenStreetMap・切絵図から自分で置く。切絵図の通りの名前（表神保小路）は、今も続く道（一ツ橋通＝白山通り）から数えて当て、「目安」「とみて」と書く（2026-12-26）
@@ -125,5 +126,7 @@
 - Wikidata の所在地（P131）には昔の国・郡（山城国・愛宕郡）も入っている。「市・区・町・村」で終わる名前を先に選ぶ。同じ神社が 2 つ登録されていることもある（神社の地図、2026-12-24）
 - Playwright の `page.evaluate` で Leaflet の地図そのもの（`map.setView(...)` の戻り値）を受け取らない。`void` を付ける。点が多い画面で、巨大なものを写そうとしてブラウザが落ちた（`TargetClosedError`。2026-12-24）
 - `file://` のテストで、あとから読む JS（`minor.js`）の失敗を作るには、`page.route` でなく script の `src` を書く所を差し替える（神社の地図の E6。2026-12-24）
+- トップページ（歴史・神社・磐音）に書いた数字・名前の並び（町・ご利益・神様・小説の場所）は、データを作り直すと合わなくなる。テスト（城下町 X6・X12、神社 R8・R9）が落ちたらトップの HTML を直す。新しく公開サイトに入口を足したら、おうちのサイト（`~/projects/lan_portal/src/portal/sites.json`）にも 1 行足す（2026-12-28）
+- ページを移したら、前のアドレスを新しいページへ送り、送り先まで開くテストを置く（磐音の図・神社の地図。2026-12-28）。`file://` では `map/` のようなフォルダのアドレスが一覧になるので、送り先に `index.html` を付ける
 
 詳しい経緯・バグの記録は `docs/claude_notes/bugs.md`
