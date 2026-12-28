@@ -1574,7 +1574,10 @@ with sync_playwright() as p:
     entry = {"./", "map/", next(h for h in hrefs if h.startswith("https://commons.wikimedia.org/"))} \
         | {"map/?q=" + urllib.parse.quote(x["name"]) for x in DATA["people"]} | {"map/?theme=" + t["id"] for t in DATA["themes"]} \
         | {"map/?era=" + e["id"] for e in DATA["eras"]}
-    check("T1 リンクは地図・トップ・画像の出典と、探し方の入口（人物・テーマ・時代の地図）だけ", set(hrefs) <= entry, str(sorted(set(hrefs) - entry)))
+    # 2026-12-28 オーナー要望で、城下町の図の入口（町ごと）を足した。小説の図（磐音の江戸）は入れない（docs/spec/history_town.md 24 章）
+    towns = [t["id"] for t in json.loads((ROOT / "tools" / "history_towns.json").read_text(encoding="utf-8"))["towns"] if t["id"] != "iwane"]
+    entry |= {"town/?town=" + t for t in towns}
+    check("T1 リンクは地図・トップ・画像の出典と、探し方の入口（人物・テーマ・時代の地図、城下町の図の町）だけ", set(hrefs) <= entry and not any("iwane" in h for h in hrefs), str(sorted(set(hrefs) - entry)))
     check("T1 絞り込みのボタン（種類・年表）は置かない（入口はどれも地図へのリンク）", page.locator("#eras, .picks, #cats, button").count() == 0)
     pl = page.eval_on_selector_all("#top-people a", "as => as.map(a => [a.textContent, a.getAttribute('href')])")
     rest = page.eval_on_selector_all("#top-people-all a", "as => as.map(a => a.textContent)")
