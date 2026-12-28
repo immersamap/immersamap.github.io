@@ -1,0 +1,5 @@
+/* 神社の地図（試作）のトップ。土台は ../history/top.css 。ここは違う所だけ */
+.photo img { object-position: 30% 40%; }
+.entry .notes p { font-size: .84rem; color: var(--ink-soft); max-width: 46em; margin: 0 0 10px; }
+@media (max-width: 760px) { .photo img { object-position: 22% 40%; } }
+.entry .notes .back a { text-decoration: underline; text-underline-offset: 3px; }

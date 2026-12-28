@@ -15,6 +15,7 @@ import re
 import sys
 import urllib.error
 from pathlib import Path
+from urllib.parse import unquote
 
 from playwright.sync_api import sync_playwright
 
@@ -29,7 +30,8 @@ if SHOTS in args:
     args.remove(SHOTS)
 BASE = args[0] if args else ROOT.as_uri() + "/"
 LIVE = BASE.startswith("http")
-URL = BASE + ("shrines/" if LIVE else "shrines/index.html")
+URL = BASE + ("shrines/map/" if LIVE else "shrines/map/index.html")
+TOP = BASE + ("shrines/" if LIVE else "shrines/index.html")  # トップ（2026-12-28 に地図を map/ へ移し、トップを作った）
 TILES = "**/tile.openstreetmap.org/**"
 WIKI_API = re.compile(r"https://ja\.wikipedia\.org/w/api\.php")
 BLANK_TILE = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGN4eO8aAAU5ApbVcqvQAAAAAElFTkSuQmCC")
@@ -658,17 +660,62 @@ def release_checks():
     site = (ROOT / "sitemap.xml").read_text(encoding="utf-8")
     check("R1 サイトマップに載せていない", "/shrines/" not in site)
     linked = [str(p.relative_to(ROOT)) for p in ROOT.rglob("*.html")
-              if not {"docs", "shrines", "tools", ".venv", "node_modules", "_site", ".claude"} & set(p.relative_to(ROOT).parts)
+              if not {"docs", "shrines", "tools", ".venv", "node_modules", "_site", ".claude"} & set(p.relative_to(ROOT).parts) and "/.cache/" not in p.as_posix()
               and re.search(r'href="[^"]*shrines/', p.read_text(encoding="utf-8", errors="ignore"))]
     check("R2 ほかのページからリンクしていない", not linked, str(linked[:3]))
     cfg = (ROOT / "_config.yml").read_text(encoding="utf-8")
     check("R3 配信から外していない（公開サイトで開ける）", "shrines" not in cfg)
-    html = (ROOT / "shrines" / "index.html").read_text(encoding="utf-8")
+    html = (ROOT / "shrines" / "map" / "index.html").read_text(encoding="utf-8")
+    top = (ROOT / "shrines" / "index.html").read_text(encoding="utf-8")
     check("R4 出どころ（Wikidata・OpenStreetMap・Wikipedia）とご利益の断り書きが画面にある",
           all(w in html for w in ("Wikidata", "OpenStreetMap contributors", "Wikipedia", "一般に言われる", "限りません")))
     check("R5 ページの下からプライバシーポリシーへ行ける", (ROOT / "legal.html").exists() and '../legal.html#privacy' in html)
     legal = (ROOT / "legal.html").read_text(encoding="utf-8")
+    check("R7 トップも地図も検索に出さない（noindex）。トップにもご利益の断り書きとプライバシーポリシーへのリンクがある",
+          all('name="robots" content="noindex"' in h for h in (html, top)) and all(w in top for w in ("一般に言われる", "限りません", '../legal.html#privacy')))
+    main, dei = load_js("main.js"), load_js("deities.js")
+    nums = dict(re.findall(r'data-count="(\w+)">([\d,]+)<', top))
+    check("R8 トップの数字が、データの件数と合う", nums == {"main": f"{main['meta']['main']:,}", "minor": f"{main['meta']['minor']:,}", "gods": str(len(dei["deities"]))}, str(nums))
+    ben = re.findall(r'<a class="chip" href="map/\?b=(\w+)">([^<]+)</a>', top)
+    gods = [unquote(g) for g in re.findall(r'<a class="chip" href="map/\?g=([^"]+)">', top)]
+    check("R9 トップのご利益は表の 15 種類と同じ並び、神様はどれも表にある名前", [list(b) for b in ben] == dei["benefits"] and len(gods) >= 8 and all(g in [d["name"] for d in dei["deities"]] for g in gods), str(ben[:2]))
+    check("R10 背景の絵の出どころが記録され（CC0）、ファイルがある", (lambda v: v["license"].startswith("cc0") and all((ROOT / f).exists() for f in v["files"]))(json.loads((ROOT / "tools" / "top_images.json").read_text(encoding="utf-8"))["shrines_top"]))
     check("R6 プライバシーポリシーに、このページの通信（Wikipedia・位置情報）が書いてある", legal.count("神社の地図") >= 2)
+
+
+def top_checks(browser):
+    """トップ（2026-12-28）。地図は map/ 。前のアドレスの絞り込みは地図へ送る"""
+    print("== U トップ")
+
+    def plain(url, viewport=(1280, 800), wait=800):
+        ctx = browser.new_context(viewport={"width": viewport[0], "height": viewport[1]}, service_workers="block")
+        page = ctx.new_page()
+        page.errors = []
+        page.on("pageerror", lambda e: page.errors.append(str(e)))
+        page.route(re.compile(r"https://tile\.openstreetmap\.org/"), lambda r: r.fulfill(status=200, body=b"", content_type="image/png"))
+        page.goto(url, wait_until="load")
+        page.wait_for_timeout(wait)
+        return page
+
+    page = plain(TOP)
+    img = page.evaluate("(() => { const i = document.querySelector('.photo img'); return [i.complete, i.naturalWidth]; })()")
+    check("U1 トップが開く：見出し・背景の絵・「地図をひらく」が 2 つとも地図へ向く", "神社の地図" in page.text_content("header .brand") and img[0] and img[1] > 500
+          and page.get_attribute("#open-map", "href") == "map/" and page.get_attribute("header .cta", "href") == "map/" and page.get_attribute("#go-near", "href") == "map/" and not page.errors, str(img))
+    check("U2 ご利益 15・神様 8 以上の入口が出る", page.locator("#top-benefits a").count() == 15 and page.locator("#top-gods a").count() >= 8)
+    if SHOTS:
+        page.wait_for_timeout(1200)
+        page.screenshot(path=f"{SHOTS}_shrines_20_top.jpg", quality=80, full_page=True)
+    page.context.close()
+    page = plain(TOP, viewport=(390, 844))
+    check("U3 スマホ：横にはみ出さず、ボタンが押せる大きさ", page.evaluate("document.documentElement.scrollWidth <= window.innerWidth") and page.evaluate("document.getElementById('open-map').getBoundingClientRect().height") >= 44
+          and page.evaluate("Math.min(...[...document.querySelectorAll('#top-benefits a')].map(b => b.getBoundingClientRect().height))") >= 32 and not page.errors)
+    page.context.close()
+    page = plain(TOP + "?b=gaku", wait=3500)
+    check("U4 前の地図のアドレス（/shrines/?b=gaku）は、地図へ送られて絞り込みが効く", "shrines/map/" in page.url and page.evaluate("__shrinesApi.state.ben") == "gaku" and not page.errors, page.url)
+    page.context.close()
+    page = plain(URL + "?b=en", wait=3500)
+    check("U5 トップのご利益の行き先（map/?b=en）で、地図が縁結びで絞られて開く。地図の下からトップへ戻れる", page.evaluate("__shrinesApi.state.ben") == "en" and page.get_attribute("#note .back a", "href") == "../" and not page.errors)
+    page.context.close()
 
 
 if __name__ == "__main__":
@@ -679,6 +726,7 @@ if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page_checks(browser)
+        top_checks(browser)
         browser.close()
     bad = [n for n, ok in results if not ok]
     print(f"\n{len(results) - len(bad)}/{len(results)} PASS")

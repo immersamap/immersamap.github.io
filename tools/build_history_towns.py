@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""城下町の図のデータ（history/town/towns.js）を作る。
+"""城下町の図のデータ（history/town/towns.js）と、磐音の江戸のデータ（iwane/towns.js）を作る。
 
     python3 tools/build_history_towns.py
 
@@ -19,6 +19,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "tools" / "history_towns.json"
 OUT = ROOT / "history" / "town" / "towns.js"
+# 城下町の図に入れず、別のページに出す図（小説の舞台。2026-12-28 オーナー：城下町の図から外し、専用のトップを作る）
+SPLIT = {"iwane": ROOT / "iwane" / "towns.js"}
 MARKS = set("門櫓堀殿丸武札鐘寺社天橋市所店磐")
 TEXT_MAX = 200
 
@@ -140,17 +142,24 @@ def main():
     except (OSError, ValueError) as e:
         fail(f"読めない: {e}")
     towns = check(data)
-    body = json.dumps(towns, ensure_ascii=False, separators=(",", ":"))
-    body = body.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(
-        "// tools/build_history_towns.py が作る。手で直さない（もとは tools/history_towns.json）。\n"
-        f"window.HISTORY_TOWNS = {body};\n",
-        encoding="utf-8",
-    )
-    n = sum(len(t["features"]) for t in towns)
-    print(f"history/town/towns.js: {len(towns)} つの町・{n} 個の印や線")
+    def write(out, part):
+        body = json.dumps(part, ensure_ascii=False, separators=(",", ":"))
+        body = body.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(
+            "// tools/build_history_towns.py が作る。手で直さない（もとは tools/history_towns.json）。\n"
+            f"window.HISTORY_TOWNS = {body};\n",
+            encoding="utf-8",
+        )
+        n = sum(len(t["features"]) for t in part)
+        print(f"{out.relative_to(ROOT).as_posix()}: {len(part)} つの町・{n} 個の印や線")
 
+    for tid in SPLIT:
+        if not any(t["id"] == tid for t in towns):
+            fail(f"別のページに出す図 {tid} が無い")
+    write(OUT, [t for t in towns if t["id"] not in SPLIT])
+    for tid, out in SPLIT.items():
+        write(out, [t for t in towns if t["id"] == tid])
 
 if __name__ == "__main__":
     main()
