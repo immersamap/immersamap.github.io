@@ -24,7 +24,7 @@ def main():
         sys.exit(f"下絵が無い。先に python3 tools/sky_mask.py {sid}")
     from nanobanana_generator import ImageSpec, NanaBananaGenerator
     out = mask.with_name(f"{sid}_raw.jpg")
-    spec = ImageSpec(prompt=conf["prompt"], reference_images=[str(mask)], api_aspect_ratio="1:1", api_image_size="4K")
+    spec = ImageSpec(prompt=conf["prompt"], reference_images=[str(mask)], api_aspect_ratio=conf.get("aspect", "1:1"), api_image_size="4K")
     r = NanaBananaGenerator(quality="best").generate(spec, str(out))
     # 失敗しても無地の絵が「成功」で返るので、必ず確かめる
     if getattr(r, "is_placeholder", False) or not r.model_used:
