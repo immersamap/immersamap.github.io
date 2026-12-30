@@ -1,7 +1,7 @@
 {
  "edo_sky": {
   "town": "iwane",
-  "made": "",
+  "made": "2026-12-30",
   "model": "gemini-3-pro-image",
   "via": "shared/nanobanana_generator（quality=best、縦横比 16:9、大きさ 4K）",
   "aspect": "16:9",
@@ -19,7 +19,7 @@
   "files": [
    "iwane/images/edo_sky.jpg"
   ],
-  "size": "",
+  "size": "作った絵は 5504×3072。下絵（4096×2317）と同じ縮尺で、上下が少し切られていた（縦の 98.7%）ので、置く範囲（image_bounds）をそのぶん狭くした。3072×1715 に縮めて置いた",
   "t5k": {
    "zoom": 17,
    "bounds": [
@@ -103,7 +103,18 @@
     "from": "tools/history_towns.json の iwane（切絵図 6 枚。国立国会図書館デジタルコレクション）"
    }
   ],
-  "prompt": "The attached image is a colour-coded land-use plan (north up, about 5 km wide and 2.8 km tall) of central Edo, Japan, in the 1850s: Edo Castle at the left edge, the merchant city of Nihonbashi and Kanda in the middle, the Sumida River on the right, and the Honjo and Fukagawa districts on the far right. Redraw it as a straight-down vertical aerial photograph of the same city at that time, taken at noon in clear weather. Keep exactly the same geometry and framing: every river, moat, canal, coloured block, street and bridge must stay at the same position, shape and size as in the plan. Do not add, remove, merge, straighten or move blocks or waterways. Colour legend: BLUE = water: the wide band on the right is the Sumida River; the angular blue rings on the left are the castle moats with high stone walls; the narrow blue bands are canals lined with stone banks, warehouses and small wooden boats. Wherever a blue canal is interrupted by a short gap, there is a small wooden bridge. Do not add any other water. DARK GREY blocks = commoners' town quarters: very densely packed small wooden townhouses and row houses with dark grey tile and shingle roofs, shop fronts on the streets, narrow alleys inside the blocks, white plastered storehouses along the canals. YELLOW-TAN blocks dotted with GREEN = samurai and daimyo residences, clearly different from the town quarters: walled compounds, each with a gate, long barracks along the street side, large main halls with dark tiled roofs, several outbuildings, and gardens with pine trees and ponds. Buildings cover about half of each compound and gardens the other half. Never fill a yellow block with packed row houses and never leave it as an empty park. DEEP GREEN area at the left edge = the grounds of Edo Castle inside the moats: stone-walled enclosures on raised ground, large palace complexes with many connected dark tiled roofs, white corner turrets and gates on the stone walls, groves of trees, and no ordinary houses. RUST-RED block near the upper right = a shogunate storage yard: rows of long parallel warehouses and timber yards with inlets of water. PURPLE squares = Buddhist temples and Shinto shrines: one large hall with a big tiled roof, a gate and tall trees. PALE BEIGE narrow strips between blocks = unpaved earthen streets, light brown, nothing built on them. PALE BEIGE larger areas (the strip along the top edge, the lower right corner, the river banks and bridge approaches) = districts whose detail is not recorded: render them as plain ordinary Edo cityscape, a mix of modest townhouses and small samurai houses with a few trees and open earthen plazas at the bridge ends; no landmarks, no farmland, no rice paddies. BROWN straight lines across the Sumida River = long wooden bridges. SCALE: the whole image is 5 km wide. One townhouse is only 5 to 8 metres wide, about 1/700 of the image width, so each grey block contains hundreds of tiny roofs and streets are hair-thin. Draw everything at this true small scale; do not enlarge buildings. No text, no labels, no outlines, no flat colours: the result must look like a real photograph, not a map. No modern buildings, no concrete, no asphalt, no cars, no railways, no power lines. Photorealistic orthophoto, natural colours, soft shadows.",
-  "note": "絵図・測量図の画像そのものは AI に渡していない。渡したのは、自分で描いた色分けの下絵（tools/sky_mask.py）だけ。武家地の中の緑の点は、町家と取り違えさせないための目印で、根拠のある木の場所ではない。小説の付録の地図は、範囲と、どこに何があるかを読んだだけで、絵は写していない"
+  "prompt": "The attached image is a rough, computer-drawn underdrawing of a straight-down vertical aerial view (north up, about 5 km wide and 2.8 km tall) of central Edo, Japan, in the 1850s: Edo Castle with its moats at the left edge, the merchant city of Nihonbashi and Kanda in the middle, the Sumida River on the right, and the Honjo and Fukagawa districts on the far right. Turn it into a photorealistic vertical aerial photograph of the same city, taken at noon in clear weather, as if it were a real high-resolution orthophoto. This is a refinement task, not a redesign: keep exactly the same geometry and framing. Every river, moat, canal, street, city block and bridge must stay at the same position, shape and size. Do not add, remove, merge, straighten or move blocks, streets or waterways, and do not add any water that is not in the underdrawing. How to read the underdrawing: blue-grey areas are water (the Sumida River, the castle moats with stone walls, and canals with stone banks and small wooden boats); where a canal is interrupted by a short gap there is a small wooden bridge; the thin brown lines across the Sumida are long wooden bridges. The tightly packed dark grey mosaic blocks are commoners' town quarters: turn the mosaic into real rows of small wooden townhouses and row houses with dark tile and shingle roofs, ridge lines, narrow alleys and white plastered storehouses. The blocks with scattered dark rectangles and green dots on tan ground, edged by a thin dark line, are samurai and daimyo residences: the thin dark line is the compound wall, the dark rectangles are tiled roofs of halls, barracks and outbuildings, the green dots are garden trees; turn them into real walled estates with gardens. The tan areas with small scattered dark squares (along the top edge, at the lower right, and along the river banks) are ordinary mixed neighbourhoods of modest houses: make them look like real, unremarkable Edo cityscape. The dark green area with large dark roofs at the left, inside the moats, is Edo Castle: stone-walled enclosures, large palace complexes of connected tiled roofs, white turrets and gates on the walls, dense groves of trees. The yard of long parallel bars near the upper right is a shogunate storage yard with rows of long warehouses. The small green squares with one large roof are temples and shrines among tall trees. The plain tan strips between blocks are unpaved earthen streets; keep them free of buildings. Add realistic detail everywhere: roof ridges and tile texture, shadows, tree crowns, garden ponds inside the estates only where they fit, boats on the water, earthen texture on the streets. Keep the true small scale: the image is 5 km wide, a townhouse is only 5 to 8 metres wide. No text, no labels, no outlines, no flat computer-graphics colours, no pixel mosaic left over. No modern buildings, no concrete, no asphalt, no cars, no railways, no power lines.",
+  "note": "絵図・測量図の画像そのものは AI に渡していない。渡したのは、自分で描いた色分けの下絵（tools/sky_mask.py）だけ。武家地の中の緑の点は、町家と取り違えさせないための目印で、根拠のある木の場所ではない。小説の付録の地図は、範囲と、どこに何があるかを読んだだけで、絵は写していない",
+  "texture": true,
+  "image_bounds": [
+   [
+    35.67667,
+    139.751
+   ],
+   [
+    35.70183,
+    139.8065
+   ]
+  ]
  }
 }

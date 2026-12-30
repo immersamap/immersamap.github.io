@@ -71,6 +71,126 @@ def rings_of(rel):
         yield ring
 
 
+def texture(cls, mpp):
+    """色分けの面を、写真に近い下描きにする：屋根の四角・木・塀・土の色を先に描く。
+    広い範囲では、色の面のまま渡すと AI が面を写真に直さなかった（武家地が黄色のまま残った）。
+    屋根や木の 1 つ 1 つの場所は乱数で、根拠は無い（種を決めてあるので、何度描いても同じ）。"""
+    rnd = random.Random(11)
+    W_, H_ = cls.size
+    px = cls.load()
+    SOIL, ROOF = (178, 162, 132), (72, 74, 80)
+
+    def mask_of(col):
+        return cls.point(lambda v: 0).convert("L") if False else Image.eval(ImageChops.difference(cls, Image.new("RGB", cls.size, col)).convert("L"), lambda v: 255 if v == 0 else 0)
+    m = {k: mask_of(c) for k, c in (("machi", MACHI), ("buke", BUKE), ("green", GREEN), ("water", WATER), ("bridge", BRIDGE), ("kura", KURA), ("temple", TEMPLE), ("castle", CASTLE), ("base", BASE))}
+    m["buke"] = ImageChops.lighter(m["buke"], m["green"])
+    # 面の無い所のうち、道より広い所（幅 40m より広い）
+    r = max(1, round(20 / mpp))
+    wide = m["base"].filter(ImageFilter.MinFilter(2 * r + 1)).filter(ImageFilter.MaxFilter(2 * r + 1))
+    out = Image.new("RGB", cls.size, SOIL)
+    step = lambda meters: max(2, round(meters / mpp))
+
+    def scatter(mask, cell, draw_one, inset=0):
+        lay = Image.new("RGB", cls.size, SOIL)
+        d = ImageDraw.Draw(lay)
+        mk = (mask.filter(ImageFilter.MinFilter(2 * max(1, round(inset / mpp)) + 1)) if inset else mask).load()
+        c = step(cell)
+        for yy in range(0, H_, c):
+            for xx in range(0, W_, c):
+                x, y = xx + rnd.randint(0, c - 1), yy + rnd.randint(0, c - 1)
+                if x < W_ and y < H_ and mk[x, y]:
+                    draw_one(d, x, y)
+        return lay
+
+    def roof(d, x, y, a, b, shade=None):
+        g = shade or rnd.randint(58, 96)
+        w, h = (a, b) if rnd.random() < 0.5 else (b, a)
+        d.rectangle((x - w / 2 / mpp, y - h / 2 / mpp, x + w / 2 / mpp, y + h / 2 / mpp), fill=(g, g + 2, g + 8))
+
+    def tree(d, x, y, lo=4, hi=9):
+        rr = rnd.uniform(lo, hi) / mpp
+        d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=(rnd.randint(40, 70), rnd.randint(88, 118), rnd.randint(40, 62)))
+
+    # 町家：細かい屋根がびっしり。所々に路地
+    lay = Image.new("RGB", cls.size, (66, 66, 70))
+    d = ImageDraw.Draw(lay)
+    c = step(7)
+    for yy in range(0, H_, c):
+        for xx in range(0, W_, c):
+            g = rnd.randint(52, 104)
+            d.rectangle((xx, yy, xx + c - 2, yy + c - 2), fill=(g, g + 2, g + 7))
+    out.paste(lay, mask=m["machi"])
+    # 武家地：土の上に、塀で囲んだ屋敷。屋根（大小）と庭の木がおよそ半々
+    def buke_one(d, x, y):
+        t = rnd.random()
+        if t < 0.42:
+            roof(d, x, y, rnd.uniform(9, 22), rnd.uniform(14, 34))
+        elif t < 0.80:
+            tree(d, x, y)
+    lay = scatter(m["buke"], 17, buke_one, inset=5)
+    out.paste(lay, mask=m["buke"])
+    edge = ImageChops.subtract(m["buke"], m["buke"].filter(ImageFilter.MinFilter(3)))
+    out.paste((60, 58, 56), mask=edge)          # 塀
+    # 面の無い広い所：まばらな屋根と木（どこにでもある町並みとして）
+    def plain_one(d, x, y):
+        t = rnd.random()
+        if t < 0.5:
+            roof(d, x, y, rnd.uniform(6, 12), rnd.uniform(8, 16))
+        elif t < 0.62:
+            tree(d, x, y, 3, 6)
+    out.paste(scatter(wide, 13, plain_one, inset=6), mask=wide)
+    # 幕府の蔵：長い屋根の列
+    def kura_one(d, x, y):
+        if rnd.random() < 0.75:
+            d.rectangle((x - 30 / mpp, y - 5 / mpp, x + 30 / mpp, y + 5 / mpp), fill=(84, 84, 90))
+    out.paste(scatter(m["kura"], 22, kura_one, inset=8), mask=m["kura"])
+    # 江戸城の中：木立と、大きな御殿の屋根、白い櫓
+    lay = Image.new("RGB", cls.size, (150, 150, 120))
+    d = ImageDraw.Draw(lay)
+    mk = m["castle"].filter(ImageFilter.MinFilter(2 * max(1, round(12 / mpp)) + 1)).load()
+    c = step(20)
+    for yy in range(0, H_, c):
+        for xx in range(0, W_, c):
+            x, y = xx + rnd.randint(0, c - 1), yy + rnd.randint(0, c - 1)
+            if x < W_ and y < H_ and m["castle"].getpixel((x, y)):
+                t = rnd.random()
+                if t < 0.55:
+                    tree(d, x, y, 7, 14)
+                elif t < 0.72 and mk[x, y]:
+                    roof(d, x, y, rnd.uniform(22, 46), rnd.uniform(28, 60), shade=rnd.randint(50, 70))
+    out.paste(lay, mask=m["castle"])
+    # 寺社：木に囲まれた大きな屋根 1 つ
+    lay = Image.new("RGB", cls.size, (62, 104, 56))
+    out.paste(lay, mask=m["temple"])
+    d = ImageDraw.Draw(out)
+    lab = m["temple"]
+    seen = Image.new("L", cls.size, 0)
+    tp = lab.load()
+    for yy in range(0, H_, step(20)):
+        for xx in range(0, W_, step(20)):
+            if tp[xx, yy] and not seen.getpixel((xx, yy)):
+                # 四角の左上を探して、真ん中に屋根
+                x0 = xx
+                while x0 > 0 and tp[x0 - 1, yy]:
+                    x0 -= 1
+                y0 = yy
+                while y0 > 0 and tp[x0, y0 - 1]:
+                    y0 -= 1
+                x1 = x0
+                while x1 < W_ - 1 and tp[x1 + 1, y0]:
+                    x1 += 1
+                y1 = y0
+                while y1 < H_ - 1 and tp[x0, y1 + 1]:
+                    y1 += 1
+                ImageDraw.Draw(seen).rectangle((x0, y0, x1, y1), fill=255)
+                cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+                d.rectangle((cx - 16 / mpp, cy - 12 / mpp, cx + 16 / mpp, cy + 12 / mpp), fill=(64, 66, 74))
+    # 水と橋は最後に上から
+    out.paste((58, 96, 118), mask=m["water"])
+    out.paste((150, 118, 84), mask=m["bridge"])
+    return out
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
@@ -199,6 +319,9 @@ def main():
         sys.exit(f"橋が足りない: {done}")
     CACHE.mkdir(parents=True, exist_ok=True)
     out = CACHE / f"{sid}_mask.png"
+    if conf.get("texture"):
+        im.save(CACHE / f"{sid}_classes.png")
+        im = texture(im, mpp)
     im.save(out)
     print(f"{out.relative_to(ROOT).as_posix()}: {im.size[0]}×{im.size[1]}（1 画素 {mpp:.2f}m）")
 
