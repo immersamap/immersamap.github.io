@@ -11,6 +11,7 @@ OpenStreetMap の点・面（碑・寺社・通り）、測量された古い地
 通りの名前は label（left・right・top・bottom）で線のどちら側に出すかを決める。
 すぐ隣の印と重なる印は shift（[横, 縦] px）で少しずらす。
 広い町（江戸など）は、名前を出しはじめる縮尺を label_zoom（通り）・point_zoom（印）で町ごとに決められる。
+空からの想像図（sky）は、tools/sky_mask.py で描いた下絵から作った絵。出どころは tools/sky_images.json に書く。
 """
 import json
 import sys
@@ -21,6 +22,11 @@ SRC = ROOT / "tools" / "history_towns.json"
 OUT = ROOT / "history" / "town" / "towns.js"
 # 城下町の図に入れず、別のページに出す図（小説の舞台。2026-12-28 オーナー：城下町の図から外し、専用のトップを作る）
 SPLIT = {"iwane": ROOT / "iwane" / "towns.js"}
+# 空からの想像図の出どころ（作った日・モデル・材料・指示の文）
+try:
+    SKY_SRC = json.loads((ROOT / "tools" / "sky_images.json").read_text(encoding="utf-8"))
+except (OSError, ValueError) as e:
+    sys.exit(f"sky_images.json: 読めない: {e}")
 MARKS = set("門櫓堀殿丸武札鐘寺社天橋市所店磐")
 TEXT_MAX = 200
 
@@ -131,6 +137,34 @@ def check(data):
                 fail(f"{w}: approx は true だけ")
             if f.get("approx") and "目安" not in f["name"] + f["text"]:
                 fail(f"{w}: approx の付いたものは、名前か説明に「目安」と書く")
+        # 空からの想像図（絵を 1 枚、範囲に合わせて重ねる）。絵のファイルは、データの書き出し先のフォルダから見た場所
+        sids = set()
+        for k in t.get("sky") or []:
+            w = f"{tid}/sky/{k.get('id')}"
+            if not k.get("id") or not str(k["id"]).isascii() or k["id"] in sids or not k.get("name"):
+                fail(f"{w}: id・name が無いか重なっている")
+            sids.add(k["id"])
+            if "想像図" not in k["name"] or "想像図" not in str(k.get("note", "")) or "実際のものではありません" not in k["note"]:
+                fail(f"{w}: 名前と断り書き（note）に「想像図」、断り書きに「実際のものではありません」と書く")
+            if not any("想像図" in a and "写真ではありません" in a for a in t["about"]):
+                fail(f"{w}: about（この図について）に、想像図が写真ではないことと作り方を書く")
+            b = k.get("bounds")
+            if not (isinstance(b, list) and len(b) == 2 and b[0][0] < b[1][0] and b[0][1] < b[1][1]):
+                fail(f"{w}: bounds は [[南, 西], [北, 東]]")
+            for p in b:
+                check_pos(p, box, w)
+            if k.get("area") is not None and k["area"] not in aids:
+                fail(f"{w}: area {k['area']} が areas に無い")
+            if not set(k.get("hide") or []) <= set(layers):
+                fail(f"{w}: hide の層が layers に無い")
+            img = str(k.get("image", ""))
+            base = (SPLIT.get(tid) or OUT).parent
+            if not img.endswith(".jpg") or ".." in img or img.startswith("/") or not (base / img).is_file():
+                fail(f"{w}: 絵（image）が {base.relative_to(ROOT).as_posix()}/{img} に無い")
+            if (base / img).stat().st_size > 2_000_000:
+                fail(f"{w}: 絵が 2MB を超えている")
+            if k["id"] not in SKY_SRC or img not in "".join(SKY_SRC[k["id"]].get("files", [])):
+                fail(f"{w}: 絵の出どころが tools/sky_images.json に無い")
         if used != set(layers):
             fail(f"{tid}: 使っていない層がある: {sorted(set(layers) - used)}")
     return towns
