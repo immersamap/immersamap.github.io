@@ -1111,7 +1111,8 @@ def sky_data_checks():
     want = (my(n_) - my(s_)) / math.radians(e_ - w_)
     check("Y-D2 絵は jpg で 2MB より小さく、縦横の比が範囲（地図の上の形）と 1% より合う", img.suffix == ".jpg" and img.stat().st_size < 2_000_000 and abs(h / w - want) / want < 0.01, f"{w}×{h} {img.stat().st_size} バイト・比 {h / w:.4f} / {want:.4f}")
     src = json.loads((ROOT / "tools" / "sky_images.json").read_text(encoding="utf-8"))[k["id"]]
-    check("Y-D3 出どころの控えに、作った日・モデル・材料・指示の文・絵のファイルがあり、範囲がデータと同じ", all(src.get(x) for x in ("made", "model", "inputs", "prompt", "files")) and src["bounds"] == k["bounds"] and src["files"] == ["iwane/" + k["image"]])
+    check("Y-D3 出どころの控えに、作った日・モデル・材料・指示の文・絵のファイルがあり、絵を置く範囲がデータと同じ。材料に測量図の出どころ（農研機構）がある", all(src.get(x) for x in ("made", "model", "inputs", "prompt", "files")) and src["image_bounds"] == k["bounds"] and src["files"] == ["iwane/" + k["image"]]
+          and any("農研機構" in i["from"] for i in src["inputs"]) and "農研機構農業環境研究部門" in k["credit"] and any("habs.rad.naro.go.jp" in x["url"] for x in IWANE["sources"]))
     check("Y-D4 断り書きと「この図について」に、想像図であること・写真でないこと・建物は作り物であることが書いてある", "想像図" in k["note"] and "実際のものではありません" in k["note"] and "AI" in k["note"] and any("写真ではありません" in a and "作り物" in a and "根拠がありません" in a for a in IWANE["about"]))
 
     def bad(change):
@@ -1133,6 +1134,8 @@ def sky_data_checks():
         "フォルダの外の絵を書く": lambda t: t["sky"][0].update(image="../history/top.jpg"),
         "無い層を引っこめる": lambda t: t["sky"][0].update(hide=["nothing"]),
         "無い範囲を書く": lambda t: t["sky"][0].update(area="nowhere"),
+        "材料と作り方（credit）を消す": lambda t: t["sky"][0].pop("credit"),
+        "絵を置く範囲を控えと違える": lambda t: t["sky"][0].update(bounds=[[35.677, 139.751], [35.7018, 139.8065]]),
         "出どころの控えに無い id にする": lambda t: t["sky"][0].update(id="other_sky"),
     }
     got = {n: bad(c) for n, c in cases.items()}
@@ -1147,7 +1150,7 @@ def sky_checks(browser):
     pressed = "(() => { const o = {}; document.querySelectorAll('#legend button').forEach(b => { o[b.dataset.layer] = b.getAttribute('aria-pressed') === 'true'; }); return o; })()"
     page = open_page(browser, "?town=iwane")
     got = []
-    page.on("request", lambda r: got.append(r.url) if "ryogoku_sky" in r.url else None)
+    page.on("request", lambda r: got.append(r.url) if k["image"].split("/")[-1] in r.url else None)
     check("Y1 はじめは想像図が出ていない：ボタンは背景の切り替えの並びにあって押されていない・断り書きと濃さは隠れている・絵はまだ読み込まない", page.evaluate("__townApi.sky()") == [False, 100, False] and page.get_attribute("#sky-on", "aria-pressed") == "false" and page.text_content("#sky-on") == "空からの想像図"
           and page.evaluate("document.getElementById('bg').contains(document.getElementById('sky'))") and page.locator("#skynote").is_hidden() and page.locator("#sky-opl").is_hidden() and page.evaluate(img_state) is None and not got)
     before = page.evaluate(pressed)
@@ -1156,13 +1159,13 @@ def sky_checks(browser):
     page.wait_for_timeout(500)
     st = page.evaluate(img_state)
     want = page.evaluate("b => [__townApi.llPx([b[1][0], b[0][1]]), __townApi.llPx([b[0][0], b[1][1]])].flat()", k["bounds"])
-    check("Y2 押すと絵が出る：本物の大きさ（2048×2031）で読めていて、地図の上の場所が範囲の四すみと 2px より合う", st and [st["w"], st["h"]] == [2048, 2031] and all(abs(a - b) < 2 for a, b in zip(st["box"], want)) and len(got) == 1, f"{st} / {want}")
+    check("Y2 押すと絵が出る：本物の大きさ（3072×1715）で読めていて、地図の上の場所が範囲の四すみと 2px より合う", st and [st["w"], st["h"]] == [3072, 1715] and all(abs(a - b) < 2 for a, b in zip(st["box"], want)) and len(got) == 1, f"{st} / {want}")
     note = page.text_content("#skynote")
     check("Y3 出している間、断り書き（想像図・AI で描いた絵・実際のものではない）が地図の上に出たままになり、ボタンは押された形・濃さの部品が出る", page.locator("#skynote").is_visible() and note == k["note"] and "想像図" in note and "AI" in note and "実際のものではありません" in note
           and page.get_attribute("#sky-on", "aria-pressed") == "true" and page.locator("#sky-opl").is_visible())
     vis = page.evaluate("__townApi.visible()")
     now = page.evaluate(pressed)
-    check("Y4 絵にかぶる面（町家・武家地・切絵図の屋敷）は引っこみ、印の見方のボタンも外れた形になる。小説の印・橋・堀の層は出たまま", all(not vis[i] and not now[i] for i in k["hide"]) and all(vis[i] and now[i] for i in vis if i not in k["hide"]), f"{vis}")
+    check("Y4 絵にかぶる面（町家・武家地・切絵図の屋敷・今も水のある堀）は引っこみ、印の見方のボタンも外れた形になる。小説の印・橋・埋められた堀の線の層は出たまま", all(not vis[i] and not now[i] for i in k["hide"]) and all(vis[i] and now[i] for i in vis if i not in k["hide"]), f"{vis}")
     check("Y5 絵は背景の上・面や印の下に重なり、押す邪魔をしない（絵の上の小説の印を押して説明が出る）", st["z"] == "250" and st["pe"] == "none"
           and page.evaluate("(() => { const p = __townApi.px('i_kinbei'), m = document.getElementById('map').getBoundingClientRect(); const e = document.elementFromPoint(p[0] + m.left, p[1] + m.top); return !!(e && e.closest('.tm')); })()")
           and page.evaluate("__townApi.open('i_kinbei')") and page.text_content("#d-name").startswith("金兵衛長屋"))
@@ -1197,18 +1200,21 @@ def sky_checks(browser):
     check("Y12 自分で消しておいた層（町家）は、想像図を出して消しても勝手に戻らない。ほかは戻る", not v2["machi1852"] and all(v for i, v in v2.items() if i != "machi1852"), str(v2))
     page.evaluate("__townApi.toggle('machi1852')")
     page.click("#sky-on")
+    for aid in ("kanda", "shiro", "ryogoku"):
+        page.click(f'#areas button[data-area="{aid}"]')
+        page.wait_for_timeout(400)
+        st = page.evaluate(img_state)
+        box = page.evaluate("(() => { const m = document.getElementById('map').getBoundingClientRect(); return [m.width, m.height]; })()")
+        seen = st and max(0, min(st["box"][2], box[0]) - max(st["box"][0], 0)) * max(0, min(st["box"][3], box[1]) - max(st["box"][1], 0)) / (box[0] * box[1])
+        check(f"Y13 出したまま範囲（{aid}）へ動いても、想像図は出たままで、その範囲の画面の 4 割より多くを絵が覆う（付録の地図に無い北と東のはしは絵が無い）。断り書きも出たまま", page.evaluate("__townApi.sky()[0]") and page.locator("#skynote").is_visible() and page.evaluate("__townApi.area()") == aid and seen and seen > 0.4, f"{seen}")
     page.click('#areas button[data-area="kanda"]')
-    page.wait_for_timeout(400)
-    check("Y13 出したまま別の範囲（神田・駿河台）へ動くと、想像図は消えて、引っこめた面が戻る（神田の町家・武家地が消えたままにならない）", page.evaluate("__townApi.sky()[0]") is False and page.locator("#skynote").is_hidden() and all(page.evaluate("__townApi.visible()").values()) and page.evaluate("__townApi.area()") == "kanda")
     page.click("#sky-on")
-    page.wait_for_timeout(500)
-    c = page.evaluate("__townApi.center()")
-    (s_, w_), (n_, e_) = k["bounds"]
-    check("Y14 絵が画面の外にあるとき（神田）に押すと、絵の範囲へ地図が合い、範囲のボタンは両国・深川になる", page.evaluate("__townApi.sky()[0]") and s_ < c[0] < n_ and w_ < c[1] < e_ and page.get_attribute('#areas button[data-area="ryogoku"]', "aria-pressed") == "true" and page.evaluate("__townApi.area()") == "ryogoku", str(c))
+    page.wait_for_timeout(300)
+    check("Y14 別の範囲（神田・駿河台）で消すと、引っこめた面がそこでも戻る", page.evaluate("__townApi.sky()[0]") is False and all(page.evaluate("__townApi.visible()").values()))
     c1 = page.evaluate("__townApi.center()")
     page.click("#sky-on")
-    page.click("#sky-on")
-    check("Y15 絵が画面の中にあるときは、出し入れしても地図を動かさない", page.evaluate("__townApi.center()") == c1 and not page.errors, str(page.errors[:1]))
+    page.wait_for_timeout(300)
+    check("Y15 絵が画面に見えているときは、出し入れしても地図を動かさない（どの範囲でも）", page.evaluate("__townApi.center()") == c1 and page.evaluate("__townApi.sky()[0]") and not page.errors, str(page.errors[:1]))
     page.context.close()
 
     page = open_page(browser, "?town=iwane&sky=1")
@@ -1517,9 +1523,15 @@ def shots(browser):
     page.wait_for_function("__townApi.sky()[2]", timeout=30000)
     page.wait_for_timeout(1500)
     shot(page, "49_iwane_sky")
-    page.evaluate("void __townApi.focus('i_kinbei', 17)")
+    page.evaluate("void __townApi.focus('i_kinbei', 16)")
     page.wait_for_timeout(4000)
     shot(page, "50_iwane_sky_zoom")
+    page.click('#areas button[data-area="shiro"]')
+    page.wait_for_timeout(4000)
+    shot(page, "53_iwane_sky_shiro")
+    page.click('#areas button[data-area="kanda"]')
+    page.wait_for_timeout(4000)
+    shot(page, "54_iwane_sky_kanda")
     page.context.close()
     page = open_page(browser, "?town=iwane&sky=1", real_tiles=True, viewport=(390, 844))
     page.wait_for_function("__townApi.sky()[2]", timeout=30000)

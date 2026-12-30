@@ -244,7 +244,7 @@
       const ds = document.querySelector('script[src$="towns.js"]');
       const url = new URL(k.image, ds ? ds.src : location.href).href;
       y.layer = L.imageOverlay(url, k.bounds, { pane: 'skyPane', interactive: false, alt: k.name, className: 'skyimg',
-        attribution: '想像図：切絵図（国立国会図書館）と OpenStreetMap をもとに AI で作成' });
+        attribution: esc(k.credit) });
       // 読めなかった絵は捨てる（次に押したとき、読み直す）
       y.layer.on('error', () => { sky(false); y.layer = null; state.sky.loaded = false; say('想像図の絵を読み込めませんでした。少しおいて、もう一度押してください。'); });
       y.layer.on('load', () => { state.sky.loaded = true; });
@@ -256,10 +256,11 @@
         y.layer.addTo(map);
         y.hid = (k.hide || []).filter((id) => state.groups[id] && !state.off[id]);
         y.hid.forEach(toggle);
-        // 絵の半分より多くが画面の外なら、絵の範囲へ地図を合わせる（見えているときは動かさない）
+        // 絵が画面の 4 分の 1 も見えていないときだけ、絵の範囲へ地図を合わせる（見えているときは動かさない）
         const v = map.getBounds(), b = L.latLngBounds(k.bounds);
         const cut = Math.max(0, Math.min(v.getNorth(), b.getNorth()) - Math.max(v.getSouth(), b.getSouth())) * Math.max(0, Math.min(v.getEast(), b.getEast()) - Math.max(v.getWest(), b.getWest()));
-        if (cut < 0.5 * (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest())) {
+        const small = Math.min((b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest()), (v.getNorth() - v.getSouth()) * (v.getEast() - v.getWest()));
+        if (cut < 0.25 * small) {
           hide();
           fitTo(k.bounds);
           if (k.area) { state.area = k.area; document.querySelectorAll('#areas button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === k.area))); }
@@ -373,7 +374,7 @@
     const a = (state.town.areas || []).find((x) => x.id === id);
     if (!a || !map) return false;
     hide();
-    // 想像図は 1 つの範囲だけ。ほかの範囲へ動くときは消して、引っこめた面を戻す
+    // 1 つの範囲だけの想像図（area つき）は、ほかの範囲へ動くときに消して、引っこめた面を戻す。全部の範囲を覆う絵は出したまま
     const k = (state.town.sky || [])[0];
     if (k && state.sky.on && k.area && k.area !== a.id) sky(false);
     fitTo(a.view);

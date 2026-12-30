@@ -13,7 +13,7 @@
 | アメリカの州の紹介（英語・検索の入口） | `/en/overseas/delaware/`・`new-jersey/`・`connecticut/`・`rhode-island/`・`washington-dc/`（`tools/build_state_pages.py` で作る。手で直さない） |
 | 日本の歴史地図（試作。ImmersaMap からリンクしない（12-24 オーナー：トップのリンクは不要）。検索には出す（サイトマップにトップと地図。2026-12-22） | トップ `/history/`・地図 `/history/map/`（データは `tools/history_points.tsv` → `tools/build_history_points.py` で `history/points.js`。城は `tools/build_history_castles.py`（Wikidata・Wikipedia）→ `tools/history_castles.tsv` → 同じ道具で `history/castles.js`。戦いは `tools/build_history_battles.py`（Wikipedia の Battlebox）→ `tools/history_battles.tsv` → 同じ道具で `history/battles.js`。どれも手で直さない。背景は OpenStreetMap） |
 | 城下町の図（試作。`noindex`・サイトマップに載せない。入口は歴史のトップ `/history/` の「城下町の図」だけ。2026-12-28 オーナー） | `/history/town/`（川越・江戸・日本橋（店）・両国と、大坂・名古屋・金沢・姫路・松本・彦根（絵図から描き直した町家・武家地の面つき。模式図なので「100m 以上ずれることがあります」と書いてある）・松江（正保の絵図から描き直した町家・武家地・足軽町の面つき）・熊本・会津若松（絵図から描き直した武家地の面つき）。`?town=edo` などで切り替え。川越は明治 6 年の鍛冶町の地所・元禄 7 年の武家屋敷の並びつき。データは手書きの `tools/history_towns.json` → `tools/build_history_towns.py` で `history/town/towns.js`。手で直さない。仕様 `docs/spec/history_town.md`） |
-| 居眠り磐音の江戸（小説の舞台。試作。`noindex`・サイトマップに載せない・ImmersaMap からリンクしない。2026-12-28 に城下町の図から分けた） | トップ `/iwane/`・地図 `/iwane/map/`（範囲のボタンで両国・深川、神田・駿河台、日本橋・江戸城を行き来。画面の部品は城下町の図の `history/town/town.js`・`town.css`、データは同じ `tools/history_towns.json` → `tools/build_history_towns.py` が `iwane/towns.js` に分けて書く。手で直さない。前のアドレス `/history/town/?town=iwane` は自動で送る。両国橋〜六間堀には「空からの想像図」（AI で描いた絵 1 枚。2026-12-30）を、押したときだけ重ねる。下絵は `tools/sky_mask.py`、絵は `tools/sky_make.py`（課金される）、出どころは `tools/sky_images.json`） |
+| 居眠り磐音の江戸（小説の舞台。試作。`noindex`・サイトマップに載せない・ImmersaMap からリンクしない。2026-12-28 に城下町の図から分けた） | トップ `/iwane/`・地図 `/iwane/map/`（範囲のボタンで両国・深川、神田・駿河台、日本橋・江戸城を行き来。画面の部品は城下町の図の `history/town/town.js`・`town.css`、データは同じ `tools/history_towns.json` → `tools/build_history_towns.py` が `iwane/towns.js` に分けて書く。手で直さない。前のアドレス `/history/town/?town=iwane` は自動で送る。江戸城〜神田〜両国・深川（小説の付録の地図と同じ範囲）に「空からの想像図」（AI で描いた絵 1 枚。2026-12-31）を、押したときだけ重ねる。水の形は `tools/sky_water.py`（明治の測量図から）、下描きは `tools/sky_mask.py`、絵は `tools/sky_make.py`（課金される）、出どころは `tools/sky_images.json`） |
 | 神社の地図（試作。`noindex`・サイトマップに載せない・ImmersaMap からリンクしない。オーナーが画面を確かめてから決める。2026-12-24） | トップ `/shrines/`・地図 `/shrines/map/`（2026-12-28 に地図を `map/` へ移してトップを作った。部品とデータは `shrines/` のまま。データは `tools/build_shrines.py`（Wikidata・OpenStreetMap）＋手書きの `tools/shrine_deities.tsv`・`tools/shrine_benefits.tsv` → `shrines/main.js`・`minor.js`・`deities.js`。手で直さない。仕様 `docs/spec/shrines.md`） |
 
 - 公開URL: https://immersamap.github.io/
@@ -129,6 +129,8 @@
 - トップページ（歴史・神社・磐音）に書いた数字・名前の並び（町・ご利益・神様・小説の場所）は、データを作り直すと合わなくなる。テスト（城下町 X6・X12、神社 R8・R9）が落ちたらトップの HTML を直す。新しく公開サイトに入口を足したら、おうちのサイト（`~/projects/lan_portal/src/portal/sites.json`）にも 1 行足す（2026-12-28）
 - ページを移したら、前のアドレスを新しいページへ送り、送り先まで開くテストを置く（磐音の図・神社の地図。2026-12-28）。`file://` では `map/` のようなフォルダのアドレスが一覧になるので、送り先に `index.html` を付ける
 - 古地図から写真風の絵（想像図）を作るときは、地図の絵をそのまま AI に渡さない。記号を読み違える（川越の迅速測図で、武家屋敷を田に、土塁を堀にした）。面と水を自分で色分けした下絵を描いて渡し、色ごとに何を描くかを指示する。出来た絵は、橋の印と絵の橋が合うかを拡大した画面写真で見る（2026-12-30）
+- 想像図を広い範囲（5km）で作るときは、色分けの面のまま渡さない。AI が面を写真に直さず、色のまま残す（武家地が黄色のまま）。屋根・木・塀を先に描いた下描きにして、仕上げだけを頼む。返ってきた絵は、縦横の比が下描きと少し違うことがあるので、水の形を重ねて、伸ばされたのか切られたのかを測ってから置く（2026-12-31）
+- 東京 5 千分の 1 図（明治 17 年ごろ）の水は、岸だけ青く真ん中は紙の色。色だけで取らず、線で囲まれた平らな所ごとに青みの割合で決める（`tools/sky_water.py`）。取り出したら確かめの絵を目で見る（2026-12-31）
 - 今昔マップ on the web の地図は、画面に出すだけ。保存して加工の材料にしない（「複製して PC やサーバに保存する方法での使用はしないでください」。一時保存でも同じ。2026-12-30）
 - AI で描いた絵を地図に重ねるときは、出している間ずっと「想像図・実際のものではない」と地図の上に出し、「この図について」に根拠の無い所を書く（道具が見る）。絵にかぶる面は引っこめ、消したら戻す。ほかの範囲へ動いたら絵を消す（面が消えたままになる）
 

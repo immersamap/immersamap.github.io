@@ -155,6 +155,8 @@ def check(data):
                 check_pos(p, box, w)
             if k.get("area") is not None and k["area"] not in aids:
                 fail(f"{w}: area {k['area']} が areas に無い")
+            if not k.get("credit") or "AI" not in k["credit"]:
+                fail(f"{w}: 材料と作り方（credit。地図の出典の欄に出す）が無い")
             if not set(k.get("hide") or []) <= set(layers):
                 fail(f"{w}: hide の層が layers に無い")
             img = str(k.get("image", ""))
@@ -163,7 +165,7 @@ def check(data):
                 fail(f"{w}: 絵（image）が {base.relative_to(ROOT).as_posix()}/{img} に無い")
             if (base / img).stat().st_size > 2_000_000:
                 fail(f"{w}: 絵が 2MB を超えている")
-            if k["id"] not in SKY_SRC or img not in "".join(SKY_SRC[k["id"]].get("files", [])):
+            if k["id"] not in SKY_SRC or img not in "".join(SKY_SRC[k["id"]].get("files", [])) or SKY_SRC[k["id"]].get("image_bounds") != b:
                 fail(f"{w}: 絵の出どころが tools/sky_images.json に無い")
         if used != set(layers):
             fail(f"{tid}: 使っていない層がある: {sorted(set(layers) - used)}")
