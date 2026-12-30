@@ -20,6 +20,15 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
 #ovl input[type="range"] { width: 86px; }
 #ovl output { min-width: 3em; font-variant-numeric: tabular-nums; }
 #legendbox.off #legend { opacity: .35; }
+/* 空からの想像図（AI で描いた絵）。出している間は、絵でないと読み違えないよう断り書きを出したままにする */
+#sky { display: flex; align-items: center; gap: 10px; border-left: 1px solid #ddd; font-size: 13px; color: #22262b; }
+#sky button { border-right: 0; }
+#sky label { display: flex; align-items: center; gap: 5px; white-space: nowrap; padding-right: 10px; }
+#sky input[type="range"] { width: 86px; }
+#sky output { min-width: 3em; font-variant-numeric: tabular-nums; }
+/* 想像図のある図は部品が横に長くなるので、右上の印の見方の手前で折り返す */
+#bg.has-sky { max-width: calc(100% - 260px); }
+#skynote { position: absolute; z-index: 790; left: 10px; top: 56px; margin: 0; padding: 6px 10px; max-width: min(420px, calc(100% - 20px)); background: #2b2420; color: #fff; border-left: 4px solid #e8a33d; border-radius: 4px; font-size: 12.5px; line-height: 1.5; box-shadow: 0 1px 5px rgba(0,0,0,.35); }
 #bg button[aria-pressed="true"] { background: #2b2420; color: #fff; font-weight: 700; }
 #legendbox { position: absolute; z-index: 800; right: 10px; top: 10px; background: rgba(255,255,255,.95); border-radius: 6px; box-shadow: 0 1px 5px rgba(0,0,0,.35); padding: 8px 8px 6px; max-width: 230px; }
 #legendbox h2 { font-size: 13px; margin: 0 4px 4px; }
@@ -93,6 +102,8 @@ body { font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif; co
   #legend button { font-size: 12.5px; min-height: 36px; }
   #card { border-right: 0; overflow: visible; }
   #bg button { padding: 8px 8px; font-size: 12px; }
+  #bg.has-sky { max-width: calc(100% - 20px); }
+  #skynote { font-size: 11.5px; padding: 5px 8px; line-height: 1.45; }
   #detail { left: 8px; bottom: 26px; width: calc(100% - 66px); }
   #d-text { font-size: 14px; line-height: 1.65; }
 }

@@ -40,7 +40,7 @@
   const LABEL_ZOOM = 15;   // 通りの名前を出す縮尺
   const POINT_ZOOM = 17;   // 印の名前を出す縮尺
 
-  const state = { town: null, bg: 'now', shown: true, op: 100, off: {}, groups: {}, labels: [], fits: [], marks: {}, lots: {}, sel: null, tile: null };
+  const state = { town: null, bg: 'now', shown: true, op: 100, off: {}, groups: {}, labels: [], fits: [], marks: {}, lots: {}, sel: null, tile: null, sky: { on: false, op: 100, layer: null, hid: [] } };
   let map = null;
 
   function pick() {
@@ -61,6 +61,7 @@
     if (want && !hit) state.unknown = true;
     const bg = q.get('bg');
     if (BGS.some((b) => b.id === bg)) state.bg = bg;
+    state.skyFirst = q.get('sky') === '1';
     return hit || all[0];
   }
 
@@ -227,6 +228,59 @@
     if (!state.shown && state.sel) hide();
   }
 
+  // 空からの想像図（AI で描いた絵を 1 枚、範囲に合わせて重ねる）。出している間は断り書きを出し、絵にかぶる広い面を引っこめる。
+  // 開いたままもう一度呼ばれても、引っこめた層の覚えを失わないようにする
+  function sky(on, op) {
+    const k = (state.town.sky || [])[0], y = state.sky;
+    if (!k || !map) return false;
+    const v = Number(op === undefined ? y.op : op);
+    y.op = Number.isFinite(v) ? Math.max(30, Math.min(100, Math.round(v / 10) * 10)) : 100;
+    on = !!on;
+    if (on && !y.layer) {
+      const pane = map.createPane('skyPane');
+      pane.style.zIndex = 250;            // 背景（200）の上、面・線（400）の下
+      pane.style.pointerEvents = 'none';
+      // 絵の場所は、データのファイル（towns.js）のあるフォルダから見て決める
+      const ds = document.querySelector('script[src$="towns.js"]');
+      const url = new URL(k.image, ds ? ds.src : location.href).href;
+      y.layer = L.imageOverlay(url, k.bounds, { pane: 'skyPane', interactive: false, alt: k.name, className: 'skyimg',
+        attribution: '想像図：切絵図（国立国会図書館）と OpenStreetMap をもとに AI で作成' });
+      // 読めなかった絵は捨てる（次に押したとき、読み直す）
+      y.layer.on('error', () => { sky(false); y.layer = null; state.sky.loaded = false; say('想像図の絵を読み込めませんでした。少しおいて、もう一度押してください。'); });
+      y.layer.on('load', () => { state.sky.loaded = true; });
+    }
+    if (on !== y.on) {
+      y.on = on;
+      if (on) {
+        say('');
+        y.layer.addTo(map);
+        y.hid = (k.hide || []).filter((id) => state.groups[id] && !state.off[id]);
+        y.hid.forEach(toggle);
+        // 絵の半分より多くが画面の外なら、絵の範囲へ地図を合わせる（見えているときは動かさない）
+        const v = map.getBounds(), b = L.latLngBounds(k.bounds);
+        const cut = Math.max(0, Math.min(v.getNorth(), b.getNorth()) - Math.max(v.getSouth(), b.getSouth())) * Math.max(0, Math.min(v.getEast(), b.getEast()) - Math.max(v.getWest(), b.getWest()));
+        if (cut < 0.5 * (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest())) {
+          hide();
+          fitTo(k.bounds);
+          if (k.area) { state.area = k.area; document.querySelectorAll('#areas button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === k.area))); }
+        }
+      } else {
+        if (y.layer) map.removeLayer(y.layer);
+        y.hid.filter((id) => state.off[id]).forEach(toggle);
+        y.hid = [];
+      }
+    }
+    if (y.layer) y.layer.setOpacity(y.op / 100);
+    $('sky-on').setAttribute('aria-pressed', String(y.on));
+    $('sky-opl').hidden = !y.on;
+    $('sky-op').value = String(y.op);
+    $('sky-val').textContent = y.op + '%';
+    const n = $('skynote');
+    n.hidden = !y.on;
+    n.style.top = ($('bg').offsetHeight + 18) + 'px';
+    return true;
+  }
+
   function setBg(id) {
     const b = BGS.find((x) => x.id === id);
     if (!b) return;
@@ -291,6 +345,19 @@
     $('ovl-on').addEventListener('change', (e) => overlay(e.target.checked, state.op));
     $('ovl-op').addEventListener('input', (e) => overlay(state.shown, Number(e.target.value)));
     $('bg').addEventListener('click', (e) => { const b = e.target.closest('button[data-bg]'); if (b) setBg(b.dataset.bg); });
+    // 空からの想像図のある図だけ、ボタン・濃さ・断り書きを足す
+    const k = (t.sky || [])[0];
+    if (k) {
+      $('bg').classList.add('has-sky');
+      $('bg').insertAdjacentHTML('beforeend', '<span id="sky"><button type="button" id="sky-on" aria-pressed="false">' + esc(k.name) + '</button>' +
+        '<label id="sky-opl" hidden>絵の濃さ <input type="range" id="sky-op" min="30" max="100" step="10" value="100"> <output id="sky-val" for="sky-op">100%</output></label></span>');
+      const n = document.createElement('p');
+      n.id = 'skynote'; n.hidden = true; n.setAttribute('role', 'note'); n.textContent = k.note;
+      $('mapbox').appendChild(n);
+      $('sky-on').addEventListener('click', () => sky(!state.sky.on));
+      $('sky-op').addEventListener('input', (e) => sky(state.sky.on, Number(e.target.value)));
+      window.addEventListener('resize', () => { if (state.sky.on) sky(true); });
+    }
     $('d-close').addEventListener('click', hide);
   }
 
@@ -306,6 +373,9 @@
     const a = (state.town.areas || []).find((x) => x.id === id);
     if (!a || !map) return false;
     hide();
+    // 想像図は 1 つの範囲だけ。ほかの範囲へ動くときは消して、引っこめた面を戻す
+    const k = (state.town.sky || [])[0];
+    if (k && state.sky.on && k.area && k.area !== a.id) sky(false);
     fitTo(a.view);
     state.area = a.id;
     document.querySelectorAll('#areas button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.area === a.id)));
@@ -333,6 +403,7 @@
     draw(t);
     map.on('zoomend', labels);
     map.on('click', hide);
+    if (state.skyFirst) sky(true);
     if (state.unknown) say('その町の図はまだありません。' + t.name + 'を出しています。');
     window.__townApi = {
       town: () => t.id,
@@ -342,6 +413,8 @@
       setBg: setBg,
       overlay: () => [state.shown, state.op],
       setOverlay: overlay,
+      sky: () => [state.sky.on, state.sky.op, !!state.sky.loaded],
+      setSky: sky,
       toggle: toggle,
       visible: () => t.layers.reduce((o, l) => { o[l.id] = map.hasLayer(state.groups[l.id]); return o; }, {}),
       open: (id) => { const f = t.features.find((x) => x.id === id); if (f) show(f); return !!f; },

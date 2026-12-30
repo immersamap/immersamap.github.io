@@ -1,0 +1,39 @@
+{
+ "ryogoku_sky": {
+  "town": "iwane",
+  "made": "2026-12-30",
+  "model": "gemini-3-pro-image",
+  "via": "shared/nanobanana_generator（quality=best、縦横比 1:1、大きさ 4K）",
+  "bounds": [
+   [
+    35.683,
+    139.785
+   ],
+   [
+    35.6975,
+    139.803
+   ]
+  ],
+  "mask_px": 2560,
+  "files": [
+   "iwane/images/ryogoku_sky.jpg"
+  ],
+  "size": "作った絵は 4096×4096。下絵の縦横の比（2560×2539）に合わせて 2048×2031 に縮めた",
+  "inputs": [
+   {
+    "what": "町家・武家地の面、名前を読んだ屋敷の区画、六間堀・浜町川の線、橋の点",
+    "from": "tools/history_towns.json の iwane（切絵図「本所絵図」「深川絵図」ほか。国立国会図書館デジタルコレクション）"
+   },
+   {
+    "what": "隅田川・神田川・竪川・小名木川などの水の形",
+    "from": "OpenStreetMap（https://www.openstreetmap.org/copyright）。Overpass API で 1 回取り、tools/.cache/sky/ に残す"
+   }
+  ],
+  "bridges": [
+   "両国橋",
+   "新大橋"
+  ],
+  "prompt": "The attached image is a colour-coded land-use plan (north up, about 1.6 km across) of a district of Edo, Japan, in the 1850s, on both banks of the Sumida River. Redraw it as a straight-down vertical aerial photograph of the same place at that time, taken at noon in clear weather. Keep exactly the same geometry and framing: every coloured block, street, river bank, canal and bridge must stay at the same position, shape and size as in the plan. Do not add, remove, merge or move blocks or waterways. Colour legend: BLUE = water. The wide blue band is the Sumida River; the narrower straight blue bands are canals with stone or earthen banks, a few wooden boats on them. Do not add any other water. DARK GREY blocks = commoners' town quarters: tightly packed rows of small two-storey wooden townhouses and tenement row houses with dark grey tile and wooden shingle roofs, shop fronts on the streets, narrow alleys and small back yards inside the block. YELLOW-TAN blocks dotted with GREEN = samurai residences, clearly different from the town quarters: each block is divided into walled compounds, each with a gate, one main house and a few outbuildings with dark tiled roofs, and a large garden of pine trees, lawn and small ponds. The green dots show that roughly half of every yellow block is garden and trees; keep that share of greenery. Never fill a yellow block with packed row houses. PALE BEIGE narrow strips between blocks = unpaved earthen streets, light brown, with nothing built on them. PALE BEIGE larger areas = open ground: river-bank landings, open plazas of bare earth at the ends of the bridges, temple grounds with a few large roofs and trees. No rice paddies and no farmland anywhere. BROWN straight lines across the river = long wooden bridges. SCALE: the whole image is 1.6 km wide. One townhouse is only 5 to 8 metres wide, about 1/250 of the image width, so each dark grey block contains hundreds of tiny roofs and the streets are thin lines about 1/200 of the image width. Draw buildings at this true small scale; do not enlarge them. No text, no labels, no outlines, no flat colours: the result must look like a real photograph, not a map. No modern buildings, no concrete, no asphalt, no cars, no railways, no power lines. Photorealistic orthophoto, natural colours, soft shadows.",
+  "note": "絵図の画像そのものは AI に渡していない。渡したのは、自分で描いた色分けの下絵（tools/sky_mask.py）だけ。武家地の中の緑の点は、町家と取り違えさせないための目印で、根拠のある木の場所ではない"
+ }
+}
